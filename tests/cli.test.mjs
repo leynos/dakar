@@ -503,9 +503,10 @@ test('CLI warns once for each root diagnostic on one entry', () => {
   ])
   const result = JSON.parse(spawned.stdout)
 
+  const occurrences = (text, needle) => text.split(needle).length - 1
   assert.equal(result.receivedArgs.agentInstructions.truncated, true)
-  assert.match(spawned.stderr, /is not valid UTF-8; invalid bytes were replaced/u)
-  assert.match(spawned.stderr, /exceeds 24000 UTF-16 code units; repository instructions truncated/u)
+  assert.equal(occurrences(spawned.stderr, 'is not valid UTF-8; invalid bytes were replaced'), 1)
+  assert.equal(occurrences(spawned.stderr, 'exceeds 24000 UTF-16 code units; repository instructions truncated'), 1)
 })
 
 test('CLI omits agentInstructions when the trusted commit has no AGENTS.md', () => {
