@@ -47,6 +47,9 @@ document for a task, then follow the inline links.
 - [ADR 0003: Add Oxlint application rules](adrs/adr-0003-linting-strategy.md) —
   the pinned Unicorn and deslop profiles, application lint scope, and their one
   documented rule conflict.
+- [ADR 0004: Scope nested AGENTS.md instructions by directory ancestry](adrs/adr-0004-scope-nested-agents-instructions.md)
+  — the applicability rule, precedence order, trust boundary, and diagnostic
+  codes for nested instruction files.
 
 ## Reference
 

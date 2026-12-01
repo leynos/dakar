@@ -5,10 +5,11 @@ review workflows Date: 2026-07-14 Companion documents:
 [`docs/users-guide.md`](users-guide.md),
 [`docs/developers-guide.md`](developers-guide.md),
 [`docs/design/initial-workflow.md`](design/initial-workflow.md), and
-[`docs/roadmap.md`](roadmap.md) Accepted decision record:
-[`docs/adrs/adr-0001-compile-odw-workflow-from-typescript.md`](adrs/adr-0001-compile-odw-workflow-from-typescript.md)
+[`docs/roadmap.md`](roadmap.md) Accepted decision records:
+[`docs/adrs/adr-0001-compile-odw-workflow-from-typescript.md`](adrs/adr-0001-compile-odw-workflow-from-typescript.md),
+[`docs/adrs/adr-0002-deterministic-tiered-review-cost.md`](adrs/adr-0002-deterministic-tiered-review-cost.md),
 and
-[`docs/adrs/adr-0002-deterministic-tiered-review-cost.md`](adrs/adr-0002-deterministic-tiered-review-cost.md)
+[`docs/adrs/adr-0004-scope-nested-agents-instructions.md`](adrs/adr-0004-scope-nested-agents-instructions.md)
 
 ## 1. Problem
 
@@ -47,7 +48,8 @@ assumptions, and gaps where no deterministic tool is configured yet.
 Goals:
 
 - Review only the unreviewed commit range for the current branch.
-- Use CodeRabbit YAML and root `AGENTS.md` as review context.
+- Use CodeRabbit YAML and every `AGENTS.md` that directory ancestry makes
+  applicable to a changed path as review context.
 - Route review work by task shape instead of sending every agent the full
   diff.
 - Verify candidate findings before synthesis, and discard weak findings with
@@ -82,6 +84,19 @@ Non-goals:
   phase, prompt, result, and telemetry.
 - Review ledger: persistent per-run and per-agent telemetry used for
   evaluation and cost accounting.
+- Instruction file: a regular Git blob named exactly `AGENTS.md`. Other
+  spellings, symbolic links, directories, and submodules of that name are not
+  instruction files.
+- Instruction chain: the instruction files whose directories are segment-wise
+  ancestors of a path's parent directory, ordered root first and nearest last.
+- Governing instruction file: the nearest file in a path's instruction chain.
+  It outranks each farther ancestor where their guidance disagrees.
+- Trusted instruction commit: the resolved `--base` revision (default
+  `origin/main`) from which all instruction text is read. It is not the
+  reviewed head, the working tree, or a previously recorded review head.
+- Instruction diagnostic: a structured report that one instruction file or
+  changed path could not be applied verbatim, carrying a stable code, a
+  severity, and the SARIF rule identifier `dakar/instruction/<code>`.
 
 ## 4. Architecture
 
@@ -102,12 +117,12 @@ Non-goals:
 Dakar uses a routed fan-out, verify, and synthesize pipeline. Deterministic
 range and state logic live in Node helpers. ODW owns orchestration and agent
 handoffs. The CLI owns installation, user-friendly invocation, telemetry
-streaming, root `AGENTS.md` loading, and deterministic record recovery.
+streaming, trusted instruction loading, and deterministic record recovery.
 
 ```mermaid
 flowchart TD
   CLI[dakar-review CLI] --> CFG[Resolve CodeRabbit config]
-  CLI --> AGENTS[Load root AGENTS.md]
+  CLI --> AGENTS[Load trusted instructions]
   CFG --> ODW[ODW workflow]
   AGENTS --> ODW
   ODW --> PREP[Prepare review range]
@@ -134,6 +149,18 @@ Synthesize report, and Record review history all run as CLI host code around a
 workflow whose only phases are Plan, Review (Luna Flex finder fan-out), and
 Audit (one Terra Flex issue-set audit); the CLI records every successful result
 directly rather than only recovering after a failure.
+
+The CLI also owns trusted instruction loading. It resolves the trusted
+instruction commit once per run, discovers `AGENTS.md` files by directory
+ancestry from the changed paths and rename sources, reads accepted blobs
+through Git without touching the working tree, and assembles one instruction
+chain per distinct ancestry. Discovery never lists the whole tree, never reads
+the reviewed head, and fails the run closed on Git errors while degrading each
+per-entry anomaly to a diagnostic.
+[ADR 0004](adrs/adr-0004-scope-nested-agents-instructions.md) defines the
+identity, applicability, precedence, bounds, and diagnostics; §6 summarizes
+them. Roadmap item 2.3.2 feeds the selected text into finder and audit prompts
+and reports the diagnostics in the review result.
 
 The CLI also owns the model-call timeout boundary. The packaged
 `odw.config.json` remains unchanged on disk; for each CLI-started run,
@@ -286,12 +313,45 @@ instructions and never parse the YAML themselves. Unsupported keys are reported
 as ignored and have no execution effect. Executable repository-local custom
 checks are reloaded from the trusted review base before they run.
 
-The CLI reads a root `AGENTS.md` from the reviewed repository and passes it as
-`agentInstructions`. Finder and audit prompts include that text as context.
-Dakar workflow schema rules, output contracts, and safety rules take precedence
-over repository instructions. Future work should support path-scoped
-`AGENTS.md` files, but the root file is enough to make the first review pass
-aware of repository-level conventions.
+### Instruction discovery and precedence
+
+[ADR 0004](adrs/adr-0004-scope-nested-agents-instructions.md) fixes the
+contract for repository instruction files. In summary:
+
+- An instruction file is a regular Git blob named exactly `AGENTS.md`. A
+  symbolic link, directory, submodule, or case variant of that name is reported
+  and never read as instruction text.
+- A file in directory `d` applies to path `p` exactly when `d` is the
+  repository root or a segment-wise prefix of `p`'s parent directory. Because
+  comparison is by whole segments, `packages/api` does not apply to
+  `packages/api-client/index.ts`. The ordered applicable files form the path's
+  instruction chain, root first and nearest last.
+- Precedence, highest first: Dakar workflow schema, output, and safety rules;
+  review policy from an operator configuration or the repository's CodeRabbit
+  file; the nearest instruction file and then each farther ancestor; and
+  finally review policy from Dakar's bundled example configuration.
+  Non-conflicting guidance accumulates.
+- Discovery reads only the trusted instruction commit: the resolved `--base`
+  revision, default `origin/main`. It never reads the working tree, the
+  reviewed head, or a previously recorded review head. The pi adapters run with
+  `--no-context-files` so the agent runtime cannot read the working copy's
+  `AGENTS.md` or `CLAUDE.md` either.
+- Every applicable file is loaded; there is no global file-count cap. A blob
+  over 4 MiB is skipped and text is truncated to 24,000 UTF-16 code units.
+  Budgeting is a separate nearest-first selection that stops at the first file
+  that does not fit, so a farther file is never kept while a nearer one is
+  dropped.
+- Structural anomalies yield one diagnostic each, with a stable code and the
+  SARIF rule identifier `dakar/instruction/<code>`. Git failures, by contrast,
+  fail the run closed with the existing error prefixes.
+
+Until roadmap item 2.3.2 lands, the CLI still passes the root file to the
+workflow as `agentInstructions` with the shape `{ source, content, truncated }`
+and source label `<sha>:AGENTS.md`. Finder and audit prompts include that text
+as context. Dakar workflow schema rules, output contracts, and safety rules
+take precedence over repository instructions. 2.3.2 replaces this transport
+with per-pack instruction scope and reports the diagnostics in the result JSON
+beside `ignoredPolicyKeys` and in SARIF `toolExecutionNotifications`.
 
 ## 7. Review-history state
 
@@ -476,6 +536,18 @@ discards remain only at the CLI compatibility/debug boundary.
 - The audit references an unknown or duplicate candidate id: the workflow
   tallies it in `metrics.unknownAuditVerdictCount` or
   `duplicateAuditVerdictCount` instead of crashing.
+- Trusted instruction loading cannot resolve the base, list a directory, read
+  a blob, or complete within its timeout or buffer bound: the CLI fails the run
+  closed with the existing prefixes (`cannot resolve trusted review base <ref>`,
+  `cannot inspect <sha>:AGENTS.md`, `cannot read <sha>:AGENTS.md`) and records
+  nothing.
+- An individual instruction entry is a symbolic link, a non-blob, over 4 MiB,
+  invalid UTF-8, a case variant, or is changed by the reviewed range: the run
+  continues with the trusted text or without that file, and one instruction
+  diagnostic records the code and path. `content-truncated` records truncation
+  at 24,000 UTF-16 code units. A changed path that cannot be parsed keeps the
+  root chain and is counted under `path-unresolvable`; a rename between
+  different chains records `path-scope-changed`.
 - The audit does not return a valid verdict for every candidate: the
   workflow fails closed with `stage: "audit"` so nothing is recorded.
 - The CLI's own append to review history fails: the result carries
@@ -518,6 +590,20 @@ The implementation must preserve these invariants:
   context; workflow-side failures carry `admission`, `audit`, or `deferred`.
 - Stdout contains one final result object or Markdown report, never progress
   text.
+- Instruction applicability is sound and complete: every reported index
+  refers to a directory that is a segment-wise ancestor of the path, every
+  ancestor appears, and the chain's directory depths strictly increase, so the
+  root file is first and the nearest file last. `packages/api` is not an
+  ancestor of `packages/api-client`.
+- Budget selection keeps a contiguous nearest-first run: the selected lengths
+  fit the budget, the result is a prefix of the ranking, and when the result is
+  shorter than the ranking the next ranked file would exceed the budget.
+- Instruction text equals the blob at the trusted instruction commit. Working
+  tree and reviewed-head edits never change it, and pi agents receive no
+  context file from their working copy.
+- Instruction failures fail closed: every Git failure during trusted
+  instruction loading ends the run with exit status 1 and a `stage: "cli"`
+  error carrying the documented prefix; no Git failure becomes a diagnostic.
 - A completed review is recorded by the CLI in-process, or the CLI exits
   non-zero with `stage: "record"` and preserves `recordInput` for manual retry.
 - Telemetry and cost fields mark estimated worst-case costs
