@@ -1,7 +1,7 @@
 /** @file Unit-test pure model-routing and shell helpers from TypeScript source. */
 
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 
 import {
   adapterForReasoning,

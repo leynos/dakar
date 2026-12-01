@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { execFileSync, spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import test from 'node:test'
+import { onTestFinished, test } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import { load as loadYaml } from 'js-yaml'
@@ -65,9 +65,9 @@ test('published examples are marked, unique, and present in the coverage invento
   assert.deepEqual([...examples.keys()].toSorted(), [...EXPECTED_EXAMPLES].toSorted())
 })
 
-test('the repository loader rejects duplicate identifiers across published documents', (t) => {
+test('the repository loader rejects duplicate identifiers across published documents', () => {
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'dakar-tested-examples-'))
-  t.after(() => rmSync(fixtureRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(fixtureRoot, { recursive: true, force: true }))
 
   const usersGuideDirectory = join(fixtureRoot, 'docs')
   mkdirSync(usersGuideDirectory)
@@ -300,7 +300,7 @@ test('published shell, JSON, and YAML examples pass their language parsers', () 
   }
 })
 
-test('the published README dry-run command completes without a review', (t) => {
+test('the published README dry-run command completes without a review', () => {
   const example = loadTestedExamples(REPOSITORY_ROOT).get('readme-review-commands')
   const command = example.code.split('\n').find((line) => /^dakar-review\s+.*--dry-run(?:\s|$)/u.test(line))
   assert.ok(command, 'the README must publish a dakar-review --dry-run command')
@@ -309,7 +309,7 @@ test('the published README dry-run command completes without a review', (t) => {
   assert.equal(args.includes('--telemetry'), false, 'the dry-run example must not run the telemetry review')
 
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   execFileSync('git', ['-C', targetRepo, 'update-ref', 'refs/remotes/origin/main', base])
   const result = JSON.parse(runCli([
     ...args,

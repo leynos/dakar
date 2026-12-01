@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 
 const ROOT = new URL('..', import.meta.url)
 const TSC = fileURLToPath(new URL('../node_modules/typescript/bin/tsc', import.meta.url))
@@ -57,9 +58,9 @@ test('erasable syntax passes while an enum is rejected', () => {
     writeFileSync(bad, 'export enum RuntimeValue { One }\n')
 
     const compilerArgs = [TSC, '--ignoreConfig', '--noEmit', '--strict', '--erasableSyntaxOnly']
-    execFileSync(process.execPath, [...compilerArgs, good], { cwd: ROOT, stdio: 'pipe' })
+    execFileSync(NODE_BIN, [...compilerArgs, good], { cwd: ROOT, stdio: 'pipe' })
     const result = spawnSync(
-      process.execPath,
+      NODE_BIN,
       [...compilerArgs, bad],
       { cwd: ROOT, encoding: 'utf8' },
     )
@@ -71,7 +72,7 @@ test('erasable syntax passes while an enum is rejected', () => {
 })
 
 test('the configured TypeScript project passes', () => {
-  execFileSync(process.execPath, [TSC, '-p', TSCONFIG, '--noEmit'], {
+  execFileSync(NODE_BIN, [TSC, '-p', TSCONFIG, '--noEmit'], {
     cwd: ROOT,
     stdio: 'pipe',
   })

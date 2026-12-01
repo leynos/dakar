@@ -5,7 +5,7 @@
  */
 
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { buildAgentMock, extractAuditCandidates, extractTaskFiles, FixtureFailure } from './helpers/mock-agents.mjs'
 import { runCompiledWorkflow } from './helpers/run-workflow.mjs'
 import { contextToolsBlock } from '../scripts/context-tools.mjs'

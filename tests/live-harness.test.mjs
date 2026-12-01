@@ -17,7 +17,8 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import test from 'node:test'
+import { test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
 
 import fc from 'fast-check'
@@ -64,7 +65,7 @@ function runFlexExtensionFixture(usageLog) {
   `
   const env = { ...process.env, DAKAR_USAGE_LOG: usageLog }
   delete env.OPENAI_API_KEY
-  const child = spawnSync(process.execPath, ['--input-type=module', '--eval', fixtureSource], {
+  const child = spawnSync(NODE_BIN, ['--input-type=module', '--eval', fixtureSource], {
     encoding: 'utf8',
     env,
   })
@@ -219,7 +220,7 @@ if (values[0] === 'run') {
     chmodSync(fakeOdw, 0o755)
 
     const child = spawnSync(
-      process.execPath,
+      NODE_BIN,
       [
         fileURLToPath(new URL('../scripts/live-review-harness.mjs', import.meta.url)),
         '--repo', 'leynos/comenq',

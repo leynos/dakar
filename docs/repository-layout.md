@@ -21,7 +21,7 @@ contributor must understand quickly and omits incidental files.
 ├── src/workflows/        Authored ODW workflow source (TypeScript)
 ├── workflows/            Generated single-file workflow artefact
 ├── scripts/              Build and support scripts
-├── tests/                Node test suite for the CLI, scripts, and workflow
+├── tests/                bun:test suite for the CLI, scripts, and workflow
 ├── examples/             Illustrative configuration samples
 ├── docs/                 Documentation set (see docs/contents.md)
 │   ├── adrs/              Architecture decision records
@@ -48,7 +48,7 @@ notable conventions.
 | `src/workflows/dakar-review/` | Authored ODW workflow source. Edit these modules rather than the generated artefact. `meta.js` remains plain JavaScript; sibling modules are erasable-syntax TypeScript using explicit `.ts` imports.                                                                                                         |
 | `workflows/dakar-review.js`   | Generated single-file workflow artefact. Never edit by hand; regenerate with `make workflow-build` and commit alongside the source.                                                                                                                                                                           |
 | `scripts/`                    | Build and support scripts: workflow build (`build-workflow.mjs`), docstring checks, and CodeRabbit-style config and review-history state helpers.                                                                                                                                                             |
-| `tests/`                      | Node test suite covering the CLI, scripts, and workflow orchestration, including property and robustness tests.                                                                                                                                                                                               |
+| `tests/`                      | `bun:test` suite, run with `bun test`, covering the CLI, scripts, and workflow orchestration, including property and robustness tests.                                                                                                                                                                        |
 | `examples/`                   | Illustrative configuration samples, such as a CodeRabbit-style review configuration.                                                                                                                                                                                                                          |
 | `docs/`                       | Documentation set. The [contents file](contents.md) is the index; ADRs and RFCs use the canonical `adrs/adr-nnnn-title-slug.md` and `rfcs/rfc-nnnn-title-slug.md` paths.                                                                                                                                      |
 | `adapters/pi/`                | Dakar-owned pi provider catalogue and Flex extension: committed `models.json` (custom `openai-flex` provider) and `extensions/flex-tier.ts` (service-tier injection plus usage reporting, auto-loaded via `PI_CODING_AGENT_DIR` set by the CLI). pi's runtime state files written beside them are gitignored. |

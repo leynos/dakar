@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { onTestFinished, test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import fc from 'fast-check'
 import ts from 'typescript'
 import { buildWorkflow, isPackageInput, WorkflowBuildError } from '../scripts/build-workflow.mjs'
@@ -14,13 +15,12 @@ import { buildWorkflow, isPackageInput, WorkflowBuildError } from '../scripts/bu
 /**
  * Write a throwaway workflow source tree and return build options for it.
  *
- * @param {import('node:test').TestContext} t - test context owning cleanup.
  * @param {{ meta?: string, main: string, modules?: Record<string, string> }} source - fixture sources.
  * @returns {Promise<object>} build options pointing at the fixture.
  */
-async function fixture(t, { meta = 'export const meta = {}\n', main, modules = {} }) {
+async function fixture({ meta = 'export const meta = {}\n', main, modules = {} }) {
   const directory = await mkdtemp(path.join(tmpdir(), 'dakar-workflow-build-'))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  onTestFinished(() => rm(directory, { recursive: true, force: true }))
   await writeFile(path.join(directory, 'meta.js'), meta)
   await writeFile(path.join(directory, 'main.ts'), main)
   for (const [name, source] of Object.entries(modules)) {
@@ -60,45 +60,45 @@ test('builds the real workflow and verifies freshness without writing', async ()
   assert.match(built, /return await workflowMain\(\)$/mu)
 })
 
-test('rejects an invalid metadata count', async (t) => {
-  const options = await fixture(t, {
+test('rejects an invalid metadata count', async () => {
+  const options = await fixture({
     meta: 'const meta = {}\n',
     main: 'async function workflowMain() {}\n',
   })
   await expectCode(options, 'BUILD_META_COUNT')
 })
 
-test('banner validation ignores commented metadata lookalikes', async (t) => {
-  const options = await fixture(t, {
+test('banner validation ignores commented metadata lookalikes', async () => {
+  const options = await fixture({
     meta: '/*\nexport const meta = { commented: true }\n*/\nexport const meta = {}\n',
     main: 'async function workflowMain() {}\n',
   })
   await buildWorkflow(options)
 })
 
-test('banner validation rejects dynamic imports as module syntax', async (t) => {
-  const options = await fixture(t, {
+test('banner validation rejects dynamic imports as module syntax', async () => {
+  const options = await fixture({
     meta: 'export const meta = {}\nimport("external-package")\n',
     main: 'async function workflowMain() {}\n',
   })
   await expectCode(options, 'BUILD_MODULE_SYNTAX')
 
-  const embedded = await fixture(t, {
+  const embedded = await fixture({
     meta: 'export const meta = { value: import("external-package") }\n',
     main: 'async function workflowMain() {}\n',
   })
   await expectCode(embedded, 'BUILD_MODULE_SYNTAX')
 })
 
-test('rejects module wrappers', async (t) => {
-  const options = await fixture(t, {
+test('rejects module wrappers', async () => {
+  const options = await fixture({
     main: 'function __esm() {}\nasync function workflowMain() { return __esm() }\n',
   })
   await expectCode(options, 'BUILD_MODULE_WRAPPER')
 })
 
-test('reports the last module wrapper in depth-first traversal order', async (t) => {
-  const options = await fixture(t, {
+test('reports the last module wrapper in depth-first traversal order', async () => {
+  const options = await fixture({
     main: 'function __esm(x: unknown) { return x }\nfunction __toESM() {}\nasync function workflowMain() { return __esm(__toESM()) }\n',
   })
   await assert.rejects(buildWorkflow(options), (error) =>
@@ -108,38 +108,38 @@ test('reports the last module wrapper in depth-first traversal order', async (t)
   'the nested last wrapper must be named in the rejection')
 })
 
-test('allows wrapper and module tokens inside inert strings', async (t) => {
-  const options = await fixture(t, {
+test('allows wrapper and module tokens inside inert strings', async () => {
+  const options = await fixture({
     main: 'const marker = "__esm( import( import.meta"\nasync function workflowMain() { return marker }\n',
   })
   await buildWorkflow(options)
 })
 
-test('rejects surviving dynamic module syntax', async (t) => {
-  const options = await fixture(t, {
+test('rejects surviving dynamic module syntax', async () => {
+  const options = await fixture({
     main: 'const target = "external-package"\nasync function workflowMain() { return import(target) }\n',
   })
   await expectCode(options, 'BUILD_MODULE_SYNTAX')
 })
 
-test('rejects a declared runtime module absent from the graph', async (t) => {
-  const options = await fixture(t, {
+test('rejects a declared runtime module absent from the graph', async () => {
+  const options = await fixture({
     main: 'async function workflowMain() {}\n',
     modules: { 'orphan.ts': 'export const orphan = true\n' },
   })
   await expectCode({ ...options, runtimeModules: ['main.ts', 'orphan.ts'] }, 'BUILD_ORPHAN_MODULE')
 })
 
-test('rejects a bundled source module absent from the manifest', async (t) => {
-  const options = await fixture(t, {
+test('rejects a bundled source module absent from the manifest', async () => {
+  const options = await fixture({
     main: 'import { helper } from "./helper.ts"\nasync function workflowMain() { return helper }\n',
     modules: { 'helper.ts': 'export const helper = true\n' },
   })
   await expectCode({ ...options, runtimeModules: ['main.ts'] }, 'BUILD_ORPHAN_MODULE')
 })
 
-test('runtime module manifest ordering does not change the workflow artefact', async (t) => {
-  const options = await fixture(t, {
+test('runtime module manifest ordering does not change the workflow artefact', async () => {
+  const options = await fixture({
     main: 'import { helper } from "./helper.ts"\nasync function workflowMain() { return helper }\n',
     modules: { 'helper.ts': 'export const helper = "helper"\n' },
   })
@@ -149,9 +149,9 @@ test('runtime module manifest ordering does not change the workflow artefact', a
   assert.equal(mainFirst, helperFirst)
 })
 
-test('runtime package manifest ordering does not change the workflow artefact', async (t) => {
+test('runtime package manifest ordering does not change the workflow artefact', async () => {
   const zodEntry = fileURLToPath(new URL('../node_modules/zod/index.js', import.meta.url))
-  const options = await fixture(t, {
+  const options = await fixture({
     main: `import { z } from ${JSON.stringify(zodEntry)}\nasync function workflowMain() { return z.string().parse('ok') }\n`,
   })
   const zodFirst = await buildWorkflow({ ...options, runtimePackages: ['zod', 'nonexistent'] })
@@ -199,8 +199,8 @@ test('rejects a bundled package absent from the runtime package manifest', async
   await expectCode({ checkOnly: true, runtimePackages: [] }, 'BUILD_ORPHAN_MODULE')
 })
 
-test('scopes a bundled meta function apart from the literal banner metadata', async (t) => {
-  const options = await fixture(t, {
+test('scopes a bundled meta function apart from the literal banner metadata', async () => {
+  const options = await fixture({
     main: "function meta() { return 'inner' }\nasync function workflowMain() { return meta() }\n",
   })
   const artefact = await buildWorkflow(options)
@@ -211,89 +211,89 @@ test('scopes a bundled meta function apart from the literal banner metadata', as
   assert.equal(await workflow(), 'inner')
 })
 
-test('rejects a bundled var binding that collides with the literal banner metadata', async (t) => {
-  const options = await fixture(t, {
+test('rejects a bundled var binding that collides with the literal banner metadata', async () => {
+  const options = await fixture({
     main: 'const meta = { value: true }\nasync function workflowMain() { return meta.value }\n',
   })
 
   await expectCode(options, 'BUILD_LOADER_PARSE')
 })
 
-test('rejects a missing workflow entry', async (t) => {
-  const options = await fixture(t, { main: 'async function anotherEntry() {}\n' })
+test('rejects a missing workflow entry', async () => {
+  const options = await fixture({ main: 'async function anotherEntry() {}\n' })
   await expectCode(options, 'BUILD_ENTRY_COUNT')
 })
 
-test('rejects metadata with parser errors', async (t) => {
-  const options = await fixture(t, {
+test('rejects metadata with parser errors', async () => {
+  const options = await fixture({
     meta: 'export const meta = {\n',
     main: 'async function workflowMain() {}\n',
   })
   await expectCode(options, 'BUILD_META_COUNT')
 })
 
-test('check-only reports a stale artefact without replacing it', async (t) => {
-  const options = await fixture(t, { main: 'async function workflowMain() {}\n' })
+test('check-only reports a stale artefact without replacing it', async () => {
+  const options = await fixture({ main: 'async function workflowMain() {}\n' })
   await writeFile(options.outFile, 'stale content\n')
   await expectCode({ ...options, checkOnly: true }, 'BUILD_STALE_ARTEFACT')
   assert.equal(await readFile(options.outFile, 'utf8'), 'stale content\n')
 })
 
-test('check-only accepts an artefact whose only difference is CRLF line endings', async (t) => {
-  const options = await fixture(t, { main: 'async function workflowMain() {}\n' })
+test('check-only accepts an artefact whose only difference is CRLF line endings', async () => {
+  const options = await fixture({ main: 'async function workflowMain() {}\n' })
   const artefact = await buildWorkflow(options)
   await writeFile(options.outFile, artefact.replace(/\n/gu, '\r\n'))
 
   await buildWorkflow({ ...options, checkOnly: true })
 })
 
-test('check-only maps a missing artefact to the stale diagnostic', async (t) => {
-  const options = await fixture(t, { main: 'async function workflowMain() {}\n' })
+test('check-only maps a missing artefact to the stale diagnostic', async () => {
+  const options = await fixture({ main: 'async function workflowMain() {}\n' })
   await expectCode({ ...options, checkOnly: true }, 'BUILD_STALE_ARTEFACT')
 })
 
-test('write mode atomically replaces the artefact and removes its temporary file', async (t) => {
-  const options = await fixture(t, { main: 'async function workflowMain() { return "ok" }\n' })
+test('write mode atomically replaces the artefact and removes its temporary file', async () => {
+  const options = await fixture({ main: 'async function workflowMain() { return "ok" }\n' })
   const artefact = await buildWorkflow(options)
   assert.equal(await readFile(options.outFile, 'utf8'), artefact)
   assert.deepEqual((await readdir(options.srcDir)).filter((name) => name.endsWith('.tmp')), [])
 })
 
-test('parallel builds use distinct temporary files', async (t) => {
-  const options = await fixture(t, { main: 'async function workflowMain() { return "ok" }\n' })
+test('parallel builds use distinct temporary files', async () => {
+  const options = await fixture({ main: 'async function workflowMain() { return "ok" }\n' })
   const results = await Promise.all([buildWorkflow(options), buildWorkflow(options), buildWorkflow(options)])
   assert.equal(new Set(results).size, 1)
   assert.deepEqual((await readdir(options.srcDir)).filter((name) => name.endsWith('.tmp')), [])
 })
 
-test('compiler CLI writes, checks, and reports a missing artefact', async (t) => {
+test('compiler CLI writes, checks, and reports a missing artefact', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'dakar-build-cli-'))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  onTestFinished(() => rm(directory, { recursive: true, force: true }))
   const output = path.join(directory, 'workflow.js')
   const script = fileURLToPath(new URL('../scripts/build-workflow.mjs', import.meta.url))
-  const built = spawnSync(process.execPath, [script, '--out-file', output], {
+  const built = spawnSync(NODE_BIN, [script, '--out-file', output], {
     encoding: 'utf8',
     timeout: 20_000,
   })
   assert.equal(built.status, 0)
   assert.match(built.stderr, /workflow\.js: built/u)
-  const checked = spawnSync(process.execPath, [script, '--check', '--out-file', output], {
+  const checked = spawnSync(NODE_BIN, [script, '--check', '--out-file', output], {
     encoding: 'utf8',
     timeout: 20_000,
   })
   assert.equal(checked.status, 0)
   assert.match(checked.stderr, /workflow\.js: fresh/u)
-  const missing = spawnSync(process.execPath, [script, '--check', '--out-file', `${output}.missing`], {
+  const missing = spawnSync(NODE_BIN, [script, '--check', '--out-file', `${output}.missing`], {
     encoding: 'utf8',
     timeout: 20_000,
   })
   assert.notEqual(missing.status, 0)
   assert.match(missing.stderr, /BUILD_STALE_ARTEFACT/u)
-  const invalid = spawnSync(process.execPath, [script, '--out-file', '--check'], { encoding: 'utf8', timeout: 20_000 })
+  const invalid = spawnSync(NODE_BIN, [script, '--out-file', '--check'], { encoding: 'utf8', timeout: 20_000 })
   assert.equal(invalid.status, 2)
   assert.match(invalid.stderr, /--out-file requires a path/u)
   for (const args of [['--unknown'], ['positional'], ['--check', '--check'], ['--out-file', output, '--out-file', output]]) {
-    const rejected = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', timeout: 20_000 })
+    const rejected = spawnSync(NODE_BIN, [script, ...args], { encoding: 'utf8', timeout: 20_000 })
     assert.equal(rejected.status, 2)
     assert.match(rejected.stderr, /unknown or duplicate argument/u)
   }
@@ -441,9 +441,9 @@ function primitiveCalls(file, primitives) {
   return calls
 }
 
-test('primitive analysis finds wrapped aliases but allows local bindings', async (t) => {
+test('primitive analysis finds wrapped aliases but allows local bindings', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'dakar-primitive-guard-'))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  onTestFinished(() => rm(directory, { recursive: true, force: true }))
   const unsafe = path.join(directory, 'unsafe.mts')
   const safe = path.join(directory, 'safe.ts')
   await writeFile(

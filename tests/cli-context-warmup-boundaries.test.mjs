@@ -8,7 +8,8 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test from 'node:test'
+import { onTestFinished, test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
 
 import { CONTEXT_WARMUP_BOUNDARY, warmReviewedContextIndex } from '../scripts/context-warmup.mjs'
@@ -100,9 +101,9 @@ test('the environment skip is injectable and avoids checkout and MCP processes',
     'the summary records the explicit warmup override')
 })
 
-test('live reviews skip CodeGraph warmup unless the reviewed head is cleanly checked out', (t) => {
+test('live reviews skip CodeGraph warmup unless the reviewed head is cleanly checked out', () => {
   const tempRoot = mkdtempSync(join(tmpdir(), 'dakar-mcp-snapshot-'))
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const targetRepo = join(tempRoot, 'repo')
   const mcpDir = join(tempRoot, 'mcp-bin')
   const fakeOdw = join(tempRoot, 'odw.mjs')
@@ -146,7 +147,7 @@ appendFileSync(process.env.DAKAR_MCP_LOG, 'called\\n')
     } = scenario
     const mcpLog = join(tempRoot, `${suffix}.mcp.log`)
     const result = spawnSync(
-      process.execPath,
+      NODE_BIN,
       [cliPath, '--repo-root', targetRepo, '--base', base, '--head', reviewedHead, '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, `${suffix}-runs`)],
       {
         cwd: repoRoot,

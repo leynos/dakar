@@ -1,7 +1,7 @@
 /** @file Unit-test the worst-case pricing estimator from TypeScript source. */
 
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 
 import { DEFAULT_PRICING_TABLE, estimateWorstCaseUsd } from '../src/workflows/dakar-review/pricing.ts'
 

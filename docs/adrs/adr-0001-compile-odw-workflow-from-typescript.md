@@ -13,6 +13,13 @@ build rejects runtime inputs outside the source manifest and Zod package. This
 amendment accompanies the linting strategy in
 [ADR 0003](adr-0003-linting-strategy.md).
 
+Amended (2026-12-01): repository tests run with `bun test` and use the
+`bun:test` API instead of being ordinary Node tests, so Bun 1.4.4 loads the
+TypeScript modules under test. Tests that exercise the CLI, repository scripts,
+or Node-based tools still launch them under Node through
+`tests/helpers/node-runtime.mjs`, so the installed CLI's Node runtime
+requirement is unchanged.
+
 ## Date
 
 2026-07-14.

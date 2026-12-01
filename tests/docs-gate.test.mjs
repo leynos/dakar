@@ -40,7 +40,8 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import test from 'node:test'
+import { test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -94,7 +95,7 @@ function runGate(source) {
     writeFileSync(join(directory, 'companion.ts'), COMPANION_MODULE)
     writeFileSync(join(directory, 'sample.ts'), source)
 
-    const result = spawnSync(process.execPath, [TYPEDOC_BIN, '--options', 'typedoc.json'], {
+    const result = spawnSync(NODE_BIN, [TYPEDOC_BIN, '--options', 'typedoc.json'], {
       cwd: directory,
       encoding: 'utf8',
     })

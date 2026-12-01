@@ -19,7 +19,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import test from 'node:test'
+import { test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
 
 import { prepare, reapStaleLock, withStateLock } from '../scripts/review-state.mjs'
@@ -57,7 +58,7 @@ test('prepare surfaces git failures on a non-repository root', () => {
 
 function recordChild(stateFile, headCommit) {
   return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(process.execPath, [SCRIPT, 'record'], {
+    const child = spawn(NODE_BIN, [SCRIPT, 'record'], {
       stdio: ['pipe', 'ignore', 'pipe'],
     })
     let stderr = ''
