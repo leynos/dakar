@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, onTestFinished, test } from 'bun:test'
@@ -523,7 +523,7 @@ test('CLI applies the trusted AGENTS.md truncation limit exactly', () => {
 })
 
 describe('CLI preserves trusted-instruction Git failure diagnostics', () => {
-  for (const operation of ['ls-tree', 'show']) {
+  for (const operation of ['ls-tree', 'cat-file']) {
     for (const emptyStderr of [false, true]) {
       test(`${operation} failure${emptyStderr ? ' with empty stderr' : ''}`, () => {
         const { targetRepo, fakeOdw, runsRoot, tempRoot } = setUpAgentInstructionRepo('trusted instructions\n')
@@ -532,7 +532,7 @@ describe('CLI preserves trusted-instruction Git failure diagnostics', () => {
         writeFileSync(join(toolDir, 'git'), `#!/bin/sh
 operation=
 for arg in "$@"; do
-  case "$arg" in ls-tree|show) operation="$arg" ;; esac
+  case "$arg" in ls-tree|cat-file) operation="$arg" ;; esac
 done
 if [ "$operation" = "$DAKAR_TEST_FAIL_GIT_OPERATION" ]; then
   if [ "$DAKAR_TEST_EMPTY_GIT_STDERR" != 1 ]; then
@@ -561,7 +561,7 @@ exec "$DAKAR_TEST_REAL_GIT" "$@"
         })
         const error = JSON.parse(result.stderr).error
         const command = operation === 'ls-tree' ? 'inspect' : 'read'
-        const fallback = operation === 'ls-tree' ? 'git ls-tree failed' : 'git show failed'
+        const fallback = operation === 'ls-tree' ? 'git ls-tree failed' : 'git cat-file failed'
 
         assert.equal(result.status, 1, 'a trusted instruction Git failure exits non-zero')
         assert.equal(result.stdout, '', 'a trusted instruction Git failure keeps stdout empty')
@@ -570,6 +570,92 @@ exec "$DAKAR_TEST_REAL_GIT" "$@"
       })
     }
   }
+})
+
+/** Build a repository whose root instruction entry is chosen by `setup`. */
+function setUpRootInstructionRepo(setup) {
+  const tempRoot = mkdtempSync(join(tmpdir(), 'dakar-root-instructions-'))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
+  const targetRepo = join(tempRoot, 'repo')
+  mkdirSync(targetRepo, { recursive: true })
+  execFileSync('git', ['-C', targetRepo, 'init', '-b', 'main'])
+  execFileSync('git', ['-C', targetRepo, 'config', 'user.name', 'Dakar test'])
+  execFileSync('git', ['-C', targetRepo, 'config', 'user.email', 'dakar@example.invalid'])
+  setup(targetRepo)
+  execFileSync('git', ['-C', targetRepo, 'add', '-A'])
+  execFileSync('git', ['-C', targetRepo, 'commit', '-m', 'trusted base'])
+  const fakeOdw = join(tempRoot, 'capture-odw.mjs')
+  writeFileSync(fakeOdw, `#!/usr/bin/env node
+const values = process.argv.slice(2)
+const input = JSON.parse(values[values.indexOf('--args') + 1])
+process.stdout.write(JSON.stringify({ ok: true, receivedArgs: input }))
+`)
+  chmodSync(fakeOdw, 0o755)
+  return { targetRepo, fakeOdw, runsRoot: join(tempRoot, 'runs') }
+}
+
+/** Run the CLI in dry-run mode and capture both streams. */
+function runDryCli(targetRepo, fakeOdw, runsRoot, extraArgs = []) {
+  return spawnCli([
+    '--dry-run', '--repo-root', targetRepo, '--base', 'HEAD', '--runs-root', runsRoot,
+    '--timeout', '20', '--odw-bin', fakeOdw, ...extraArgs,
+  ])
+}
+
+test('CLI skips a symbolic-link AGENTS.md and warns on stderr', () => {
+  const { targetRepo, fakeOdw, runsRoot } = setUpRootInstructionRepo((repo) => {
+    writeFileSync(join(repo, 'target.md'), '# Symlink target\n')
+    symlinkSync('target.md', join(repo, 'AGENTS.md'))
+  })
+  const result = runDryCli(targetRepo, fakeOdw, runsRoot)
+
+  assert.equal(result.status, 0, result.stderr)
+  const parsed = JSON.parse(result.stdout)
+  assert.equal(parsed.ok, true)
+  assert.equal('agentInstructions' in parsed.receivedArgs, false, 'a symbolic link supplies no instructions')
+  assert.match(
+    result.stderr,
+    /dakar-review: AGENTS\.md at [0-9a-f]{40} is a symbolic link; repository instructions skipped/u,
+  )
+})
+
+test('CLI skips an AGENTS.md over 4 MiB and warns on stderr', () => {
+  const { targetRepo, fakeOdw, runsRoot } = setUpRootInstructionRepo((repo) => {
+    writeFileSync(join(repo, 'AGENTS.md'), 'x'.repeat(4 * 1024 * 1024 + 1))
+  })
+  const result = runDryCli(targetRepo, fakeOdw, runsRoot)
+
+  assert.equal(result.status, 0, result.stderr)
+  const parsed = JSON.parse(result.stdout)
+  assert.equal('agentInstructions' in parsed.receivedArgs, false, 'an oversized blob supplies no instructions')
+  assert.match(
+    result.stderr,
+    /dakar-review: AGENTS\.md at [0-9a-f]{40} is larger than 4 MiB; repository instructions skipped/u,
+  )
+})
+
+test('CLI reads an AGENTS.md between 1 MiB and 4 MiB and truncates it', () => {
+  const { targetRepo, fakeOdw, runsRoot } = setUpRootInstructionRepo((repo) => {
+    writeFileSync(join(repo, 'AGENTS.md'), 'x'.repeat(2 * 1024 * 1024))
+  })
+  const result = runDryCli(targetRepo, fakeOdw, runsRoot)
+
+  assert.equal(result.status, 0, result.stderr)
+  const parsed = JSON.parse(result.stdout)
+  assert.equal(parsed.receivedArgs.agentInstructions.truncated, true)
+  assert.equal(parsed.receivedArgs.agentInstructions.content.length, 24_000)
+})
+
+test('CLI finds the repository-root AGENTS.md from a subdirectory --repo-root', () => {
+  const { targetRepo, fakeOdw, runsRoot } = setUpRootInstructionRepo((repo) => {
+    writeFileSync(join(repo, 'AGENTS.md'), '# Root instructions\n')
+    mkdirSync(join(repo, 'packages', 'api'), { recursive: true })
+  })
+  const result = runDryCli(join(targetRepo, 'packages', 'api'), fakeOdw, runsRoot)
+
+  assert.equal(result.status, 0, result.stderr)
+  const parsed = JSON.parse(result.stdout)
+  assert.equal(parsed.receivedArgs.agentInstructions.content, '# Root instructions\n')
 })
 
 test('CLI sets PI_CODING_AGENT_DIR and PI_SKIP_VERSION_CHECK on the ODW spawn', () => {

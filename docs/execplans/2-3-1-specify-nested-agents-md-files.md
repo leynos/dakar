@@ -358,7 +358,10 @@ excluded from these budgets.
   code, the design example, malformed paths, renames, decoding bounds, and the
   locality, determinism, and diagnostic properties covered; 64 focused tests
   pass.
-- [ ] `EP-M5` trusted Git discovery adapter, root loading, pi context fix.
+- [x] (2026-12-01) `EP-M5` trusted Git discovery adapter, root loading, and
+  the pi context fix: discovery by ancestry against real repositories, root
+  loading wired into the CLI with stderr warnings, and `--no-context-files` on
+  every pi adapter; 80 focused tests pass.
 - [ ] `EP-M6` documentation and roadmap closure.
 
 ## Surprises & discoveries
@@ -458,6 +461,21 @@ excluded from these budgets.
   the policy exports `InstructionDirectories`, `TreeEntryClassification`,
   `DecodedInstructionContent`, and `InstructionRename`, and the adapter's
   diagnostic factory keeps severity and rule ids policy-owned.
+- Observation: `git ls-tree --full-tree` interprets pathspecs relative to the
+  repository root, so `./` lists the root entries even when `git -C` points at
+  a subdirectory. Evidence: a scratch probe from `packages/api` listed the root
+  `AGENTS.md`. Impact: this is the mechanism that fixes `GAP-subdir`, and the
+  adapter needs no working-directory juggling.
+- Observation: Bun's `spawnSync` rejects `encoding: 'buffer'`, which Node
+  accepts, so a reader shared by tests and the CLI cannot request Buffers that
+  way. Evidence: the adapter test run failed with `Unknown encoding: buffer`
+  under Bun. Impact: the adapter omits `encoding` for the binary
+  `cat-file --batch` call and requests UTF-8 explicitly everywhere else.
+- Observation: TypeDoc reads a JSDoc `@typedef` description only when it
+  follows the tag on the same line, matching the existing `scripts/*.mjs`
+  style. Evidence: two `notDocumented` warnings persisted until the description
+  moved onto the `@typedef` line. Impact: the adapter's `InstructionArguments`
+  and `RootInstructionLoad` typedefs follow that form.
 
 ## Decision log
 
@@ -1472,6 +1490,24 @@ The non-vacuity corpus for the policy properties samples 300 generated
 monorepo-like trees; deep chains, near-miss siblings, and scope changes each
 exceed the planned 10%, 10%, and 5% thresholds (the test fails if they do not).
 
+`EP-M5` transcripts (2026-12-01, in-tree):
+
+```plaintext
+EP-M5 red:   bun test tests/instruction-discovery.test.mjs
+             -> Cannot find module '../scripts/instruction-discovery.mjs'
+EP-M5 green: bun test tests/instruction-discovery.test.mjs tests/cli.test.mjs \
+               tests/adapter-config.test.mjs tests/cli-bundle.test.mjs
+             -> 80 pass, 0 fail
+EP-M5 green: node node-probe.mjs (Node 22.23.4, the CLI runtime)
+             -> node runtime probe ok {"trusted":true,"files":2}
+```
+
+The adapter suite builds real repositories for ancestry, the trusted-commit
+rule, renames, executable files, a directory named `AGENTS.md`, the 1 MiB and 4
+MiB bounds, invalid UTF-8, bracketed/spaced/non-ASCII directory names, a
+SHA-256 repository, a `--repo-root` subdirectory, and injected failures in
+`rev-parse`, `ls-tree`, `cat-file`, and `diff`.
+
 Probe, red and green, and seeded-fault transcripts are added here as milestones
 complete.
 
@@ -1648,4 +1684,8 @@ unchanged. Bun 1.4.4 (test runner), Node (CLI runtime), and Dafny 4.11.0
   CI archive by SHA-256; `EP-M2` recorded ADR 0004 and the design document
   revisions; `EP-M3` landed the proved kernel, the isolated `proofs/` package,
   the `make proofs` and `make proofs-if-available` targets, and the CI proof
-  job. Decision D15 was added for the 0.6.18 pin.
+  job. Decision D15 was added for the 0.6.18 pin. `EP-M4` landed the pure
+  policy, its table tests, and the locality, determinism, and diagnostic
+  properties; `EP-M5` landed the Git adapter, root loading with stderr
+  warnings, the subdirectory and symlink/oversize fixes, and the pi
+  `--no-context-files` guard.

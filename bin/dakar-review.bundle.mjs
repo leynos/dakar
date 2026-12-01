@@ -14,7 +14,7 @@ var __export = (target, all) => {
 };
 
 // bin/dakar-review.mjs
-import { spawn, spawnSync as spawnSync2 } from "node:child_process";
+import { spawn, spawnSync as spawnSync3 } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath3 from "node:path";
@@ -107,8 +107,8 @@ var CONTEXT_WARMUP_BOUNDARY = Object.freeze({
   trace: CONTEXT_WARMUP_TRACE,
   report: (message) => process.stderr.write(message)
 });
-function deriveRepoSlug(repoRoot, runGit) {
-  const result = runGit(["-C", repoRoot, "config", "--get", "remote.origin.url"], {
+function deriveRepoSlug(repoRoot, runGit2) {
+  const result = runGit2(["-C", repoRoot, "config", "--get", "remote.origin.url"], {
     encoding: "utf8",
     timeout: 1e4
   });
@@ -373,11 +373,11 @@ function warmContextIndex(repoRoot, changedFiles, boundary = CONTEXT_WARMUP_BOUN
     failureCounts
   }, clock, report, boundary.trace);
 }
-function isCheckedOutReviewHead(repoRoot, headCommit, runGit) {
-  const head = runGit(["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" });
+function isCheckedOutReviewHead(repoRoot, headCommit, runGit2) {
+  const head = runGit2(["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" });
   if (head.error || head.status !== 0) return { kind: "error", operation: "reading HEAD" };
   if (head.stdout.trim() !== headCommit) return { kind: "different-head" };
-  const status = runGit(["-C", repoRoot, "status", "--porcelain", "--untracked-files=all"], { encoding: "utf8" });
+  const status = runGit2(["-C", repoRoot, "status", "--porcelain", "--untracked-files=all"], { encoding: "utf8" });
   if (status.error || status.status !== 0) return { kind: "error", operation: "checking worktree status" };
   return status.stdout === "" ? { kind: "clean" } : { kind: "dirty" };
 }
@@ -400,6 +400,272 @@ function warmReviewedContextIndex(repoRoot, prepared, boundary = CONTEXT_WARMUP_
   }
   boundary.report("dakar-review: reviewed head is not checked out cleanly; skipping CodeGraph warmup.\n");
   recordSkippedContextWarmup(checkout.kind === "dirty" ? "dirty_checkout" : "different_head", boundary);
+}
+
+// scripts/instruction-discovery.mjs
+import { spawnSync as spawnSync2 } from "node:child_process";
+
+// src/workflows/dakar-review/instruction-scope.ts
+var INSTRUCTION_FILE_NAME = "AGENTS.md";
+var MAX_INSTRUCTION_CHARS = 24e3;
+var MAX_INSTRUCTION_BLOB_BYTES = 4 * 1024 * 1024;
+var INSTRUCTION_FILE_STEM = "agents.md";
+var DIAGNOSTIC_SEVERITY = Object.freeze({
+  "name-case-variant": "note",
+  "entry-symlink": "warning",
+  "entry-not-blob": "warning",
+  "entry-too-large": "warning",
+  "content-truncated": "note",
+  "content-invalid-utf8": "warning",
+  "range-instruction-changed": "warning",
+  "path-scope-changed": "warning",
+  "path-unresolvable": "warning"
+});
+function makeDiagnostic(code, path, count) {
+  const base = { code, severity: DIAGNOSTIC_SEVERITY[code], ruleId: `dakar/instruction/${code}` };
+  if (count === void 0) return Object.freeze({ ...base, path });
+  return Object.freeze({ ...base, count });
+}
+function instructionDiagnostic(code, path, count) {
+  return makeDiagnostic(code, path, count);
+}
+function finalSegment(path) {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+function classifyTreeEntries(entries) {
+  const accepted = [];
+  const diagnostics = [];
+  for (const entry of entries) {
+    const name = finalSegment(entry.path);
+    if (name === INSTRUCTION_FILE_NAME) {
+      if (entry.mode === "120000") diagnostics.push(makeDiagnostic("entry-symlink", entry.path));
+      else if (entry.type === "blob" && (entry.mode === "100644" || entry.mode === "100755")) accepted.push(entry);
+      else diagnostics.push(makeDiagnostic("entry-not-blob", entry.path));
+    } else if (name.toLowerCase() === INSTRUCTION_FILE_STEM) {
+      diagnostics.push(makeDiagnostic("name-case-variant", entry.path));
+    }
+  }
+  return { accepted: Object.freeze(accepted), diagnostics: Object.freeze(diagnostics) };
+}
+function decodeInstructionContent(bytes) {
+  let content;
+  let invalidUtf8 = false;
+  try {
+    content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    invalidUtf8 = true;
+    content = new TextDecoder("utf-8").decode(bytes);
+  }
+  const truncated = content.length > MAX_INSTRUCTION_CHARS;
+  return {
+    content: truncated ? content.slice(0, MAX_INSTRUCTION_CHARS) : content,
+    truncated,
+    invalidUtf8
+  };
+}
+
+// scripts/instruction-discovery.mjs
+var DEFAULT_TIMEOUT_MS = 3e4;
+var LIST_MAX_BUFFER = 16 * 1024 * 1024;
+var BATCH_CHECK_MAX_BUFFER = 16 * 1024 * 1024;
+var BATCH_MAX_BUFFER = 64 * 1024 * 1024;
+function runGit(repoRoot, args, failure2, io = {}) {
+  const options = {
+    input: io.input,
+    maxBuffer: io.maxBuffer ?? LIST_MAX_BUFFER,
+    timeout: io.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    stdio: ["pipe", "pipe", "pipe"]
+  };
+  if (io.binary !== true) options.encoding = "utf8";
+  const result = spawnSync2("git", ["-C", repoRoot, ...args], options);
+  if (result.error) throw new Error(`${failure2.prefix}: ${result.error.message}`);
+  if (result.status !== 0) {
+    const stderr = result.stderr ? result.stderr.toString("utf8").trim() : "";
+    throw new Error(`${failure2.prefix}: ${stderr || failure2.fallback}`);
+  }
+  return result.stdout;
+}
+function parseTreeEntries(output) {
+  const entries = [];
+  for (const record2 of output.split("\0")) {
+    if (record2 === "") continue;
+    const tab = record2.indexOf("	");
+    if (tab === -1) throw new Error("git ls-tree returned a malformed record");
+    const [mode, type, objectId] = record2.slice(0, tab).split(" ");
+    entries.push({ path: record2.slice(tab + 1), mode, type, objectId });
+  }
+  return entries;
+}
+function createGitReader(repoRoot, options = {}) {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  return {
+    /** Resolve the repository top level. */
+    topLevel() {
+      const failure2 = { prefix: "cannot resolve repository top level", fallback: "git rev-parse failed" };
+      return runGit(repoRoot, ["rev-parse", "--show-toplevel"], failure2, { timeoutMs }).trim();
+    },
+    /**
+     * Resolve a Git revision to a commit id.
+     *
+     * @param {string} ref - revision name.
+     * @param {string} [prefix] - failure prefix; defaults to the trusted-base wording.
+     * @returns {string} the resolved commit id.
+     */
+    resolveCommit(ref, prefix = `cannot resolve trusted review base ${ref}`) {
+      const failure2 = { prefix, fallback: "git rev-parse failed" };
+      const args = ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`];
+      return runGit(repoRoot, args, failure2, { timeoutMs }).trim();
+    },
+    /**
+     * List the entries of each directory at a commit, non-recursively.
+     *
+     * `--full-tree` makes every pathspec relative to the repository root, so a
+     * `--repo-root` inside a subdirectory still lists the true root entries.
+     *
+     * @param {string} commit - commit id to list.
+     * @param {string[]} directories - repository-relative directory keys; the root is `''`.
+     * @returns {{ path: string, mode: string, type: string, objectId: string }[]} listed entries.
+     */
+    listDirectories(commit, directories) {
+      if (directories.length === 0) return [];
+      const failure2 = { prefix: `cannot inspect ${commit}:AGENTS.md`, fallback: "git ls-tree failed" };
+      const pathspecs = directories.map((directory) => directory === "" ? "./" : `${directory}/`);
+      const args = ["--literal-pathspecs", "ls-tree", "-z", "--full-tree", commit, "--", ...pathspecs];
+      return parseTreeEntries(runGit(repoRoot, args, failure2, { timeoutMs, maxBuffer: LIST_MAX_BUFFER }));
+    },
+    /**
+     * Read blobs by object id, refusing anything over the byte bound.
+     *
+     * A `--batch-check` pass keeps oversized blobs from being transferred at
+     * all; the surviving ids are read through one `--batch` process.
+     *
+     * @param {string} commit - trusted commit id used in error prefixes.
+     * @param {string[]} objectIds - blob object ids to read.
+     * @param {number} maxBytes - largest blob size that is read.
+     * @returns {{ objectId: string, bytes?: Buffer, tooLarge?: boolean, missing?: boolean }[]} per-id results.
+     */
+    readBlobs(commit, objectIds, maxBytes) {
+      if (objectIds.length === 0) return [];
+      const failure2 = { prefix: `cannot read ${commit}:AGENTS.md`, fallback: "git cat-file failed" };
+      const input = `${objectIds.join("\n")}
+`;
+      const checkOutput = runGit(repoRoot, ["cat-file", "--batch-check"], failure2, {
+        input,
+        timeoutMs,
+        maxBuffer: BATCH_CHECK_MAX_BUFFER
+      });
+      const decisions = /* @__PURE__ */ new Map();
+      const readable = [];
+      for (const line of checkOutput.split("\n")) {
+        if (line === "") continue;
+        const [objectId, type, size] = line.split(" ");
+        if (type === "missing") decisions.set(objectId, { objectId, missing: true });
+        else if (type !== "blob") decisions.set(objectId, { objectId, missing: true });
+        else if (Number(size) > maxBytes) decisions.set(objectId, { objectId, tooLarge: true });
+        else readable.push(objectId);
+      }
+      const results = new Map(decisions);
+      if (readable.length > 0) {
+        const batchInput = `${readable.join("\n")}
+`;
+        const output = runGit(repoRoot, ["cat-file", "--batch"], failure2, {
+          input: batchInput,
+          timeoutMs,
+          maxBuffer: BATCH_MAX_BUFFER,
+          binary: true
+        });
+        let offset = 0;
+        for (const objectId of readable) {
+          const headerEnd = output.indexOf(10, offset);
+          if (headerEnd === -1) throw new Error(`${failure2.prefix}: git cat-file returned a truncated response`);
+          const header = output.toString("utf8", offset, headerEnd);
+          offset = headerEnd + 1;
+          const [headerId, headerType, headerSize] = header.split(" ");
+          if (headerType === "missing") {
+            results.set(objectId, { objectId: headerId, missing: true });
+            continue;
+          }
+          const size = Number(headerSize);
+          results.set(objectId, { objectId, bytes: output.subarray(offset, offset + size) });
+          offset += size + 1;
+        }
+      }
+      return objectIds.map((objectId) => results.get(objectId) ?? { objectId, missing: true });
+    },
+    /**
+     * Find the merge base of two commits.
+     *
+     * @param {string} left - first commit.
+     * @param {string} right - second commit.
+     * @returns {string} the merge-base commit id.
+     */
+    mergeBase(left, right) {
+      const failure2 = { prefix: `cannot inspect ${left}:AGENTS.md`, fallback: "git merge-base failed" };
+      return runGit(repoRoot, ["merge-base", left, right], failure2, { timeoutMs }).trim();
+    },
+    /**
+     * List changed paths between two commits, without rename detection.
+     *
+     * @param {string} base - older commit.
+     * @param {string} head - newer commit.
+     * @returns {string[]} changed paths, including both sides of a rename.
+     */
+    changedPaths(base, head) {
+      const failure2 = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: "git diff failed" };
+      const args = ["diff", "--no-renames", "--name-only", "-z", base, head];
+      const output = runGit(repoRoot, args, failure2, { timeoutMs, maxBuffer: LIST_MAX_BUFFER });
+      return output.split("\0").filter((path) => path !== "");
+    },
+    /**
+     * Detect renames between two commits.
+     *
+     * @param {string} base - older commit.
+     * @param {string} head - newer commit.
+     * @returns {{ from: string, to: string }[]} detected renames.
+     */
+    renames(base, head) {
+      const failure2 = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: "git diff failed" };
+      const args = ["diff", "--name-status", "-z", "-M", base, head];
+      const output = runGit(repoRoot, args, failure2, { timeoutMs, maxBuffer: LIST_MAX_BUFFER });
+      const records = output.split("\0");
+      const renames = [];
+      let index = 0;
+      while (index < records.length) {
+        const status = records[index];
+        if (status === "") break;
+        if (status.startsWith("R") || status.startsWith("C")) {
+          renames.push({ from: records[index + 1], to: records[index + 2] });
+          index += 3;
+        } else {
+          index += 2;
+        }
+      }
+      return renames;
+    }
+  };
+}
+function loadRootInstructions(reader, baseRef) {
+  const commit = reader.resolveCommit(baseRef);
+  const entries = reader.listDirectories(commit, [""]);
+  const classified = classifyTreeEntries(entries);
+  const rootEntry = classified.accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME);
+  if (rootEntry === void 0) return { commit, instructions: void 0, diagnostics: classified.diagnostics };
+  const [blob] = reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES);
+  if (blob.tooLarge === true) {
+    const diagnostic = instructionDiagnostic("entry-too-large", rootEntry.path);
+    return { commit, instructions: void 0, diagnostics: [...classified.diagnostics, diagnostic] };
+  }
+  if (blob.bytes === void 0) {
+    throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`);
+  }
+  const decoded = decodeInstructionContent(blob.bytes);
+  const diagnostics = [...classified.diagnostics];
+  if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic("content-invalid-utf8", rootEntry.path));
+  return {
+    commit,
+    instructions: { source: `${commit}:AGENTS.md`, content: decoded.content, truncated: decoded.truncated },
+    diagnostics
+  };
 }
 
 // bin/dakar-review.mjs
@@ -7228,39 +7494,22 @@ function extractRunId(text) {
   }
   return match[0];
 }
-function runTrustedInstructionGit(repoRoot, args, failureContext) {
-  const result = spawnSync2("git", ["-C", repoRoot, ...args], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"]
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${failureContext.prefix}: ${result.stderr.trim() || failureContext.fallback}`);
-  }
-  return result.stdout;
-}
+var INSTRUCTION_DIAGNOSTIC_MESSAGES = Object.freeze({
+  "entry-symlink": "is a symbolic link; repository instructions skipped",
+  "entry-not-blob": "is not a regular file; repository instructions skipped",
+  "entry-too-large": "is larger than 4 MiB; repository instructions skipped",
+  "content-invalid-utf8": "is not valid UTF-8; invalid bytes were replaced",
+  "name-case-variant": "is not named AGENTS.md exactly; repository instructions skipped"
+});
 function readAgentInstructions(repoRoot, baseRef) {
-  const resolvedCommit = runTrustedInstructionGit(
-    repoRoot,
-    ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`],
-    { prefix: `cannot resolve trusted review base ${baseRef}`, fallback: "git rev-parse failed" }
-  ).trim();
-  const entries = runTrustedInstructionGit(
-    repoRoot,
-    ["ls-tree", "-z", resolvedCommit, "--", "AGENTS.md"],
-    { prefix: `cannot inspect ${resolvedCommit}:AGENTS.md`, fallback: "git ls-tree failed" }
-  );
-  if (entries === "") return;
-  const content = runTrustedInstructionGit(
-    repoRoot,
-    ["show", `${resolvedCommit}:AGENTS.md`],
-    { prefix: `cannot read ${resolvedCommit}:AGENTS.md`, fallback: "git show failed" }
-  );
-  return {
-    source: `${resolvedCommit}:AGENTS.md`,
-    content: content.slice(0, 24e3),
-    truncated: content.length > 24e3
-  };
+  const reader = createGitReader(repoRoot);
+  const { commit, instructions, diagnostics } = loadRootInstructions(reader, baseRef);
+  for (const diagnostic of diagnostics) {
+    const message = INSTRUCTION_DIAGNOSTIC_MESSAGES[diagnostic.code] ?? `produced diagnostic ${diagnostic.code}`;
+    process.stderr.write(`dakar-review: ${diagnostic.path ?? "AGENTS.md"} at ${commit} ${message}
+`);
+  }
+  return instructions;
 }
 function buildWorkflowArgs(options, repoRoot) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot });
@@ -7437,7 +7686,7 @@ function finalizeWorkflowResult(output, workflowArgs) {
   );
 }
 function runOdwQuiet(options, workflowArgs) {
-  const result = spawnSync2(options.odwBin || "odw", buildOdwRunArgs(options, workflowArgs, true), {
+  const result = spawnSync3(options.odwBin || "odw", buildOdwRunArgs(options, workflowArgs, true), {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     env: odwEnv()
@@ -7512,7 +7761,7 @@ function pollMetrics(poll, elapsedMs, terminal, category) {
 async function waitForOdwResult(options, workflowArgs, runId, timeoutMs = (options.timeout || 3600) * 1e3) {
   const odwBin = options.odwBin || "odw";
   const { result, poll, elapsedMs } = await pollOdwResult({
-    fetchResult: () => spawnSync2(odwBin, buildRunScopedArgs("result", options, runId), {
+    fetchResult: () => spawnSync3(odwBin, buildRunScopedArgs("result", options, runId), {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
       env: odwEnv()
@@ -7572,7 +7821,7 @@ function reportOdwLaunchFailure(result) {
 }
 async function runOdwWithTelemetry(options, workflowArgs) {
   const odwBin = options.odwBin || "odw";
-  const result = spawnSync2(odwBin, buildOdwRunArgs(options, workflowArgs, false), {
+  const result = spawnSync3(odwBin, buildOdwRunArgs(options, workflowArgs, false), {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     env: odwEnv()
@@ -7716,7 +7965,7 @@ function readTrustedGateConfig(configPath, repoRoot, reviewBase) {
   if (isRepositoryRelativePath(relativePath)) {
     const revisionPath = relativePath.replaceAll("\\", "/");
     const revision = `${reviewBase}:${revisionPath}`;
-    const result = spawnSync2("git", ["-C", repoRoot, "show", revision], {
+    const result = spawnSync3("git", ["-C", repoRoot, "show", revision], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"]
     });

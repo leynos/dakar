@@ -4,7 +4,7 @@
 MD_FILES := $(shell git ls-files '*.md')
 # Explicit bin/ and scripts/ entries, then every tracked test module via a glob
 # so a newly added test cannot silently escape the node --check pre-flight.
-NODE_MODULES := bin/dakar-review.mjs bin/dakar-review.bundle.mjs scripts/build-cli.mjs scripts/build-workflow.mjs scripts/check-tested-examples.mjs scripts/live-review-harness.mjs scripts/odw-config.mjs scripts/odw-result-poll.mjs scripts/review-config.mjs scripts/review-state.mjs scripts/tested-examples.mjs $(shell git ls-files 'tests/*.test.mjs' 'tests/helpers/*.mjs')
+NODE_MODULES := bin/dakar-review.mjs bin/dakar-review.bundle.mjs scripts/build-cli.mjs scripts/build-workflow.mjs scripts/check-tested-examples.mjs scripts/instruction-discovery.mjs scripts/live-review-harness.mjs scripts/odw-config.mjs scripts/odw-result-poll.mjs scripts/review-config.mjs scripts/review-state.mjs scripts/tested-examples.mjs $(shell git ls-files 'tests/*.test.mjs' 'tests/helpers/*.mjs')
 UV ?= $(if $(wildcard $(HOME)/.local/bin/uv),$(HOME)/.local/bin/uv,uv)
 # The spelling builder runs directly, at its release tag, because the spelling
 # baseline requires that form and the vendored `scripts/uv_gate.py` helper

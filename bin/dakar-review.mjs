@@ -3,7 +3,7 @@
  * Run Dakar's ODW review workflow from an installable CLI.
  *
  * The command preserves a parseable stdout result for automation while handling
- * repository-local configuration, AGENTS.md context, live ODW telemetry, and
+ * repository-local configuration, trusted AGENTS.md discovery, live ODW telemetry, and
  * deterministic review-history recording around the workflow runtime.
  *
  * @module
@@ -17,6 +17,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { deriveOdwConfig } from '../scripts/odw-config.mjs'
 import { addContextGuidance, CONTEXT_WARMUP_BOUNDARY, warmReviewedContextIndex } from '../scripts/context-warmup.mjs'
+import { createGitReader, loadRootInstructions } from '../scripts/instruction-discovery.mjs'
 import { isRepositoryRelativePath } from '../scripts/repository-paths.mjs'
 import { runDeterministicGates } from '../scripts/deterministic-gates.mjs'
 import { pollOdwResult } from '../scripts/odw-result-poll.mjs'
@@ -458,58 +459,34 @@ function extractRunId(text) {
   return match[0]
 }
 
-/**
- * Run a Git command against a trusted instruction commit and contextualise failures.
- *
- * @param {string} repoRoot - absolute path to the repository root.
- * @param {string[]} args - Git arguments following `-C <repoRoot>`.
- * @param {{ prefix: string, fallback: string }} failureContext - operation-specific diagnostic details.
- * @returns {string} unmodified stdout from the successful Git command.
- */
-function runTrustedInstructionGit(repoRoot, args, failureContext) {
-  const result = spawnSync('git', ['-C', repoRoot, ...args], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  if (result.error) throw result.error
-  if (result.status !== 0) {
-    throw new Error(`${failureContext.prefix}: ${result.stderr.trim() || failureContext.fallback}`)
-  }
-  return result.stdout
-}
+/** Human-readable stderr text for each root instruction diagnostic code. */
+const INSTRUCTION_DIAGNOSTIC_MESSAGES = Object.freeze({
+  'entry-symlink': 'is a symbolic link; repository instructions skipped',
+  'entry-not-blob': 'is not a regular file; repository instructions skipped',
+  'entry-too-large': 'is larger than 4 MiB; repository instructions skipped',
+  'content-invalid-utf8': 'is not valid UTF-8; invalid bytes were replaced',
+  'name-case-variant': 'is not named AGENTS.md exactly; repository instructions skipped',
+})
 
 /**
  * Read `AGENTS.md` from the trusted review base, returning undefined when absent.
  *
- * Content is truncated to 24,000 characters so large files do not overflow
- * the workflow argument budget.
+ * Discovery reads only the trusted commit; the working tree and the reviewed
+ * head never contribute instruction text. Anomalies such as a symbolic link or
+ * an oversized blob are reported on stderr and leave the review running.
  *
  * @param {string} repoRoot - absolute path to the repository root.
  * @param {string} baseRef - trusted Git revision preceding the reviewed range.
  * @returns {{ source: string, content: string, truncated: boolean } | undefined} parsed instructions, or undefined.
  */
 function readAgentInstructions(repoRoot, baseRef) {
-  const resolvedCommit = runTrustedInstructionGit(
-    repoRoot,
-    ['rev-parse', '--verify', '--quiet', `${baseRef}^{commit}`],
-    { prefix: `cannot resolve trusted review base ${baseRef}`, fallback: 'git rev-parse failed' },
-  ).trim()
-  const entries = runTrustedInstructionGit(
-    repoRoot,
-    ['ls-tree', '-z', resolvedCommit, '--', 'AGENTS.md'],
-    { prefix: `cannot inspect ${resolvedCommit}:AGENTS.md`, fallback: 'git ls-tree failed' },
-  )
-  if (entries === '') return
-  const content = runTrustedInstructionGit(
-    repoRoot,
-    ['show', `${resolvedCommit}:AGENTS.md`],
-    { prefix: `cannot read ${resolvedCommit}:AGENTS.md`, fallback: 'git show failed' },
-  )
-  return {
-    source: `${resolvedCommit}:AGENTS.md`,
-    content: content.slice(0, 24_000),
-    truncated: content.length > 24_000,
+  const reader = createGitReader(repoRoot)
+  const { commit, instructions, diagnostics } = loadRootInstructions(reader, baseRef)
+  for (const diagnostic of diagnostics) {
+    const message = INSTRUCTION_DIAGNOSTIC_MESSAGES[diagnostic.code] ?? `produced diagnostic ${diagnostic.code}`
+    process.stderr.write(`dakar-review: ${diagnostic.path ?? 'AGENTS.md'} at ${commit} ${message}\n`)
   }
+  return instructions
 }
 
 /**

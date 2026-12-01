@@ -45,6 +45,12 @@ function runFixtureBuild(script, args = []) {
   return spawnSync(NODE_BIN, [script, ...args], { encoding: 'utf8', env: process.env })
 }
 
+test('the shipped CLI bundle contains no TypeScript module import', () => {
+  const bundle = readFileSync(join(repoRoot, 'bin', 'dakar-review.bundle.mjs'), 'utf8')
+  assert.doesNotMatch(bundle, /from\s+["'][^"']+\.ts["']/u, 'the bundle must not import a TypeScript module')
+  assert.doesNotMatch(bundle, /import\(["'][^"']+\.ts["']\)/u, 'the bundle must not dynamically import TypeScript')
+})
+
 test('CLI build writes an executable bundle and freshness rejects stale or missing output', () => {
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'dakar-cli-build-'))
   onTestFinished(() => rmSync(fixtureRoot, { recursive: true, force: true }))
