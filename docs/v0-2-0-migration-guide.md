@@ -14,16 +14,17 @@ it.
 
 The file is skipped, with one warning on standard error, when the trusted
 commit holds a symbolic link, a directory, a submodule, or a blob over 4 MiB
-named `AGENTS.md`. Text over 24,000 characters is truncated as before. A
-`--repo-root` that points inside a subdirectory now finds the repository-root
-file instead of inspecting the subdirectory for it.
+named `AGENTS.md`. Text over 24,000 characters is truncated with a warning on
+standard error. A `--repo-root` that points inside a subdirectory now finds the
+repository-root file instead of inspecting the subdirectory for it.
 
 ## Agents no longer read working-copy context files
 
-Every pi Flex adapter runs with `--no-context-files`. Agents see only the
-instruction text Dakar places in the prompt; they no longer load `AGENTS.md` or
-`CLAUDE.md` from the working copy, so a pull request cannot instruct its own
-reviewer.
+Every pi Flex adapter runs with `--no-context-files`. Agents no longer load
+`AGENTS.md` or `CLAUDE.md` from the working copy, so a pull request cannot
+supply instructions through the agent runtime. CodeGraph context warm-up can
+still retrieve changed Markdown, including an added or changed `AGENTS.md`,
+until roadmap item 2.3.5 excludes instruction files from warm-up.
 
 ## Nested instruction files are specified, not yet applied
 

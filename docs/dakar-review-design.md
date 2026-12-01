@@ -151,16 +151,18 @@ Audit (one Terra Flex issue-set audit); the CLI records every successful result
 directly rather than only recovering after a failure.
 
 The CLI also owns trusted instruction loading. It resolves the trusted
-instruction commit once per run, discovers `AGENTS.md` files by directory
-ancestry from the changed paths and rename sources, reads accepted blobs
-through Git without touching the working tree, and assembles one instruction
-chain per distinct ancestry. Discovery never lists the whole tree, never reads
-the reviewed head, and fails the run closed on Git errors while degrading each
-per-entry anomaly to a diagnostic.
-[ADR 0004](adrs/adr-0004-scope-nested-agents-instructions.md) defines the
-identity, applicability, precedence, bounds, and diagnostics; §6 summarizes
-them. Roadmap item 2.3.2 feeds the selected text into finder and audit prompts
-and reports the diagnostics in the review result.
+instruction commit once per run and reads the root `AGENTS.md` from it. The
+instruction-scope adapter discovers `AGENTS.md` files by directory ancestry
+from the changed paths and rename sources, reads accepted blobs through Git
+without touching the working tree, and assembles one instruction chain per
+distinct ancestry; the current CLI transport still passes only the root file to
+the workflow, and roadmap item 2.3.2 applies the full scope to prompts.
+Discovery never lists the whole tree, never reads the reviewed head, and fails
+the run closed on Git errors while degrading each per-entry anomaly to a
+diagnostic. [ADR 0004](adrs/adr-0004-scope-nested-agents-instructions.md)
+defines the identity, applicability, precedence, bounds, and diagnostics; §6
+summarizes them. Roadmap item 2.3.2 also reports the diagnostics in the review
+result.
 
 The CLI also owns the model-call timeout boundary. The packaged
 `odw.config.json` remains unchanged on disk; for each CLI-started run,

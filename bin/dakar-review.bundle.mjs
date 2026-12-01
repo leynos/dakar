@@ -455,10 +455,10 @@ function decodeInstructionContent(bytes) {
   let content;
   let invalidUtf8 = false;
   try {
-    content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     invalidUtf8 = true;
-    content = new TextDecoder("utf-8").decode(bytes);
+    content = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
   }
   const truncated = content.length > MAX_INSTRUCTION_CHARS;
   return {
@@ -472,7 +472,8 @@ function decodeInstructionContent(bytes) {
 var DEFAULT_TIMEOUT_MS = 3e4;
 var LIST_MAX_BUFFER = 16 * 1024 * 1024;
 var BATCH_CHECK_MAX_BUFFER = 16 * 1024 * 1024;
-var BATCH_MAX_BUFFER = 64 * 1024 * 1024;
+var BATCH_READ_BUDGET = 32 * 1024 * 1024;
+var BATCH_MAX_BUFFER = BATCH_READ_BUDGET + 1024 * 1024;
 function runGit(repoRoot, args, failure2, io = {}) {
   const options = {
     input: io.input,
@@ -515,11 +516,12 @@ function classifyBlobSizes(output, maxBytes) {
       decisions.set(objectId, { objectId, missing: true });
       continue;
     }
-    if (Number(size) > maxBytes) {
+    const byteLength = Number(size);
+    if (byteLength > maxBytes) {
       decisions.set(objectId, { objectId, tooLarge: true });
       continue;
     }
-    readable.push(objectId);
+    readable.push({ objectId, size: byteLength });
   }
   return { decisions, readable };
 }
@@ -540,6 +542,22 @@ function parseBatchOutput(output, objectIds, failure2) {
     offset += size + 1;
   }
   return results;
+}
+function blobBatches(readable, budget) {
+  const batches = [];
+  let current = [];
+  let total = 0;
+  for (const blob of readable) {
+    if (current.length > 0 && total + blob.size > budget) {
+      batches.push(current);
+      current = [];
+      total = 0;
+    }
+    current.push(blob.objectId);
+    total += blob.size;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
 }
 function createGitReader(repoRoot, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -601,8 +619,8 @@ function createGitReader(repoRoot, options = {}) {
       });
       const { decisions, readable } = classifyBlobSizes(checkOutput, maxBytes);
       const results = new Map(decisions);
-      if (readable.length > 0) {
-        const batchInput = `${readable.join("\n")}
+      for (const batch of blobBatches(readable, BATCH_READ_BUDGET)) {
+        const batchInput = `${batch.join("\n")}
 `;
         const output = runGit(repoRoot, ["cat-file", "--batch"], failure2, {
           input: batchInput,
@@ -610,7 +628,7 @@ function createGitReader(repoRoot, options = {}) {
           maxBuffer: BATCH_MAX_BUFFER,
           binary: true
         });
-        for (const [objectId, value] of parseBatchOutput(output, readable, failure2)) results.set(objectId, value);
+        for (const [objectId, value] of parseBatchOutput(output, batch, failure2)) results.set(objectId, value);
       }
       return objectIds.map((objectId) => results.get(objectId) ?? { objectId, missing: true });
     },
@@ -683,6 +701,7 @@ function loadRootInstructions(reader, baseRef) {
   const decoded = decodeInstructionContent(blob.bytes);
   const diagnostics = [...classified.diagnostics];
   if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic({ code: "content-invalid-utf8", path: rootEntry.path }));
+  if (decoded.truncated) diagnostics.push(instructionDiagnostic({ code: "content-truncated", path: rootEntry.path }));
   return {
     commit,
     instructions: { source: `${commit}:AGENTS.md`, content: decoded.content, truncated: decoded.truncated },
@@ -7521,6 +7540,7 @@ var INSTRUCTION_DIAGNOSTIC_MESSAGES = Object.freeze({
   "entry-not-blob": "is not a regular file; repository instructions skipped",
   "entry-too-large": "is larger than 4 MiB; repository instructions skipped",
   "content-invalid-utf8": "is not valid UTF-8; invalid bytes were replaced",
+  "content-truncated": "exceeds 24000 characters; repository instructions truncated",
   "name-case-variant": "is not named AGENTS.md exactly; repository instructions skipped"
 });
 function instructionWarningLines({ commit, diagnostics }) {

@@ -19,8 +19,9 @@ ledger. Dakar is not a linter: it spends budget on semantic correctness,
 security, behavioural regressions, and missing context, not formatting.
 
 Root `AGENTS.md` text is read from the trusted `--base` commit, and the pi
-agents run with `--no-context-files`, so a branch cannot supply the
-instructions used to review it.
+agents run with `--no-context-files`, so a branch cannot supply instructions
+through the trusted text or the agent runtime. CodeGraph warm-up can still
+retrieve changed Markdown, including `AGENTS.md`, until roadmap item 2.3.5.
 
 ## Prerequisites
 

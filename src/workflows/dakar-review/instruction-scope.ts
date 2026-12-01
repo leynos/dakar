@@ -361,10 +361,10 @@ export function decodeInstructionContent(bytes: Uint8Array): DecodedInstructionC
   let content: string
   let invalidUtf8 = false
   try {
-    content = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
   } catch {
     invalidUtf8 = true
-    content = new TextDecoder('utf-8').decode(bytes)
+    content = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)
   }
   const truncated = content.length > MAX_INSTRUCTION_CHARS
   return {

@@ -511,14 +511,23 @@ test('CLI applies the trusted AGENTS.md truncation limit exactly', () => {
     ['above the limit', 24_001, true],
   ]) {
     const { targetRepo, fakeOdw, runsRoot } = setUpAgentInstructionRepo('x'.repeat(length))
-    const result = JSON.parse(runCli([
+    const spawned = spawnCli([
       '--dry-run', '--repo-root', targetRepo, '--base', 'HEAD', '--runs-root', runsRoot,
       '--timeout', '20', '--odw-bin', fakeOdw,
-    ]))
+    ])
+    const result = JSON.parse(spawned.stdout)
 
     assert.equal(result.ok, true, `the CLI completes with AGENTS.md content ${label}`)
     assert.equal(result.receivedArgs.agentInstructions.content.length, 24_000, `content ${label} has the trusted limit`)
     assert.equal(result.receivedArgs.agentInstructions.truncated, truncated, `the truncation flag is correct for content ${label}`)
+    if (truncated) {
+      assert.match(
+        spawned.stderr,
+        /dakar-review: AGENTS\.md at [0-9a-f]{40} exceeds 24000 characters; repository instructions truncated/u,
+      )
+    } else {
+      assert.doesNotMatch(spawned.stderr, /repository instructions truncated/u)
+    }
   }
 })
 

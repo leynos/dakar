@@ -248,9 +248,11 @@ function reportChain(report, path) {
   return chain.fileIndices.map((index) => report.files[index].path)
 }
 
-/** True when one sequence is a proper textual prefix of the other. */
+/** True when one directory is a proper textual prefix of the other but not a segment prefix. */
 function isNearMiss(left, right) {
-  return (left.startsWith(`${right}/`) || right.startsWith(`${left}/`)) && left !== right
+  if (left === right || left === '' || right === '') return false
+  const [shorter, longer] = left.length < right.length ? [left, right] : [right, left]
+  return longer.startsWith(shorter) && !longer.startsWith(`${shorter}/`)
 }
 
 describe('instruction scope properties', () => {
@@ -305,8 +307,21 @@ describe('instruction scope properties', () => {
           numRuns: 1,
           seed: seed + 1,
         })[0]
+        const shuffledChanges = fc.sample(
+          fc.shuffledSubarray(scenario.instructionChanges, { minLength: scenario.instructionChanges.length }),
+          { numRuns: 1, seed: seed + 2 },
+        )[0]
+        const shuffledRenames = fc.sample(
+          fc.shuffledSubarray(scenario.renames, { minLength: scenario.renames.length }),
+          { numRuns: 1, seed: seed + 3 },
+        )[0]
         const original = resolveInstructionScope('base-sha', scenario.files, scenario, [])
-        const permuted = resolveInstructionScope('base-sha', shuffledFiles, { ...scenario, paths: shuffledPaths }, [])
+        const permuted = resolveInstructionScope(
+          'base-sha',
+          shuffledFiles,
+          { paths: shuffledPaths, renames: shuffledRenames, instructionChanges: shuffledChanges },
+          [],
+        )
         assert.deepEqual(permuted, original)
       }),
       { numRuns: 100 },

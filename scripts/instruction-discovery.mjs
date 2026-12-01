@@ -36,8 +36,11 @@ const LIST_MAX_BUFFER = 16 * 1024 * 1024
 /** Bound on `git cat-file --batch-check` output, in bytes. */
 const BATCH_CHECK_MAX_BUFFER = 16 * 1024 * 1024
 
-/** Bound on `git cat-file --batch` output, in bytes. */
-const BATCH_MAX_BUFFER = 64 * 1024 * 1024
+/** Content budget for one `git cat-file --batch` run, in bytes. */
+const BATCH_READ_BUDGET = 32 * 1024 * 1024
+
+/** Bound on one `git cat-file --batch` response, including headers. */
+const BATCH_MAX_BUFFER = BATCH_READ_BUDGET + 1024 * 1024
 
 /**
  * Run one Git command and contextualise its failure.
@@ -123,8 +126,8 @@ function parentSegments(path) {
  *
  * @param {string} output - one `<oid> <type> <size>` or `<oid> missing` line per object.
  * @param {number} maxBytes - largest blob size that is read.
- * @returns {{ decisions: Map<string, object>, readable: string[] }} settled ids
- *   and ids to read in the batch pass.
+ * @returns {{ decisions: Map<string, object>, readable: { objectId: string, size: number }[] }}
+ *   settled ids and the readable blobs with their byte sizes.
  */
 function classifyBlobSizes(output, maxBytes) {
   const decisions = new Map()
@@ -136,11 +139,12 @@ function classifyBlobSizes(output, maxBytes) {
       decisions.set(objectId, { objectId, missing: true })
       continue
     }
-    if (Number(size) > maxBytes) {
+    const byteLength = Number(size)
+    if (byteLength > maxBytes) {
       decisions.set(objectId, { objectId, tooLarge: true })
       continue
     }
-    readable.push(objectId)
+    readable.push({ objectId, size: byteLength })
   }
   return { decisions, readable }
 }
@@ -170,6 +174,34 @@ function parseBatchOutput(output, objectIds, failure) {
     offset += size + 1
   }
   return results
+}
+
+/**
+ * Split readable blobs into batches whose content fits one buffer.
+ *
+ * There is no global file-count or total-size cap: every applicable file is
+ * read, in as many bounded batches as its catalogue needs. A single blob is
+ * already limited to `MAX_INSTRUCTION_BLOB_BYTES`, well below the budget.
+ *
+ * @param {{ objectId: string, size: number }[]} readable - readable blobs in request order.
+ * @param {number} budget - largest content size in one batch.
+ * @returns {string[][]} object ids grouped into bounded batches.
+ */
+function blobBatches(readable, budget) {
+  const batches = []
+  let current = []
+  let total = 0
+  for (const blob of readable) {
+    if (current.length > 0 && total + blob.size > budget) {
+      batches.push(current)
+      current = []
+      total = 0
+    }
+    current.push(blob.objectId)
+    total += blob.size
+  }
+  if (current.length > 0) batches.push(current)
+  return batches
 }
 
 /**
@@ -247,15 +279,15 @@ export function createGitReader(repoRoot, options = {}) {
       })
       const { decisions, readable } = classifyBlobSizes(checkOutput, maxBytes)
       const results = new Map(decisions)
-      if (readable.length > 0) {
-        const batchInput = `${readable.join('\n')}\n`
+      for (const batch of blobBatches(readable, BATCH_READ_BUDGET)) {
+        const batchInput = `${batch.join('\n')}\n`
         const output = runGit(repoRoot, ['cat-file', '--batch'], failure, {
           input: batchInput,
           timeoutMs,
           maxBuffer: BATCH_MAX_BUFFER,
           binary: true,
         })
-        for (const [objectId, value] of parseBatchOutput(output, readable, failure)) results.set(objectId, value)
+        for (const [objectId, value] of parseBatchOutput(output, batch, failure)) results.set(objectId, value)
       }
       return objectIds.map((objectId) => results.get(objectId) ?? { objectId, missing: true })
     },
@@ -362,6 +394,7 @@ export function loadRootInstructions(reader, baseRef) {
   const decoded = decodeInstructionContent(blob.bytes)
   const diagnostics = [...classified.diagnostics]
   if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic({ code: 'content-invalid-utf8', path: rootEntry.path }))
+  if (decoded.truncated) diagnostics.push(instructionDiagnostic({ code: 'content-truncated', path: rootEntry.path }))
   return {
     commit,
     instructions: { source: `${commit}:AGENTS.md`, content: decoded.content, truncated: decoded.truncated },

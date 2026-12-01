@@ -377,6 +377,17 @@ excluded from these budgets.
   the caller; the Domain Architecture warning is addressed by translating Git
   entries into domain kinds in the adapter; a 0.2.0 migration guide and the pi
   `--no-context-files` developer note answer the two documentation warnings.
+- [x] (2026-12-01) Reconciliation remediation: the root file now reports
+  `content-truncated` on stderr, the decoder preserves a leading UTF-8 BOM as
+  the previous CLI did, applicable blobs are read in bounded batches so a
+  catalogue larger than one buffer still loads, the near-miss coverage
+  classifier now tests textual prefixes that are not segment prefixes, and the
+  migration guide, design document, skill, and developer guide qualify the
+  trust boundary and the warm-up gap, and the discovery trust test now leaves
+  uncommitted working-tree edits after the head commit.
+- [x] (2026-12-01) Seeded fault D recorded: removing the diagnostic sort makes
+  both the permutation-determinism property and the sorted-diagnostics property
+  fail, and restoring the sort returns 10 passing properties.
 
 ## Surprises & discoveries
 
@@ -503,6 +514,14 @@ excluded from these budgets.
   draft-skip notice and, in the same body, a pre-merge table with one error and
   three warnings on head `5fa5fa9`. Impact: the pre-merge findings were
   repaired before readiness, and the formal review remains a later stage.
+- Observation: CodeRabbit's reconciliation found four real compatibility
+  gaps the plan had not named: the root file truncated without a diagnostic, a
+  UTF-8 BOM was stripped by `TextDecoder` where `git show` preserved it, one 64
+  MiB `cat-file` buffer could reject a valid catalogue of 4 MiB files, and the
+  near-miss coverage helper tested the wrong relation. Evidence: the
+  reconciliation comment on PR #29. Impact: all four are fixed with regression
+  tests, and the ADR and decision text now say blobs are read in size-bounded
+  batches rather than in one process.
 - Observation: the installed `mapsplice` escapes parentheses in headings it
   rewrites outside the edited task, and puts a blank line between an inserted
   task title and its sub-items. Evidence: previewing the 2.3.2 follow-up
@@ -567,14 +586,14 @@ excluded from these budgets.
   adapter collects the ancestor directories of the changed paths (and rename
   sources), lists each non-recursively with one batched
   `git --literal-pathspecs ls-tree -z --full-tree <sha> -- <dir>/ …` call, and
-  reads accepted blobs through one `git cat-file --batch` process by object id.
-  There is no global file-count cap: every applicable file is loaded. Per-file
-  bounds: blobs over 4 MiB are not read (`entry-too-large`); text is truncated
-  to 24,000 UTF-16 code units (`content-truncated`). Rationale: a global
-  "shallowest 64" cap silently drops the deep files monorepos need (pre-mortem
-  scenario 1); `ls-tree -r -l` scales with repository size and forces blob
-  fetches in partial clones (scenario 2). Date/Author: 2026-11-17, revised
-  after design review.
+  reads accepted blobs through size-bounded `git cat-file --batch` runs by
+  object id. There is no global file-count cap: every applicable file is
+  loaded. Per-file bounds: blobs over 4 MiB are not read (`entry-too-large`);
+  text is truncated to 24,000 UTF-16 code units (`content-truncated`).
+  Rationale: a global "shallowest 64" cap silently drops the deep files
+  monorepos need (pre-mortem scenario 1); `ls-tree -r -l` scales with
+  repository size and forces blob fetches in partial clones (scenario 2).
+  Date/Author: 2026-11-17, revised after design review.
 - D8. Decision: an `AGENTS.md` (any letter case) added, modified, deleted, or
   renamed by the reviewed change keeps its trusted-base version (or absence)
   and yields `range-instruction-changed` (warning). The adapter computes this
@@ -1567,6 +1586,20 @@ EP-M4 green: bun test tests/instruction-scope.test.mjs tests/instruction-scope.p
 The non-vacuity corpus for the policy properties samples 300 generated
 monorepo-like trees; deep chains, near-miss siblings, and scope changes each
 exceed the planned 10%, 10%, and 5% thresholds (the test fails if they do not).
+The near-miss classifier was corrected during review to test a proper textual
+prefix that is not a segment prefix, so `a` against `ab` counts and `a` against
+`a/b` does not.
+
+Seeded fault D (diagnostics returned unsorted) transcript:
+
+```plaintext
+$ bun test tests/instruction-scope.property.test.mjs
+✗ the report is identical under any permutation of files and paths
+✗ diagnostics are unique and sorted by code and path
+Counterexample: {"files":[{"path":"AGENTS.md",...},{"path":"a/AGENTS.md",...}],
+  "paths":[],"renames":[],"instructionChanges":["agents.md","AGENTS.md"]}
+restored: 10 pass, 0 fail
+```
 
 `EP-M5` transcripts (2026-12-01, in-tree):
 
@@ -1779,4 +1812,8 @@ unchanged. Bun 1.4.4 (test runner), Node (CLI runtime), and Dafny 4.11.0
   Git's mode and type representation, the developer guide omitted the
   `--no-context-files` requirement, and no 0.2.0 migration guide existed. All
   four are addressed in the follow-up commit, with the adapter now translating
-  entries into domain kinds and the CLI returning warnings to its caller.
+  entries into domain kinds and the CLI returning warnings to its caller. A
+  reconciliation round then added the root truncation diagnostic, preserved the
+  baseline UTF-8 BOM behaviour, batched blob reads under a bounded buffer,
+  corrected the near-miss coverage classifier, recorded seeded fault D, and
+  qualified the trust and warm-up claims in the guides, design, and skill.

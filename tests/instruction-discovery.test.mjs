@@ -139,8 +139,11 @@ describe('discoverInstructionScope', () => {
     write(repo, 'packages/api/AGENTS.md', '# Trusted API\n')
     const base = commitAll(repo, 'trusted base')
     write(repo, 'packages/api/AGENTS.md', '# Head rewrite\n')
-    write(repo, 'AGENTS.md', '# Working tree rewrite\n')
     commitAll(repo, 'reviewed change')
+    // Leave uncommitted working-tree edits after the head commit: discovery
+    // must ignore both the head and the working tree.
+    write(repo, 'packages/api/AGENTS.md', '# Working tree rewrite\n')
+    write(repo, 'AGENTS.md', '# Untracked working tree rewrite\n')
 
     const report = discoverInstructionScope(createGitReader(repo), {
       baseRef: base,
@@ -154,7 +157,7 @@ describe('discoverInstructionScope', () => {
       report.diagnostics
         .filter((diagnostic) => diagnostic.code === 'range-instruction-changed')
         .map((diagnostic) => diagnostic.path),
-      ['AGENTS.md', 'packages/api/AGENTS.md'],
+      ['packages/api/AGENTS.md'],
     )
   })
 
@@ -252,6 +255,28 @@ describe('discoverInstructionScope', () => {
     expectFiles(report, ['AGENTS.md'])
   })
 
+  test('a catalogue larger than one read buffer loads in bounded batches', () => {
+    const repo = makeRepo()
+    const depthNames = Array.from({ length: 17 }, (_, index) => `d${index}`)
+    for (let depth = 1; depth <= depthNames.length; depth += 1) {
+      const directory = depthNames.slice(0, depth).join('/')
+      write(repo, `${directory}/AGENTS.md`, 'x'.repeat(4 * 1024 * 1024))
+    }
+    const base = commitAll(repo, 'large trusted base')
+    const changedPath = `${depthNames.join('/')}/routes.ts`
+
+    const report = discoverInstructionScope(createGitReader(repo), {
+      baseRef: base,
+      headRef: 'HEAD',
+      changedPaths: [changedPath],
+    })
+    assert.equal(report.files.length, 17)
+    assert.equal(
+      report.files.every((file) => file.truncated && file.content.length === 24_000),
+      true,
+    )
+  })
+
   test('a repository root inside a subdirectory still finds the root file', () => {
     const repo = makeRepo()
     write(repo, 'AGENTS.md', '# Root\n')
@@ -291,6 +316,15 @@ describe('loadRootInstructions', () => {
     assert.deepEqual(
       loaded.diagnostics.map((diagnostic) => diagnostic.code),
       ['entry-symlink'],
+    )
+  })
+
+  test('a truncated root file reports content-truncated', () => {
+    const { loaded } = loadRootEntry((repo) => write(repo, 'AGENTS.md', 'x'.repeat(24_001)))
+    assert.equal(loaded.instructions.truncated, true)
+    assert.deepEqual(
+      loaded.diagnostics.map((diagnostic) => diagnostic.code),
+      ['content-truncated'],
     )
   })
 

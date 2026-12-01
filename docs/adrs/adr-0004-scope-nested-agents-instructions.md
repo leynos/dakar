@@ -184,8 +184,8 @@ Discovery is by ancestry, not by full-tree listing: the adapter collects the
 ancestor directories of the changed paths and rename sources, lists each
 directory non-recursively with one batched
 `git --literal-pathspecs ls-tree -z --full-tree` call, and reads accepted blobs
-through one `git cat-file --batch` process by object identifier. There is no
-global file-count cap: every applicable file is loaded. Per-file bounds are
+through size-bounded `git cat-file --batch` runs by object identifier. There is
+no global file-count cap: every applicable file is loaded. Per-file bounds are
 explicit: a blob over 4 MiB is not read (`entry-too-large`), and text is
 truncated to 24,000 UTF-16 code units (`content-truncated`).
 

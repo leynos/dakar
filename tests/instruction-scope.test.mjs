@@ -191,6 +191,20 @@ describe('decodeInstructionContent', () => {
     assert.equal(overLimit.content.length, MAX_INSTRUCTION_CHARS)
   })
 
+  test('preserves a leading UTF-8 BOM', () => {
+    const result = decodeInstructionContent(encoder.encode('\uFEFF# Root\n'))
+    assert.equal(result.content, '\uFEFF# Root\n')
+    assert.equal(result.invalidUtf8, false)
+    assert.equal(result.truncated, false)
+  })
+
+  test('counts a BOM towards the truncation limit', () => {
+    const result = decodeInstructionContent(encoder.encode(`\uFEFF${'x'.repeat(MAX_INSTRUCTION_CHARS)}`))
+    assert.equal(result.truncated, true)
+    assert.equal(result.content.length, MAX_INSTRUCTION_CHARS)
+    assert.equal(result.content.charAt(0), '\uFEFF')
+  })
+
   test('replaces invalid UTF-8 and reports it', () => {
     const result = decodeInstructionContent(new Uint8Array([0x61, 0xff, 0x62]))
     assert.equal(result.content, 'a�b')

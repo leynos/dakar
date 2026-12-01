@@ -265,10 +265,10 @@ precedence over repository instructions.
 
 A root `AGENTS.md` that is a symbolic link, a directory, a submodule, or a blob
 over 4 MiB is skipped with a one-line warning on stderr and the review
-continues; text over 24,000 characters is truncated. The pi agents run with
-`--no-context-files`, so they no longer load `AGENTS.md` or `CLAUDE.md` from
-their own working copy and a pull request cannot reach its reviewer through the
-agent runtime.
+continues; text over 24,000 characters is truncated with a warning. The pi
+agents run with `--no-context-files`, so they no longer load `AGENTS.md` or
+`CLAUDE.md` from their own working copy and a pull request cannot reach its
+reviewer through the agent runtime.
 
 Nested instruction files are specified by
 [ADR 0004](adrs/adr-0004-scope-nested-agents-instructions.md): a file applies
