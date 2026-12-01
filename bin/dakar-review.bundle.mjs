@@ -602,7 +602,7 @@ function createGitReader(repoRoot, options = {}) {
      * Read blobs by object id, refusing anything over the byte bound.
      *
      * A `--batch-check` pass keeps oversized blobs from being transferred at
-     * all; the surviving ids are read through one `--batch` process.
+     * all; the surviving ids are read through size-bounded `--batch` runs.
      *
      * @param {string} commit - trusted commit id used in error prefixes.
      * @param {string[]} objectIds - blob object ids to read.
