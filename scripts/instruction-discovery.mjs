@@ -250,6 +250,12 @@ function isInstructionFileName(path) {
  * @property {InstructionArguments | undefined} instructions - Workflow arguments, or undefined when no usable file exists.
  * @property {readonly object[]} diagnostics - Diagnostics to report on stderr.
  */
+/** Fail closed when a requested root blob came back without bytes or a size refusal. */
+function assertRootBlobRead(commit, blob) {
+  if (blob === undefined) return
+  if (blob.bytes !== undefined || blob.tooLarge === true) return
+  throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`)
+}
 /**
  * Read the repository-root `AGENTS.md` from the trusted commit.
  *
@@ -264,9 +270,7 @@ export function loadRootInstructions(reader, baseRef) {
   const entries = reader.listDirectories(commit, [''])
   const rootEntry = rootInstructionEntry(entries)
   const blobs = rootEntry === undefined ? [] : reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES)
-  if (blobs.length > 0 && blobs[0].bytes === undefined && blobs[0].tooLarge !== true) {
-    throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`)
-  }
+  assertRootBlobRead(commit, blobs[0])
   return { commit, ...resolveRootInstructions(commit, entries, blobs) }
 }
 /**

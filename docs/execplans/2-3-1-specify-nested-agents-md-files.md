@@ -241,7 +241,7 @@ file.
   review on 2026-12-01 measured 2,778 net code lines after the review-driven
   regressions; removing non-required private documentation and blank lines,
   without deleting a test or a required public doc block, brought the count to
-  2,480, inside this limit. The final head measures 2,491 net code lines
+  2,480, inside this limit. The final head measures 2,495 net code lines
   including the Makefile recipe lines, so the escalation condition is not met
   and no escalation is required; the earlier 2,778-line measurement was
   remediated, not waived.

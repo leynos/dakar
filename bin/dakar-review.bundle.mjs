@@ -666,14 +666,17 @@ function createGitReader(repoRoot, options = {}) {
     }
   };
 }
+function assertRootBlobRead(commit, blob) {
+  if (blob === void 0) return;
+  if (blob.bytes !== void 0 || blob.tooLarge === true) return;
+  throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`);
+}
 function loadRootInstructions(reader, baseRef) {
   const commit = reader.resolveCommit(baseRef);
   const entries = reader.listDirectories(commit, [""]);
   const rootEntry = rootInstructionEntry(entries);
   const blobs = rootEntry === void 0 ? [] : reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES);
-  if (blobs.length > 0 && blobs[0].bytes === void 0 && blobs[0].tooLarge !== true) {
-    throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`);
-  }
+  assertRootBlobRead(commit, blobs[0]);
   return { commit, ...resolveRootInstructions(commit, entries, blobs) };
 }
 
