@@ -8,11 +8,12 @@
  * @module
  */
 
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, onTestFinished, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { NODE_BIN } from './helpers/node-runtime.mjs'
 
 const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -69,4 +70,35 @@ test('NODE_BIN resolves a Node executable rather than Bun', () => {
   })
   expect(result.status).toBe(0)
   expect(result.stdout.trim()).toBe('node false')
+})
+
+test('NODE_BIN from a relative PATH entry works from another working directory', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'dakar-node-bin-'))
+  const binDirectory = path.join(root, 'tools', 'bin')
+  const otherDirectory = path.join(root, 'elsewhere')
+  mkdirSync(binDirectory, { recursive: true })
+  mkdirSync(otherDirectory, { recursive: true })
+  const fakeNode = path.join(binDirectory, 'node')
+  writeFileSync(fakeNode, '#!/bin/sh\nprintf fake-node\n')
+  chmodSync(fakeNode, 0o755)
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+
+  const helperUrl = pathToFileURL(path.join(testsRoot, 'helpers', 'node-runtime.mjs')).href
+  const probe = spawnSync(
+    process.execPath,
+    ['-e', `const { NODE_BIN } = await import(${JSON.stringify(helperUrl)}); process.stdout.write(NODE_BIN)`],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: path.join('tools', 'bin'), DAKAR_TEST_NODE: '' },
+    },
+  )
+  expect(probe.status).toBe(0)
+  const resolved = probe.stdout.trim()
+  expect(path.isAbsolute(resolved)).toBe(true)
+  expect(resolved).toBe(fakeNode)
+
+  const run = spawnSync(resolved, [], { cwd: otherDirectory, encoding: 'utf8' })
+  expect(run.status).toBe(0)
+  expect(run.stdout).toBe('fake-node')
 })

@@ -41,7 +41,10 @@ function resolveNodeBinary() {
   const found = (process.env.PATH ?? '')
     .split(path.delimiter)
     .filter(Boolean)
-    .map((directory) => path.join(directory, 'node'))
+    // Resolve relative entries against this process's working directory now:
+    // child processes may run from a temporary directory, where a relative
+    // candidate no longer exists.
+    .map((directory) => path.resolve(directory, 'node'))
     .find((candidate) => isExecutable(candidate))
   if (!found) {
     throw new Error('Node is required to run Dakar child processes in tests; install node or set DAKAR_TEST_NODE')
