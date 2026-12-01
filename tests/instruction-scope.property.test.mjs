@@ -124,13 +124,16 @@ describe('selectWithinBudget properties', () => {
     )
   })
   test('the corpus exercises full, partial, and empty selections', () => {
+    const outcomeOf = ({ lengths, ranking, budget }) => {
+      const selected = selectWithinBudget(lengths, ranking, budget)
+      return selected.length === ranking.length ? 'full' : selected.length === 0 ? 'empty' : 'partial'
+    }
+    fc.statistics(selectionScenario, outcomeOf, { numRuns: 500, seed: 20_261_201 })
+    fc.statistics(coverageScenario, outcomeOf, { numRuns: 300, seed: 20_261_201 })
     const counts = { full: 0, partial: 0, empty: 0 }
     fc.assert(
-      fc.property(coverageScenario, ({ lengths, ranking, budget }) => {
-        const selected = selectWithinBudget(lengths, ranking, budget)
-        if (selected.length === ranking.length) counts.full += 1
-        else if (selected.length === 0) counts.empty += 1
-        else counts.partial += 1
+      fc.property(coverageScenario, (scenario) => {
+        counts[outcomeOf(scenario)] += 1
       }),
       { numRuns: 300, seed: 20_261_201 },
     )

@@ -10,7 +10,6 @@
  *
  * @module
  */
-
 import { applicableIndices } from './instruction-scope-kernel.ts'
 
 /** Exact, case-sensitive name of a repository instruction file. */
@@ -68,7 +67,6 @@ export interface InstructionDiagnostic {
   /** Number of affected paths; present only for `path-unresolvable`. */
   readonly count?: number
 }
-
 /** Directory scope of an instruction file; a glob scope is reserved for future sources. */
 export type InstructionScope = {
   /** Discriminator for the scope kind. */
@@ -76,7 +74,6 @@ export type InstructionScope = {
   /** Repository-relative directory segments; empty for the repository root. */
   readonly segments: readonly string[]
 }
-
 /** Directories to list for a change set, plus the malformed-path count. */
 export interface InstructionDirectories {
   /** Ancestor directory keys to list, sorted; the repository root is `''`. */
@@ -84,7 +81,6 @@ export interface InstructionDirectories {
   /** Number of distinct malformed changed paths. */
   readonly unresolvable: number
 }
-
 /** Classification of listed tree entries. */
 export interface TreeEntryClassification {
   /** Entries that are regular instruction files and should be read. */
@@ -92,7 +88,6 @@ export interface TreeEntryClassification {
   /** Diagnostics for entries that were reported instead of read. */
   readonly diagnostics: readonly InstructionDiagnostic[]
 }
-
 /** Retained text decoded from one trusted instruction blob. */
 export interface DecodedInstructionContent {
   /** Text retained from the blob, at most `MAX_INSTRUCTION_CHARS` code units. */
@@ -102,7 +97,6 @@ export interface DecodedInstructionContent {
   /** True when the bytes were not valid UTF-8 and were decoded with replacement. */
   readonly invalidUtf8: boolean
 }
-
 /** One detected rename. */
 export interface InstructionRename {
   /** Source path of the rename. */
@@ -110,7 +104,6 @@ export interface InstructionRename {
   /** Destination path of the rename. */
   readonly to: string
 }
-
 /** Instruction-relevant kind of one listed tree entry, translated by the adapter. */
 export type InstructionEntryKind = 'regular-file' | 'symlink' | 'directory' | 'other'
 
@@ -123,7 +116,6 @@ export interface TreeEntry {
   /** Git object identifier of the entry. */
   readonly objectId: string
 }
-
 /** An accepted instruction file with its trusted text. */
 export interface InstructionFile {
   /** Repository-relative path of the file. */
@@ -137,7 +129,6 @@ export interface InstructionFile {
   /** True when the trusted blob was longer than the retention limit. */
   readonly truncated: boolean
 }
-
 /** The reviewed change facts the policy needs, as supplied by the adapter. */
 export interface ChangeSet {
   /** Rename-free changed paths; both sides of a rename appear here. */
@@ -147,7 +138,6 @@ export interface ChangeSet {
   /** Any-case `AGENTS.md` paths changed since the merge base. */
   readonly instructionChanges: readonly string[]
 }
-
 /** One group of changed paths that share an identical instruction chain. */
 export interface InstructionChain {
   /** Indices into `InstructionScopeReport.files`, root first. */
@@ -155,7 +145,6 @@ export interface InstructionChain {
   /** Changed paths governed by this chain, sorted by code unit. */
   readonly paths: readonly string[]
 }
-
 /** The complete instruction-scope report for one reviewed change. */
 export interface InstructionScopeReport {
   /** Resolved trusted instruction commit the files came from. */
@@ -167,13 +156,11 @@ export interface InstructionScopeReport {
   /** Diagnostics sorted by code and then path. */
   readonly diagnostics: readonly InstructionDiagnostic[]
 }
-
 interface InstructionDiagnosticInput {
   readonly code: InstructionDiagnosticCode
   readonly path?: string
   readonly count?: number
 }
-
 /** Build one frozen diagnostic value. */
 function makeDiagnostic(input: InstructionDiagnosticInput): InstructionDiagnostic {
   const base = {
@@ -184,7 +171,6 @@ function makeDiagnostic(input: InstructionDiagnosticInput): InstructionDiagnosti
   if (input.count === undefined) return Object.freeze({ ...base, path: input.path })
   return Object.freeze({ ...base, count: input.count })
 }
-
 /**
  * Build one frozen diagnostic for an adapter-supplied anomaly.
  *
@@ -198,7 +184,6 @@ function makeDiagnostic(input: InstructionDiagnosticInput): InstructionDiagnosti
 export function instructionDiagnostic(input: InstructionDiagnosticInput): InstructionDiagnostic {
   return makeDiagnostic(input)
 }
-
 const INVALID_PATH_SEGMENTS = new Set(['', '.', '..'])
 
 // Absolute, C-quoted, backslash, or NUL paths cannot name a repository location.
@@ -212,31 +197,26 @@ function isUnresolvablePath(path: string): boolean {
     path.includes('\u0000')
   )
 }
-
 // A malformed path gets the root chain only and is counted under path-unresolvable.
 function repositorySegments(path: string): readonly string[] | undefined {
   if (isUnresolvablePath(path)) return undefined
   const segments = path.split('/')
   return segments.every((segment) => !INVALID_PATH_SEGMENTS.has(segment)) ? segments : undefined
 }
-
 /** Parent-directory segments of a path, or undefined when the path is malformed. */
 function parentSegments(path: string): readonly string[] | undefined {
   const segments = repositorySegments(path)
   if (segments === undefined) return undefined
   return segments.slice(0, -1)
 }
-
 /** Final path segment, used for name checks. */
 function finalSegment(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }
-
 /** True when the path names an instruction file in any letter case. */
 function isInstructionFileName(path: string): boolean {
   return finalSegment(path).toLowerCase() === INSTRUCTION_FILE_STEM
 }
-
 /** Compare two index lists lexicographically by code unit. */
 function compareIndexLists(left: readonly number[], right: readonly number[]): number {
   const shared = Math.min(left.length, right.length)

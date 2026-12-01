@@ -1598,10 +1598,11 @@ EP-M4 green: bun test tests/instruction-scope.test.mjs tests/instruction-scope.p
 
 The non-vacuity corpus for the policy properties samples 300 generated
 monorepo-like trees; deep chains, near-miss siblings, and scope changes each
-exceed the planned 10%, 10%, and 5% thresholds (the test fails if they do not).
-The near-miss classifier was corrected during review to test a proper textual
-prefix that is not a segment prefix, so `a` against `ab` counts and `a` against
-`a/b` does not.
+exceed the planned 10%, 10%, and 5% thresholds (the test fails if they do not),
+and the selection test reports the full, partial, and empty categories through
+`fc.statistics` while asserting each exceeds 10%. The near-miss classifier was
+corrected during review to test a proper textual prefix that is not a segment
+prefix, so `a` against `ab` counts and `a` against `a/b` does not.
 
 Seeded fault D (diagnostics returned unsorted) transcript:
 
@@ -1627,6 +1628,28 @@ fault B (depth loop uses `<` instead of `<=`):
   ✗ adding an instruction file changes only the chains beneath its directory
 restored: 33 pass, 0 fail
 ```
+
+Seeded fault C against the selection properties (2026-12-01):
+
+```plaintext
+fault C (greedy skip instead of stop-at-first-misfit):
+  ✗ agrees with the independent oracle
+  Counterexample: lengths [1,0,0], ranking [0,2], budget 0
+  ✗ returns a prefix of the ranking whose lengths fit the budget
+  Counterexample: lengths [649,7,2915,801], ranking [2,3], budget 801
+restored: 10 pass, 0 fail
+```
+
+Selection statistics reported by `fc.statistics`:
+
+```plaintext
+selectionScenario: full 65.2%, empty 29.2%, partial 5.6%
+coverageScenario:  full 40.67%, partial 34.0%, empty 25.33%
+```
+
+The raw generator's partial rate is below the planned 10%, so the 10% threshold
+assertions use the mixed `coverageScenario`, while both generators are reported
+through `fc.statistics` as the plan requires.
 
 `EP-M5` transcripts (2026-12-01, in-tree):
 
