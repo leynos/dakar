@@ -13,6 +13,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DAFNY_VERSION: '4.11.0'
+      DAFNY_SHA256: 'a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v4
+        with:
+          persist-credentials: false
+      - name: Install Dafny
+        # The proof pins its prover: `make proofs` regenerates the Dafny model
+        # from the annotated TypeScript and verifies it against this release.
+        run: |
+          set -euxo pipefail
+          archive="dafny-${DAFNY_VERSION}-x64-ubuntu-22.04.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/dafny-lang/dafny/releases/download/v${DAFNY_VERSION}/$archive"
+          echo "${DAFNY_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/dafny" >> "$GITHUB_PATH"
+      - name: Verify the prover
+        run: dafny --version
+      - name: Run the instruction-scope proof
+        run: make proofs
+      - name: Check the committed Dafny model is fresh
+        # `make proofs` regenerates `*.dfy.gen` in place; a difference from the
+        # committed file means the annotation or the shipped kernel moved
+        # without the model being committed alongside it.
+        run: git diff --exit-code -- 'src/workflows/dakar-review/*.dfy.gen'
+
   spelling-and-diagrams:
     runs-on: ubuntu-latest
     timeout-minutes: 20

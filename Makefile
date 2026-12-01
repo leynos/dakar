@@ -1,5 +1,5 @@
 .PHONY: check fmt check-fmt docs-check lint biome-lint oxlint-lint typecheck markdownlint nixie test spelling \
-	workflow-build workflow-freshness workflow-check
+	workflow-build workflow-freshness workflow-check proofs proofs-if-available
 
 MD_FILES := $(shell git ls-files '*.md')
 # Explicit bin/ and scripts/ entries, then every tracked test module via a glob
@@ -15,6 +15,10 @@ TYPOS_CONFIG_BUILDER = $(UV) tool run --python 3.14 --from \
 	"git+https://github.com/leynos/typos-config-builder.git@$(TYPOS_CONFIG_BUILDER_VERSION)" \
 	typos-config-builder
 
+# The kernel proof is verified only against this pinned prover. CI installs the
+# matching release archive; a host with a different Dafny skips the proof.
+DAFNY_VERSION ?= 4.11.0
+
 MDLINT ?= $(shell command -v markdownlint-cli2 2>/dev/null || printf '%s' "$$HOME/.bun/bin/markdownlint-cli2")
 # `make fmt` and `make check-fmt` call mdtablefix directly. `--git` selects the
 # Markdown files Git tracks and `--include-untracked` adds the untracked files
@@ -25,7 +29,7 @@ MDTABLEFIX ?= mdtablefix
 MDTABLEFIX_SELECT = --git --include-untracked
 MDTABLEFIX_RULES = --wrap --renumber --breaks --ellipsis --fences
 
-check: check-fmt lint typecheck workflow-check test spelling
+check: check-fmt lint typecheck workflow-check test spelling proofs-if-available
 
 fmt:
 	$(MDTABLEFIX) --in-place $(MDTABLEFIX_SELECT) $(MDTABLEFIX_RULES)
@@ -67,6 +71,21 @@ nixie:
 
 test:
 	@npm test
+
+# The LemmaScript toolchain installs into the isolated `proofs/` package, so
+# its large dependency tree never reaches the root install or the shipped CLI.
+proofs: proofs/node_modules
+	@cd proofs && npx lsc check --backend=dafny ../src/workflows/dakar-review/instruction-scope-kernel.ts
+
+proofs/node_modules: proofs/package-lock.json
+	@npm ci --ignore-scripts --prefix proofs
+
+proofs-if-available:
+	@if command -v dafny >/dev/null 2>&1 && dafny --version | grep -q '^$(DAFNY_VERSION)'; then \
+		$(MAKE) proofs; \
+	else \
+		printf '%s\n' 'proofs skipped: Dafny $(DAFNY_VERSION) not found'; \
+	fi
 
 workflow-build:
 	@npm run workflow:build

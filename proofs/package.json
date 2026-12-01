@@ -1,0 +1,10 @@
+{
+  "name": "dakar-proofs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Isolated LemmaScript toolchain for the Dakar instruction-scope kernel proof",
+  "type": "module",
+  "dependencies": {
+    "lemmascript": "0.6.18"
+  }
+}

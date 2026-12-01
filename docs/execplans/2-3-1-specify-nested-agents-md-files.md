@@ -349,8 +349,11 @@ excluded from these budgets.
   converted to `bun:test` on branch `convert-tests-to-bun-test` (commit
   `abb2c4c`), 503 tests passing, every commit gate green; this plan's branch
   restacked on it.
-- [ ] `EP-M2` design recorded: ADR 0004 and design document.
-- [ ] `EP-M3` proved kernel, isolated proof package, CI proof job.
+- [x] (2026-12-01) `EP-M2` design recorded: ADR 0004, the design document's
+  §§2, 3, 4, 6, 11, and 12, and the contents index.
+- [x] (2026-12-01) `EP-M3` proved kernel, isolated proof package, and CI proof
+  job: `make proofs` reports 9 verified and 0 errors, the budget properties
+  pass, and seeded faults A, B, and C are rejected by the named postconditions.
 - [ ] `EP-M4` pure instruction-scope policy.
 - [ ] `EP-M5` trusted Git discovery adapter, root loading, pi context fix.
 - [ ] `EP-M6` documentation and roadmap closure.
@@ -427,6 +430,17 @@ excluded from these budgets.
   esbuild's metafile, not a directory listing, so a module `main.ts` does not
   import does not break the workflow build. Impact: no manifest change until
   2.3.2.
+- Observation: LemmaScript 0.6.18 accepts TypeScript non-null assertions
+  (`arr[i]!`) inside annotated functions and still verifies the kernel, so the
+  shipped source can satisfy `noUncheckedIndexedAccess` without casts or
+  unreachable fallbacks. Evidence: `make proofs` after the `!` edits reports 9
+  verified, 0 errors. Impact: no need to weaken the TypeScript settings or
+  restructure indexing.
+- Observation: the completeness invariants verify only when they state
+  membership as `i in result`; the equivalent
+  `exists(j, j < result.length && result[j] === i)` form left the invariant
+  unproved. Impact: the kernel's proofs carry `in`-membership invariants, and
+  no helper lemma, `//@ assume`, or `{:axiom}` was needed.
 
 ## Decision log
 
@@ -1407,6 +1421,26 @@ url    https://github.com/dafny-lang/dafny/releases/download/v4.11.0/dafny-4.11.
 sha256 a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179
 ```
 
+`EP-M3` transcripts (2026-12-01, in-tree):
+
+```plaintext
+EP-M3 red:  bun test tests/instruction-scope-kernel.test.mjs
+            -> Cannot find module '../src/workflows/dakar-review/instruction-scope-kernel.ts'
+EP-M3 green: bun test tests/instruction-scope-kernel.test.mjs tests/instruction-scope.property.test.mjs
+            -> 24 pass, 0 fail
+EP-M3 green: make proofs
+            -> Generated: instruction-scope-kernel.dfy.gen
+               Created: instruction-scope-kernel.dfy
+               Dafny program verifier finished with 9 verified, 0 errors
+fault A (joined-string prefix comparison):
+            -> ensures (res <==> (|prefix| <= |path| && forall k ...)) could not be proved; 2 errors
+fault B (depth loop uses `<` instead of `<=`):
+            -> completeness postcondition could not be proved; 1 error
+fault C (greedy skip instead of stopping at the first misfit):
+            -> prefix, sum, and maximality postconditions could not be proved; 4 errors
+restored:   make proofs -> 9 verified, 0 errors; regenerated `.dfy.gen` byte-identical to the saved copy
+```
+
 Probe, red and green, and seeded-fault transcripts are added here as milestones
 complete.
 
@@ -1578,3 +1612,9 @@ unchanged. Bun 1.4.4 (test runner), Node (CLI runtime), and Dafny 4.11.0
   moved the tolerance comparison base to the base layer and removed the runner
   budget from this plan; recorded the conversion findings. Remaining milestones
   are unchanged and still await approval.
+- 2026-12-01: approval recorded; `EP-M0` probed LemmaScript 0.6.18 (9 verified,
+  0 errors; faults A to C rejected; 209 packages) and pinned the Dafny 4.11.0
+  CI archive by SHA-256; `EP-M2` recorded ADR 0004 and the design document
+  revisions; `EP-M3` landed the proved kernel, the isolated `proofs/` package,
+  the `make proofs` and `make proofs-if-available` targets, and the CI proof
+  job. Decision D15 was added for the 0.6.18 pin.
