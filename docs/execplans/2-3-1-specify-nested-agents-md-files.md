@@ -354,7 +354,10 @@ excluded from these budgets.
 - [x] (2026-12-01) `EP-M3` proved kernel, isolated proof package, and CI proof
   job: `make proofs` reports 9 verified and 0 errors, the budget properties
   pass, and seeded faults A, B, and C are rejected by the named postconditions.
-- [ ] `EP-M4` pure instruction-scope policy.
+- [x] (2026-12-01) `EP-M4` pure instruction-scope policy: every diagnostic
+  code, the design example, malformed paths, renames, decoding bounds, and the
+  locality, determinism, and diagnostic properties covered; 64 focused tests
+  pass.
 - [ ] `EP-M5` trusted Git discovery adapter, root loading, pi context fix.
 - [ ] `EP-M6` documentation and roadmap closure.
 
@@ -441,6 +444,20 @@ excluded from these budgets.
   `exists(j, j < result.length && result[j] === i)` form left the invariant
   unproved. Impact: the kernel's proofs carry `in`-membership invariants, and
   no helper lemma, `//@ assume`, or `{:axiom}` was needed.
+- Observation: `instructionDirectories` must return every ancestor directory,
+  not only each changed path's parent, or the adapter would never list the
+  directories that hold `packages/AGENTS.md` and the root file for a deep path.
+  Evidence: the first policy test run failed on the rename-endpoint case until
+  the loop added each prefix. Impact: the adapter lists root plus every prefix,
+  which one batched `ls-tree` call serves.
+- Observation: TypeDoc's `notDocumented` validation documents inferred object
+  return types as well, and Oxlint's `deslop/no-known-value-widening` rejects
+  spelling those returns as anonymous object types. Evidence: the first
+  `make lint` run reported nine Typedoc warnings for inferred properties, then
+  passed once the returns used named interfaces with documented fields. Impact:
+  the policy exports `InstructionDirectories`, `TreeEntryClassification`,
+  `DecodedInstructionContent`, and `InstructionRename`, and the adapter's
+  diagnostic factory keeps severity and rule ids policy-owned.
 
 ## Decision log
 
@@ -1440,6 +1457,20 @@ fault C (greedy skip instead of stopping at the first misfit):
             -> prefix, sum, and maximality postconditions could not be proved; 4 errors
 restored:   make proofs -> 9 verified, 0 errors; regenerated `.dfy.gen` byte-identical to the saved copy
 ```
+
+`EP-M4` transcripts (2026-12-01, in-tree):
+
+```plaintext
+EP-M4 red:   bun test tests/instruction-scope.test.mjs
+             -> Cannot find module '../src/workflows/dakar-review/instruction-scope.ts'
+EP-M4 green: bun test tests/instruction-scope.test.mjs tests/instruction-scope.property.test.mjs \
+               tests/instruction-scope-kernel.test.mjs
+             -> 64 pass, 0 fail
+```
+
+The non-vacuity corpus for the policy properties samples 300 generated
+monorepo-like trees; deep chains, near-miss siblings, and scope changes each
+exceed the planned 10%, 10%, and 5% thresholds (the test fails if they do not).
 
 Probe, red and green, and seeded-fault transcripts are added here as milestones
 complete.

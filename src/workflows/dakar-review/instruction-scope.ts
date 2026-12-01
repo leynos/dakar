@@ -1,0 +1,458 @@
+/**
+ * Instruction-scope policy: catalogue classification, applicability, and
+ * diagnostics.
+ *
+ * ADR 0004 defines the contract. This module is pure: it imports only the
+ * proved kernel, performs no I/O, and never reads the clock or randomness. The
+ * Git adapter in `scripts/instruction-discovery.mjs` supplies tree entries,
+ * decoded file contents, and the range facts; this module decides what applies
+ * to each changed path and which diagnostics describe the rest.
+ *
+ * @module
+ */
+
+import { applicableIndices } from './instruction-scope-kernel.ts'
+
+/** Exact, case-sensitive name of a repository instruction file. */
+export const INSTRUCTION_FILE_NAME = 'AGENTS.md'
+
+/** Maximum instruction text retained per file, in UTF-16 code units. */
+export const MAX_INSTRUCTION_CHARS = 24_000
+
+/** Maximum instruction blob size the adapter reads, in bytes (4 MiB). */
+export const MAX_INSTRUCTION_BLOB_BYTES = 4 * 1024 * 1024
+
+/** Lower-cased name used only to recognise spelling variants of the file name. */
+const INSTRUCTION_FILE_STEM = 'agents.md'
+
+/**
+ * Stable structural diagnostic codes.
+ *
+ * Each code maps to the SARIF rule identifier `dakar/instruction/<code>`; the
+ * codes are a contract that roadmap item 2.3.2 reports unchanged.
+ */
+export type InstructionDiagnosticCode =
+  | 'name-case-variant'
+  | 'entry-symlink'
+  | 'entry-not-blob'
+  | 'entry-too-large'
+  | 'content-truncated'
+  | 'content-invalid-utf8'
+  | 'range-instruction-changed'
+  | 'path-scope-changed'
+  | 'path-unresolvable'
+
+/** Severity assigned to each diagnostic code. */
+const DIAGNOSTIC_SEVERITY: Readonly<Record<InstructionDiagnosticCode, 'note' | 'warning'>> = Object.freeze({
+  'name-case-variant': 'note',
+  'entry-symlink': 'warning',
+  'entry-not-blob': 'warning',
+  'entry-too-large': 'warning',
+  'content-truncated': 'note',
+  'content-invalid-utf8': 'warning',
+  'range-instruction-changed': 'warning',
+  'path-scope-changed': 'warning',
+  'path-unresolvable': 'warning',
+})
+
+/** One structural anomaly that prevented an instruction file from applying verbatim. */
+export interface InstructionDiagnostic {
+  /** Stable code naming the anomaly. */
+  readonly code: InstructionDiagnosticCode
+  /** Reporting severity for the code. */
+  readonly severity: 'note' | 'warning'
+  /** SARIF rule identifier, `dakar/instruction/<code>`. */
+  readonly ruleId: string
+  /** Repository-relative path of the affected file; absent for aggregated counts. */
+  readonly path?: string
+  /** Number of affected paths; present only for `path-unresolvable`. */
+  readonly count?: number
+}
+
+/** Directory scope of an instruction file; a glob scope is reserved for future sources. */
+export type InstructionScope = {
+  /** Discriminator for the scope kind. */
+  readonly kind: 'directory'
+  /** Repository-relative directory segments; empty for the repository root. */
+  readonly segments: readonly string[]
+}
+
+/** Directories to list for a change set, plus the malformed-path count. */
+export interface InstructionDirectories {
+  /** Ancestor directory keys to list, sorted; the repository root is `''`. */
+  readonly directories: readonly string[]
+  /** Number of distinct malformed changed paths. */
+  readonly unresolvable: number
+}
+
+/** Classification of listed tree entries. */
+export interface TreeEntryClassification {
+  /** Entries that are regular instruction files and should be read. */
+  readonly accepted: readonly TreeEntry[]
+  /** Diagnostics for entries that were reported instead of read. */
+  readonly diagnostics: readonly InstructionDiagnostic[]
+}
+
+/** Retained text decoded from one trusted instruction blob. */
+export interface DecodedInstructionContent {
+  /** Text retained from the blob, at most `MAX_INSTRUCTION_CHARS` code units. */
+  readonly content: string
+  /** True when the blob exceeded the retention limit. */
+  readonly truncated: boolean
+  /** True when the bytes were not valid UTF-8 and were decoded with replacement. */
+  readonly invalidUtf8: boolean
+}
+
+/** One detected rename. */
+export interface InstructionRename {
+  /** Source path of the rename. */
+  readonly from: string
+  /** Destination path of the rename. */
+  readonly to: string
+}
+
+/** One entry from a non-recursive directory listing at the trusted commit. */
+export interface TreeEntry {
+  /** Repository-relative path of the entry. */
+  readonly path: string
+  /** Git file mode, for example `100644`, `100755`, or `120000`. */
+  readonly mode: string
+  /** Git object type, for example `blob`, `tree`, or `commit`. */
+  readonly type: string
+  /** Git object identifier of the entry. */
+  readonly objectId: string
+}
+
+/** An accepted instruction file with its trusted text. */
+export interface InstructionFile {
+  /** Repository-relative path of the file. */
+  readonly path: string
+  /** Directory scope derived from the path. */
+  readonly scope: InstructionScope
+  /** Git object identifier the text was read from. */
+  readonly objectId: string
+  /** Text retained from the trusted blob, at most `MAX_INSTRUCTION_CHARS` code units. */
+  readonly content: string
+  /** True when the trusted blob was longer than the retention limit. */
+  readonly truncated: boolean
+}
+
+/** The reviewed change facts the policy needs, as supplied by the adapter. */
+export interface ChangeSet {
+  /** Rename-free changed paths; both sides of a rename appear here. */
+  readonly paths: readonly string[]
+  /** Detected renames, used to report instruction-scope changes. */
+  readonly renames: readonly InstructionRename[]
+  /** Any-case `AGENTS.md` paths changed since the merge base. */
+  readonly instructionChanges: readonly string[]
+}
+
+/** One group of changed paths that share an identical instruction chain. */
+export interface InstructionChain {
+  /** Indices into `InstructionScopeReport.files`, root first. */
+  readonly fileIndices: readonly number[]
+  /** Changed paths governed by this chain, sorted by code unit. */
+  readonly paths: readonly string[]
+}
+
+/** The complete instruction-scope report for one reviewed change. */
+export interface InstructionScopeReport {
+  /** Resolved trusted instruction commit the files came from. */
+  readonly trustedCommit: string
+  /** Accepted instruction files, ordered by directory depth and then path. */
+  readonly files: readonly InstructionFile[]
+  /** Distinct chains with the changed paths that use each. */
+  readonly chains: readonly InstructionChain[]
+  /** Diagnostics sorted by code and then path. */
+  readonly diagnostics: readonly InstructionDiagnostic[]
+}
+
+/** Build one frozen diagnostic value. */
+function makeDiagnostic(code: InstructionDiagnosticCode, path?: string, count?: number): InstructionDiagnostic {
+  const base = { code, severity: DIAGNOSTIC_SEVERITY[code], ruleId: `dakar/instruction/${code}` }
+  if (count === undefined) return Object.freeze({ ...base, path })
+  return Object.freeze({ ...base, count })
+}
+
+/**
+ * Build one frozen diagnostic for an adapter-supplied anomaly.
+ *
+ * The adapter knows facts the pure policy cannot see, such as a blob's size
+ * and whether its bytes decoded cleanly. It uses this factory so severities
+ * and rule identifiers stay owned by the policy.
+ *
+ * @param code - Stable diagnostic code.
+ * @param path - Repository-relative path of the affected file.
+ * @param count - Number of affected paths, for `path-unresolvable` only.
+ * @returns The frozen diagnostic value.
+ */
+export function instructionDiagnostic(code: InstructionDiagnosticCode, path?: string, count?: number): InstructionDiagnostic {
+  return makeDiagnostic(code, path, count)
+}
+
+/**
+ * Split a repository-relative path into segments, rejecting malformed input.
+ *
+ * Malformed paths are absolute paths, paths containing a backslash, a NUL, an
+ * empty segment, `.`, or `..`, and C-quoted paths as produced by Git's default
+ * `core.quotePath` for non-ASCII names. The policy gives such paths the root
+ * chain only and counts them under `path-unresolvable`.
+ *
+ * @param path - Candidate repository-relative path.
+ * @returns The path segments, or undefined when the path is malformed.
+ */
+function repositorySegments(path: string): readonly string[] | undefined {
+  if (path === '' || path.startsWith('/') || path.startsWith('"') || path.endsWith('"')) return undefined
+  if (path.includes('\\') || path.includes('\u0000')) return undefined
+  const segments = path.split('/')
+  for (const segment of segments) {
+    if (segment === '' || segment === '.' || segment === '..') return undefined
+  }
+  return segments
+}
+
+/** Parent-directory segments of a path, or undefined when the path is malformed. */
+function parentSegments(path: string): readonly string[] | undefined {
+  const segments = repositorySegments(path)
+  if (segments === undefined) return undefined
+  return segments.slice(0, -1)
+}
+
+/** Final path segment, used for name checks. */
+function finalSegment(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+/** True when the path names an instruction file in any letter case. */
+function isInstructionFileName(path: string): boolean {
+  return finalSegment(path).toLowerCase() === INSTRUCTION_FILE_STEM
+}
+
+/** Compare two index lists lexicographically by code unit. */
+function compareIndexLists(left: readonly number[], right: readonly number[]): number {
+  const shared = Math.min(left.length, right.length)
+  for (let index = 0; index < shared; index += 1) {
+    const difference = left[index]! - right[index]!
+    if (difference !== 0) return difference
+  }
+  return left.length - right.length
+}
+
+/** Compare two index lists for exact equality. */
+function sameIndexList(left: readonly number[], right: readonly number[]): boolean {
+  return compareIndexLists(left, right) === 0
+}
+
+/** Compare files by directory depth and then path. */
+function compareFiles(left: InstructionFile, right: InstructionFile): number {
+  const difference = left.scope.segments.length - right.scope.segments.length
+  if (difference !== 0) return difference
+  if (left.path < right.path) return -1
+  return left.path > right.path ? 1 : 0
+}
+
+/** Compare diagnostics by code, then path, then count, by code unit. */
+function compareDiagnostics(left: InstructionDiagnostic, right: InstructionDiagnostic): number {
+  if (left.code !== right.code) return left.code < right.code ? -1 : 1
+  const leftPath = left.path ?? ''
+  const rightPath = right.path ?? ''
+  if (leftPath !== rightPath) return leftPath < rightPath ? -1 : 1
+  return (left.count ?? 0) - (right.count ?? 0)
+}
+
+/**
+ * Compute the directories the adapter must list for these changes.
+ *
+ * The root directory (`''`) is always included when any change path exists,
+ * because every resolvable path can inherit the root file and every malformed
+ * path is given the root chain. Rename sources and destinations are included so
+ * their chains can be compared.
+ *
+ * @param changes - Reviewed change facts.
+ * @returns Directory keys to list, sorted, and the number of distinct malformed paths.
+ */
+export function instructionDirectories(changes: ChangeSet): InstructionDirectories {
+  const directories = new Set<string>()
+  const malformed = new Set<string>()
+  const paths = [...changes.paths, ...changes.renames.flatMap((rename) => [rename.from, rename.to])]
+  if (paths.length > 0) directories.add('')
+  for (const path of paths) {
+    const parent = parentSegments(path)
+    if (parent === undefined) {
+      malformed.add(path)
+      continue
+    }
+    for (let depth = 0; depth <= parent.length; depth += 1) {
+      directories.add(parent.slice(0, depth).join('/'))
+    }
+  }
+  return { directories: Object.freeze([...directories].toSorted()), unresolvable: malformed.size }
+}
+
+/**
+ * Classify listed tree entries into instruction files to read and diagnostics.
+ *
+ * Only a regular blob (mode `100644` or `100755`) named exactly `AGENTS.md` is
+ * accepted. A symbolic link, a directory, a submodule, and any other name
+ * spelling are reported instead of being read.
+ *
+ * @param entries - Entries from the listed directories, in any order.
+ * @returns Accepted entries and the diagnostics that explain the others.
+ */
+export function classifyTreeEntries(entries: readonly TreeEntry[]): TreeEntryClassification {
+  const accepted: TreeEntry[] = []
+  const diagnostics: InstructionDiagnostic[] = []
+  for (const entry of entries) {
+    const name = finalSegment(entry.path)
+    if (name === INSTRUCTION_FILE_NAME) {
+      if (entry.mode === '120000') diagnostics.push(makeDiagnostic('entry-symlink', entry.path))
+      else if (entry.type === 'blob' && (entry.mode === '100644' || entry.mode === '100755')) accepted.push(entry)
+      else diagnostics.push(makeDiagnostic('entry-not-blob', entry.path))
+    } else if (name.toLowerCase() === INSTRUCTION_FILE_STEM) {
+      diagnostics.push(makeDiagnostic('name-case-variant', entry.path))
+    }
+  }
+  return { accepted: Object.freeze(accepted), diagnostics: Object.freeze(diagnostics) }
+}
+
+/**
+ * Decode a trusted instruction blob into retained text.
+ *
+ * Invalid UTF-8 is decoded with replacement characters and reported, rather
+ * than failing the review: a mis-encoded instruction file is a content
+ * anomaly, not a Git failure. Text is truncated to `MAX_INSTRUCTION_CHARS`
+ * UTF-16 code units.
+ *
+ * @param bytes - Raw blob bytes read from the trusted commit.
+ * @returns Retained text, whether it was truncated, and whether the bytes were invalid UTF-8.
+ */
+export function decodeInstructionContent(bytes: Uint8Array): DecodedInstructionContent {
+  let content: string
+  let invalidUtf8 = false
+  try {
+    content = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    invalidUtf8 = true
+    content = new TextDecoder('utf-8').decode(bytes)
+  }
+  const truncated = content.length > MAX_INSTRUCTION_CHARS
+  return {
+    content: truncated ? content.slice(0, MAX_INSTRUCTION_CHARS) : content,
+    truncated,
+    invalidUtf8,
+  }
+}
+
+/** Collect every distinct changed path mentioned by the change set. */
+function allChangedPaths(changes: ChangeSet): readonly string[] {
+  const paths = new Set<string>(changes.paths)
+  for (const rename of changes.renames) {
+    paths.add(rename.from)
+    paths.add(rename.to)
+  }
+  return [...paths]
+}
+
+/** Deduplicate diagnostics by code, path, and count, then sort them. */
+function finaliseDiagnostics(diagnostics: readonly InstructionDiagnostic[]): readonly InstructionDiagnostic[] {
+  const seen = new Set<string>()
+  const unique: InstructionDiagnostic[] = []
+  for (const diagnostic of diagnostics) {
+    const key = `${diagnostic.code}\u0000${diagnostic.path ?? ''}\u0000${diagnostic.count ?? ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(diagnostic)
+  }
+  return Object.freeze(unique.toSorted(compareDiagnostics))
+}
+
+/** Copy a file into a frozen value so callers cannot mutate the report. */
+function freezeFile(file: InstructionFile): InstructionFile {
+  return Object.freeze({
+    path: file.path,
+    scope: Object.freeze({ kind: 'directory', segments: Object.freeze([...file.scope.segments]) }),
+    objectId: file.objectId,
+    content: file.content,
+    truncated: file.truncated,
+  })
+}
+
+/**
+ * Resolve chains for every changed path and finalise the diagnostics.
+ *
+ * The catalogue must hold at most one instruction file per directory, which a
+ * Git tree guarantees. Files are reordered by directory depth and path, and
+ * paths that share an identical chain are grouped. A malformed path receives
+ * the root chain only and is counted once under `path-unresolvable`; a rename
+ * between different chains yields `path-scope-changed` naming the destination.
+ *
+ * @param trustedCommit - Resolved trusted instruction commit.
+ * @param files - Accepted instruction files with trusted text.
+ * @param changes - Reviewed change facts.
+ * @param diagnostics - Diagnostics already raised by classification and blob reading.
+ * @returns The frozen instruction-scope report.
+ */
+export function resolveInstructionScope(
+  trustedCommit: string,
+  files: readonly InstructionFile[],
+  changes: ChangeSet,
+  diagnostics: readonly InstructionDiagnostic[],
+): InstructionScopeReport {
+  const orderedFiles = files.toSorted(compareFiles).map((file) => freezeFile(file))
+  const directories = orderedFiles.map((file) => file.scope.segments)
+  const rootIndex = orderedFiles[0]?.scope.segments.length === 0 ? 0 : -1
+  const malformed = new Set<string>()
+  const chainsByKey = new Map<string, { fileIndices: readonly number[]; paths: string[] }>()
+
+  const chainFor = (path: string): readonly number[] | undefined => {
+    const parent = parentSegments(path)
+    if (parent === undefined) return undefined
+    return applicableIndices(directories, parent)
+  }
+
+  for (const path of allChangedPaths(changes)) {
+    const chain = chainFor(path)
+    let fileIndices: readonly number[]
+    if (chain === undefined) {
+      malformed.add(path)
+      fileIndices = rootIndex === -1 ? [] : [rootIndex]
+    } else {
+      fileIndices = chain
+    }
+    const key = fileIndices.join(',')
+    const group = chainsByKey.get(key)
+    if (group === undefined) chainsByKey.set(key, { fileIndices, paths: [path] })
+    else group.paths.push(path)
+  }
+
+  const chains = [...chainsByKey.values()]
+    .map((group) =>
+      Object.freeze({
+        fileIndices: Object.freeze([...group.fileIndices]),
+        paths: Object.freeze(group.paths.toSorted()),
+      }),
+    )
+    .toSorted((left, right) => compareIndexLists(left.fileIndices, right.fileIndices))
+
+  const collected = [...diagnostics]
+  for (const file of orderedFiles) {
+    if (file.truncated) collected.push(makeDiagnostic('content-truncated', file.path))
+  }
+  for (const path of changes.instructionChanges) {
+    if (isInstructionFileName(path)) collected.push(makeDiagnostic('range-instruction-changed', path))
+  }
+  for (const rename of changes.renames) {
+    const fromChain = chainFor(rename.from)
+    const toChain = chainFor(rename.to)
+    if (fromChain === undefined || toChain === undefined) continue
+    if (!sameIndexList(fromChain, toChain)) collected.push(makeDiagnostic('path-scope-changed', rename.to))
+  }
+  if (malformed.size > 0) collected.push(makeDiagnostic('path-unresolvable', undefined, malformed.size))
+
+  return Object.freeze({
+    trustedCommit,
+    files: Object.freeze(orderedFiles),
+    chains: Object.freeze(chains),
+    diagnostics: finaliseDiagnostics(collected),
+  })
+}
