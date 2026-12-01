@@ -18,6 +18,7 @@ import { NODE_BIN } from './helpers/node-runtime.mjs'
 const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const testsRoot = path.join(repoRoot, 'tests')
 const packageJson = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'))
+const TEST_TIMEOUT_FLAG = '--timeout=120000'
 
 /**
  * List the JavaScript modules under `tests/`, recursively.
@@ -38,7 +39,11 @@ const modules = testModules(testsRoot)
 describe('package scripts run the suite with bun test', () => {
   for (const name of ['test', 'test:state', 'test:cli']) {
     test(name, () => {
-      expect(packageJson.scripts[name]).toStartWith('bun test ')
+      const script = packageJson.scripts[name]
+      expect(script).toStartWith('bun test ')
+      // Bun ignores a bunfig timeout, so the explicit flag is what lifts the
+      // bundle, installer, and telemetry tests above Bun's 5 s default.
+      expect(script).toContain(TEST_TIMEOUT_FLAG)
     })
   }
 })
