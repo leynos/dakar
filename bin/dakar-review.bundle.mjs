@@ -474,6 +474,7 @@ var LIST_MAX_BUFFER = 16 * 1024 * 1024;
 var BATCH_CHECK_MAX_BUFFER = 16 * 1024 * 1024;
 var BATCH_READ_BUDGET = 32 * 1024 * 1024;
 var BATCH_MAX_BUFFER = BATCH_READ_BUDGET + 1024 * 1024;
+var BATCH_OBJECT_OVERHEAD = 128;
 function runGit(repoRoot, args, failure2, io = {}) {
   const options = {
     input: io.input,
@@ -548,13 +549,14 @@ function blobBatches(readable, budget) {
   let current = [];
   let total = 0;
   for (const blob of readable) {
-    if (current.length > 0 && total + blob.size > budget) {
+    const cost = blob.size + BATCH_OBJECT_OVERHEAD;
+    if (current.length > 0 && total + cost > budget) {
       batches.push(current);
       current = [];
       total = 0;
     }
     current.push(blob.objectId);
-    total += blob.size;
+    total += cost;
   }
   if (current.length > 0) batches.push(current);
   return batches;
@@ -610,7 +612,8 @@ function createGitReader(repoRoot, options = {}) {
     readBlobs(commit, objectIds, maxBytes) {
       if (objectIds.length === 0) return [];
       const failure2 = { prefix: `cannot read ${commit}:AGENTS.md`, fallback: "git cat-file failed" };
-      const input = `${objectIds.join("\n")}
+      const uniqueIds = [...new Set(objectIds)];
+      const input = `${uniqueIds.join("\n")}
 `;
       const checkOutput = runGit(repoRoot, ["cat-file", "--batch-check"], failure2, {
         input,

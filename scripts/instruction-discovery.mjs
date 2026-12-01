@@ -42,6 +42,9 @@ const BATCH_READ_BUDGET = 32 * 1024 * 1024
 /** Bound on one `git cat-file --batch` response, including headers. */
 const BATCH_MAX_BUFFER = BATCH_READ_BUDGET + 1024 * 1024
 
+/** Conservative per-object allowance for a batch header, object id, and delimiter. */
+const BATCH_OBJECT_OVERHEAD = 128
+
 /**
  * Run one Git command and contextualise its failure.
  *
@@ -177,14 +180,14 @@ function parseBatchOutput(output, objectIds, failure) {
 }
 
 /**
- * Split readable blobs into batches whose content fits one buffer.
+ * Split readable blobs into batches whose cat-file response fits one buffer.
  *
  * There is no global file-count or total-size cap: every applicable file is
  * read, in as many bounded batches as its catalogue needs. A single blob is
  * already limited to `MAX_INSTRUCTION_BLOB_BYTES`, well below the budget.
  *
  * @param {{ objectId: string, size: number }[]} readable - readable blobs in request order.
- * @param {number} budget - largest content size in one batch.
+ * @param {number} budget - largest response size, including per-object headers, in one batch.
  * @returns {string[][]} object ids grouped into bounded batches.
  */
 function blobBatches(readable, budget) {
@@ -192,13 +195,14 @@ function blobBatches(readable, budget) {
   let current = []
   let total = 0
   for (const blob of readable) {
-    if (current.length > 0 && total + blob.size > budget) {
+    const cost = blob.size + BATCH_OBJECT_OVERHEAD
+    if (current.length > 0 && total + cost > budget) {
       batches.push(current)
       current = []
       total = 0
     }
     current.push(blob.objectId)
-    total += blob.size
+    total += cost
   }
   if (current.length > 0) batches.push(current)
   return batches
@@ -261,7 +265,7 @@ export function createGitReader(repoRoot, options = {}) {
      * Read blobs by object id, refusing anything over the byte bound.
      *
      * A `--batch-check` pass keeps oversized blobs from being transferred at
-     * all; the surviving ids are read through one `--batch` process.
+     * all; the surviving ids are read through size-bounded `--batch` runs.
      *
      * @param {string} commit - trusted commit id used in error prefixes.
      * @param {string[]} objectIds - blob object ids to read.
@@ -271,7 +275,8 @@ export function createGitReader(repoRoot, options = {}) {
     readBlobs(commit, objectIds, maxBytes) {
       if (objectIds.length === 0) return []
       const failure = { prefix: `cannot read ${commit}:AGENTS.md`, fallback: 'git cat-file failed' }
-      const input = `${objectIds.join('\n')}\n`
+      const uniqueIds = [...new Set(objectIds)]
+      const input = `${uniqueIds.join('\n')}\n`
       const checkOutput = runGit(repoRoot, ['cat-file', '--batch-check'], failure, {
         input,
         timeoutMs,

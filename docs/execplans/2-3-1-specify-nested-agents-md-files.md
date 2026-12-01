@@ -383,8 +383,10 @@ excluded from these budgets.
   catalogue larger than one buffer still loads, the near-miss coverage
   classifier now tests textual prefixes that are not segment prefixes, and the
   migration guide, design document, skill, and developer guide qualify the
-  trust boundary and the warm-up gap, and the discovery trust test now leaves
-  uncommitted working-tree edits after the head commit.
+  trust boundary and the warm-up gap, the discovery trust test now leaves
+  uncommitted working-tree edits after the head commit, batch headers are
+  accounted per object, repeated object identifiers are read once, and the
+  determinism property permutes non-empty supplied diagnostics.
 - [x] (2026-12-01) Seeded fault D recorded: removing the diagnostic sort makes
   both the permutation-determinism property and the sorted-diagnostics property
   fail, and restoring the sort returns 10 passing properties.

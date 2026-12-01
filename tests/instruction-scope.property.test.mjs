@@ -315,12 +315,20 @@ describe('instruction scope properties', () => {
           fc.shuffledSubarray(scenario.renames, { minLength: scenario.renames.length }),
           { numRuns: 1, seed: seed + 3 },
         )[0]
-        const original = resolveInstructionScope('base-sha', scenario.files, scenario, [])
+        const supplied = [
+          { code: 'entry-too-large', severity: 'warning', ruleId: 'dakar/instruction/entry-too-large', path: 'AGENTS.md' },
+          { code: 'entry-symlink', severity: 'warning', ruleId: 'dakar/instruction/entry-symlink', path: 'a/AGENTS.md' },
+        ]
+        const shuffledSupplied = fc.sample(
+          fc.shuffledSubarray(supplied, { minLength: supplied.length }),
+          { numRuns: 1, seed: seed + 4 },
+        )[0]
+        const original = resolveInstructionScope('base-sha', scenario.files, scenario, supplied)
         const permuted = resolveInstructionScope(
           'base-sha',
           shuffledFiles,
           { paths: shuffledPaths, renames: shuffledRenames, instructionChanges: shuffledChanges },
-          [],
+          shuffledSupplied,
         )
         assert.deepEqual(permuted, original)
       }),

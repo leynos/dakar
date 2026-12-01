@@ -277,6 +277,24 @@ describe('discoverInstructionScope', () => {
     )
   })
 
+  test('repeated and empty instruction blobs share one bounded read', () => {
+    const repo = makeRepo()
+    const depthNames = Array.from({ length: 30 }, (_, index) => `d${index}`)
+    for (let depth = 1; depth < depthNames.length; depth += 1) {
+      write(repo, `${depthNames.slice(0, depth).join('/')}/AGENTS.md`, '')
+    }
+    write(repo, `${depthNames.join('/')}/AGENTS.md`, 'x'.repeat(4 * 1024 * 1024))
+    const base = commitAll(repo, 'repeated instruction blobs')
+
+    const report = discoverInstructionScope(createGitReader(repo), {
+      baseRef: base,
+      headRef: 'HEAD',
+      changedPaths: [`${depthNames.join('/')}/routes.ts`],
+    })
+    assert.equal(report.files.length, 30)
+    assert.equal(report.files.filter((file) => file.truncated).length, 1)
+  })
+
   test('a repository root inside a subdirectory still finds the root file', () => {
     const repo = makeRepo()
     write(repo, 'AGENTS.md', '# Root\n')
