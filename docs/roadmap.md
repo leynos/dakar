@@ -124,15 +124,35 @@ This step answers whether root-only instructions are enough for v1 or whether
 path-scoped instruction discovery must land before wider adoption. See
 `docs/dakar-review-design.md` §§6 and 9.
 
-- [ ] 2.3.1. Specify instruction discovery and precedence for nested
+- [x] 2.3.1. Specify instruction discovery and precedence for nested
   `AGENTS.md` files.
   - Requires 2.2.1.
   - Success: the design defines which instruction files apply to each changed
     path and how conflicts are reported.
+  - Delivered: ADR 0004 fixes applicability, precedence, trust, bounds, and
+    diagnostic codes, and a proved kernel with the pure policy decides them.
+    See `docs/execplans/2-3-1-specify-nested-agents-md-files.md`.
 - [ ] 2.3.2. Prototype task-level instruction packs.
   - Requires 2.3.1.
+  - Requires 2.3.5.
   - Success: source, tests, docs, and config tasks can receive only the
     instruction text relevant to their files.
+  - Consumes `InstructionScopeReport` and must satisfy ADR 0004's consequences:
+    report diagnostics beside `ignoredPolicyKeys` and in SARIF tool execution
+    notifications, and budget a pack's instruction text nearest-first.
+- [ ] 2.3.3. Emit NUL-delimited changed paths from review-history preparation.
+  - Requires 2.3.1.
+  - Success: non-ASCII changed paths arrive unquoted, so nested instruction
+    scopes match them instead of reporting `path-unresolvable`.
+- [ ] 2.3.4. Resolve the trusted `--base` once and share it with preparation.
+  - Requires 2.3.1.
+  - Success: preparation and instruction discovery use one fully qualified ref
+    and commit id, so a local branch named like the remote-tracking ref cannot
+    shadow it.
+- [ ] 2.3.5. Exclude instruction files from context warm-up.
+  - Requires 2.3.1.
+  - Success: an added or changed `AGENTS.md` cannot reach review agents through
+    CodeGraph retrieval.
 
 ## 3. Vertical slice: Useful semantic review over lint replay
 

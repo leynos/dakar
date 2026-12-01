@@ -5,8 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (2026-12-01; the approval questions are answered by their
-stated defaults because the user approved without comment)
+Status: COMPLETE (2026-12-01). Every milestone is delivered, every gate is
+green, and the pull request is in review.
 
 Branch: `2-3-1-specify-nested-agents-md-files`, stacked on
 `convert-tests-to-bun-test` (the base layer that delivers `EP-M1`), which
@@ -362,7 +362,10 @@ excluded from these budgets.
   the pi context fix: discovery by ancestry against real repositories, root
   loading wired into the CLI with stderr warnings, and `--no-context-files` on
   every pi adapter; 80 focused tests pass.
-- [ ] `EP-M6` documentation and roadmap closure.
+- [x] (2026-12-01) `EP-M6` documentation and roadmap closure: users' and
+  developers' guides, repository layout, the review skill, roadmap item 2.3.1
+  marked delivered, three D12 follow-ups added with `mapsplice`, and 2.3.2 made
+  to require the warm-up exclusion.
 
 ## Surprises & discoveries
 
@@ -476,6 +479,15 @@ excluded from these budgets.
   style. Evidence: two `notDocumented` warnings persisted until the description
   moved onto the `@typedef` line. Impact: the adapter's `InstructionArguments`
   and `RootInstructionLoad` typedefs follow that form.
+- Observation: the installed `mapsplice` escapes parentheses in headings it
+  rewrites outside the edited task, and puts a blank line between an inserted
+  task title and its sub-items. Evidence: previewing the 2.3.2 follow-up
+  insertion rewrote `## 7. Deterministic-tiered review cost (ADR 0002)`.
+  Impact: the three follow-ups were inserted with `mapsplice` and the churn was
+  reverted by hand; `replace` on 2.3.1 failed closed with
+  `dependency anchor 2.3.1 was not found in the target roadmap`, so the
+  completion note and the 2.3.2 prerequisites were edited directly in the
+  roadmap's existing style.
 
 ## Decision log
 
@@ -610,8 +622,50 @@ excluded from these budgets.
 
 ## Outcomes & retrospective
 
-Not started. Record outcomes at each milestone and reconcile ADR 0004, the
-design document, and both guides before marking the plan `COMPLETE`.
+Delivered on 2026-12-01.
+
+- ADR 0004 and the design document now define nested instruction scope,
+  including the two-sense reading of "conflicts": semantic disagreement
+  resolved by nearest-wins precedence, and structural anomalies reported with
+  stable codes. The design's goals, terminology, architecture, policy, failure
+  modes, and verification invariants all name the contract.
+- `src/workflows/dakar-review/instruction-scope-kernel.ts` is proved with
+  LemmaScript 0.6.18 and Dafny 4.11.0 (9 verified, 0 errors) and covered by
+  table tests and `fast-check` properties against independent oracles. The
+  proof needed no `//@ assume`, no `{:axiom}`, and no helper lemma; seeded
+  faults A, B, and C are each rejected by the named postcondition.
+- `src/workflows/dakar-review/instruction-scope.ts` implements the policy and
+  every diagnostic code, and `scripts/instruction-discovery.mjs` implements
+  trusted Git discovery, root loading, and the range facts. The CLI reads root
+  instructions only through that adapter and prints one stderr warning per
+  skipped or degraded entry.
+- The pi adapters run with `--no-context-files`, so agents no longer load the
+  working copy's `AGENTS.md` or `CLAUDE.md`.
+- `proofs/` pins the LemmaScript toolchain in isolation, `make proofs` verifies
+  the kernel, and CI runs the same proof against a Dafny archive pinned by
+  SHA-256 and rejects a stale generated model.
+- Roadmap item 2.3.1 is marked delivered; three follow-ups record the
+  NUL-delimited changed paths, the single trusted-base resolution, and the
+  context warm-up exclusion required before 2.3.2.
+
+Verification: `make check-fmt`, `make typecheck`, `make lint`, `make test` (591
+tests), `make workflow-check`, `make spelling`, and `make proofs` pass, and
+`workflows/dakar-review.js` is byte-identical to the base layer.
+
+Deviations from the approved plan, all recorded above: LemmaScript is pinned to
+0.6.18 rather than the planning-time 0.6.10 (D15); the installed `mapsplice`
+normalizes unrelated heading escapes and blank lines, so its output was cleaned
+up by hand after the three follow-ups were inserted, and 2.3.1 and 2.3.2 were
+edited directly because `replace` on a depended-on task fails closed; no stderr
+instruction-scope report was added (D1, the approved default).
+
+Lessons worth carrying into 2.3.2: LemmaScript's completeness invariants need
+sequence membership rather than an `exists` quantifier; `ls-tree --full-tree`
+makes pathspecs root-relative, which is both the subdirectory fix and a
+simplification; Bun and Node disagree about requesting Buffer output from
+`spawnSync`; TypeDoc documents inferred object returns and JSDoc typedefs, so
+named interfaces with documented fields are the cheapest way through the
+documentation gate.
 
 ## Context and orientation
 
@@ -1688,4 +1742,6 @@ unchanged. Bun 1.4.4 (test runner), Node (CLI runtime), and Dafny 4.11.0
   policy, its table tests, and the locality, determinism, and diagnostic
   properties; `EP-M5` landed the Git adapter, root loading with stderr
   warnings, the subdirectory and symlink/oversize fixes, and the pi
-  `--no-context-files` guard.
+  `--no-context-files` guard. `EP-M6` updated the guides, repository layout,
+  skill, and roadmap; marked 2.3.1 delivered; added the D12 follow-ups as 2.3.3
+  to 2.3.5; and made 2.3.2 require 2.3.5. The plan is COMPLETE.
