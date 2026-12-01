@@ -9,35 +9,29 @@
  *
  * @module
  */
-
 import assert from 'node:assert/strict'
 import { describe, test } from 'bun:test'
 import fc from 'fast-check'
-
 import { resolveInstructionScope } from '../src/workflows/dakar-review/instruction-scope.ts'
 import { selectWithinBudget } from '../src/workflows/dakar-review/instruction-scope-kernel.ts'
-
 /** Largest per-file length in the generated domain, in code units. */
 const LENGTH_MAX = 3_000
 /** Largest ranking length in the generated domain. */
 const MAX_ENTRIES = 64
 /** Largest budget in the generated domain, above every generated total. */
 const BUDGET_MAX = 200_000
-
 /** Sum every element; `Array#reduce` is banned by the repository lint policy. */
 function sumOf(values) {
   let total = 0
   for (const value of values) total += value
   return total
 }
-
 /** Sum the first `count` ranked lengths directly from the ranking order. */
 function selectedLength(lengths, ranking, count) {
   let total = 0
   for (let index = 0; index < count; index += 1) total += lengths[ranking[index]]
   return total
 }
-
 /** Independent selection oracle: accumulate first, then decide. */
 function oracle(lengths, ranking, budget) {
   let total = 0
@@ -49,12 +43,10 @@ function oracle(lengths, ranking, budget) {
   }
   return ranking.slice(0, count)
 }
-
 /** Every index into `lengths`, in order. */
 function indicesOf(lengths) {
   return lengths.map((_, index) => index)
 }
-
 /** Lengths, a ranking over every index, and a budget in one of three regimes. */
 const selectionScenario = fc
   .array(fc.integer({ min: 0, max: LENGTH_MAX }), { minLength: 0, maxLength: MAX_ENTRIES })
@@ -67,7 +59,6 @@ const selectionScenario = fc
       budget: fc.oneof(fc.constant(total), fc.constant(0), fc.nat({ max: cappedTotal })),
     })
   })
-
 const nonNegativeLengths = fc.array(fc.integer({ min: 0, max: LENGTH_MAX }), {
   minLength: 0,
   maxLength: MAX_ENTRIES,
@@ -76,7 +67,6 @@ const positiveLengths = fc.array(fc.integer({ min: 1, max: LENGTH_MAX }), {
   minLength: 2,
   maxLength: MAX_ENTRIES,
 })
-
 const fullScenario = nonNegativeLengths.chain((lengths) =>
   fc.record({
     lengths: fc.constant(lengths),
@@ -84,7 +74,6 @@ const fullScenario = nonNegativeLengths.chain((lengths) =>
     budget: fc.constant(sumOf(lengths)),
   }),
 )
-
 const emptyScenario = positiveLengths.chain((lengths) =>
   fc.record({
     lengths: fc.constant(lengths),
@@ -92,7 +81,6 @@ const emptyScenario = positiveLengths.chain((lengths) =>
     budget: fc.constant(0),
   }),
 )
-
 const partialScenario = positiveLengths.chain((lengths) =>
   fc
     .shuffledSubarray(indicesOf(lengths), { minLength: 2 })
@@ -104,9 +92,7 @@ const partialScenario = positiveLengths.chain((lengths) =>
       })),
     ),
 )
-
 const coverageScenario = fc.oneof(fullScenario, emptyScenario, partialScenario)
-
 describe('selectWithinBudget properties', () => {
   test('agrees with the independent oracle', () => {
     fc.assert(
@@ -116,7 +102,6 @@ describe('selectWithinBudget properties', () => {
       { numRuns: 500 },
     )
   })
-
   test('returns a prefix of the ranking whose lengths fit the budget', () => {
     fc.assert(
       fc.property(selectionScenario, ({ lengths, ranking, budget }) => {
@@ -127,7 +112,6 @@ describe('selectWithinBudget properties', () => {
       { numRuns: 500 },
     )
   })
-
   test('is maximal: one more ranked entry would exceed the budget', () => {
     fc.assert(
       fc.property(selectionScenario, ({ lengths, ranking, budget }) => {
@@ -139,7 +123,6 @@ describe('selectWithinBudget properties', () => {
       { numRuns: 500 },
     )
   })
-
   test('the corpus exercises full, partial, and empty selections', () => {
     const counts = { full: 0, partial: 0, empty: 0 }
     fc.assert(
@@ -157,23 +140,18 @@ describe('selectWithinBudget properties', () => {
     assert.ok(counts.empty / total > 0.1, `empty selections too rare: ${counts.empty}/${total}`)
   })
 })
-
 /** Directory segments used by the policy generators. */
 const SEGMENT_ALPHABET = ['a', 'b', 'ab', 'a-b', 'A']
-
 /** Malformed paths that must be counted and given the root chain only. */
 const MALFORMED_PATHS = ['/abs.ts', 'a//b.ts', 'a/./b.ts', 'a/../b.ts', 'a\\b.ts', '"caf\\303\\251.ts"']
-
 /** Build one accepted instruction file value. */
 function policyFile(path, truncated = false) {
   const segments = path.split('/')
   segments.pop()
   return { path, scope: { kind: 'directory', segments }, objectId: `oid:${path}`, content: 'text', truncated }
 }
-
 const directoryArb = fc.array(fc.constantFrom(...SEGMENT_ALPHABET), { minLength: 0, maxLength: 6 })
 const fileNameArb = fc.constantFrom('x.ts', 'y.mjs', 'z.md')
-
 // Grow a monorepo-like tree by repeatedly extending an existing directory, so
 // multi-level instruction chains and near-miss siblings occur often.
 const catalogueArb = fc
@@ -195,11 +173,9 @@ const catalogueArb = fc
     }
     return files
   })
-
 const changedPathArb = directoryArb.chain((directory) =>
   fileNameArb.map((name) => [...directory, name].join('/')),
 )
-
 const policyScenario = catalogueArb.chain((files) => {
   const directories = files.map((file) => file.path.split('/').slice(0, -1))
   const underCatalogue = fc
@@ -216,12 +192,10 @@ const policyScenario = catalogueArb.chain((files) => {
     instructionChanges: fc.array(instructionChangeArb, { maxLength: 10 }),
   })
 })
-
 const malformedScenario = fc.record({
   files: catalogueArb,
   paths: fc.array(fc.constantFrom(...MALFORMED_PATHS), { maxLength: 20 }),
 })
-
 /** Independent oracle: filter catalogue directories by whole-segment ancestry. */
 function oracleChain(files, path) {
   const parent = path.split('/').slice(0, -1)
@@ -241,20 +215,17 @@ function oracleChain(files, path) {
   applicable.sort((left, right) => left.depth - right.depth)
   return applicable.map((entry) => entry.path)
 }
-
 /** Chain file paths for the group containing `path`. */
 function reportChain(report, path) {
   const chain = report.chains.find((candidate) => candidate.paths.includes(path))
   return chain.fileIndices.map((index) => report.files[index].path)
 }
-
 /** True when one directory is a proper textual prefix of the other but not a segment prefix. */
 function isNearMiss(left, right) {
   if (left === right || left === '' || right === '') return false
   const [shorter, longer] = left.length < right.length ? [left, right] : [right, left]
   return longer.startsWith(shorter) && !longer.startsWith(`${shorter}/`)
 }
-
 describe('instruction scope properties', () => {
   test('every chain matches the independent segment-wise oracle', () => {
     fc.assert(
@@ -270,7 +241,6 @@ describe('instruction scope properties', () => {
       { numRuns: 200 },
     )
   })
-
   test('adding an instruction file changes only the chains beneath its directory', () => {
     fc.assert(
       fc.property(policyScenario, directoryArb, changedPathArb, (scenario, directory, path) => {
@@ -295,7 +265,6 @@ describe('instruction scope properties', () => {
       { numRuns: 200 },
     )
   })
-
   test('the report is identical under any permutation of files and paths', () => {
     fc.assert(
       fc.property(policyScenario, fc.integer({ min: 0, max: 1_000_000 }), (scenario, seed) => {
@@ -335,7 +304,6 @@ describe('instruction scope properties', () => {
       { numRuns: 100 },
     )
   })
-
   test('diagnostics are unique and sorted by code and path', () => {
     fc.assert(
       fc.property(policyScenario, ({ files, paths, renames, instructionChanges }) => {
@@ -360,7 +328,6 @@ describe('instruction scope properties', () => {
       { numRuns: 200 },
     )
   })
-
   test('malformed paths keep the root chain and are counted once each', () => {
     fc.assert(
       fc.property(malformedScenario, ({ files, paths }) => {
@@ -379,7 +346,6 @@ describe('instruction scope properties', () => {
       { numRuns: 200 },
     )
   })
-
   test('the corpus exercises deep chains, near-miss siblings, and scope changes', () => {
     const counts = { deep: 0, nearMiss: 0, scopeChange: 0 }
     const samples = fc.sample(policyScenario, { numRuns: 300, seed: 20_261_201 })

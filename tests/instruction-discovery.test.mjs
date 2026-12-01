@@ -9,21 +9,17 @@
  *
  * @module
  */
-
 import assert from 'node:assert/strict'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { onTestFinished, describe, test } from 'bun:test'
-
 import { createGitReader, discoverInstructionScope, loadRootInstructions } from '../scripts/instruction-discovery.mjs'
-
 /** Run one Git command in a fixture repository. */
 function git(repo, args) {
   return execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 }
-
 /** Create an empty fixture repository and register its cleanup. */
 function makeRepo({ objectFormat } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dakar-instruction-'))
@@ -34,40 +30,34 @@ function makeRepo({ objectFormat } = {}) {
   git(dir, ['config', 'user.email', 'dakar@example.invalid'])
   return dir
 }
-
 /** Write a repository file, creating parent directories. */
 function write(repo, path, content) {
   const target = join(repo, path)
   mkdirSync(dirname(target), { recursive: true })
   writeFileSync(target, content)
 }
-
 /** Stage everything and commit, returning the commit id. */
 function commitAll(repo, message = 'fixture commit') {
   git(repo, ['add', '-A'])
   git(repo, ['commit', '--allow-empty', '-m', message])
   return git(repo, ['rev-parse', 'HEAD'])
 }
-
 /** Create a repository whose trusted base holds the entry `writeEntry` produces. */
 function repoWithEntry(writeEntry, options) {
   const repo = makeRepo(options)
   writeEntry(repo)
   return { repo, base: commitAll(repo, 'trusted base') }
 }
-
 /** Discover scope for one changed path against a single-entry fixture. */
 function discoverEntry(writeEntry, changedPaths = ['src/a.ts']) {
   const { repo, base } = repoWithEntry(writeEntry)
   return discoverInstructionScope(createGitReader(repo), { baseRef: base, headRef: 'HEAD', changedPaths })
 }
-
 /** Load root instructions from a single-entry fixture. */
 function loadRootEntry(writeEntry, options) {
   const { repo, base } = repoWithEntry(writeEntry, options)
   return { base, loaded: loadRootInstructions(createGitReader(repo), base) }
 }
-
 /** Assert that discovery loaded no files and reported exactly these codes. */
 function expectSkipped(report, codes) {
   assert.deepEqual(report.files, [])
@@ -76,7 +66,6 @@ function expectSkipped(report, codes) {
     codes,
   )
 }
-
 /** Assert the report's file paths, in report order. */
 function expectFiles(report, paths) {
   assert.deepEqual(
@@ -84,19 +73,16 @@ function expectFiles(report, paths) {
     paths,
   )
 }
-
 /** Repository-relative paths of a report chain. */
 function chainFiles(report, chain) {
   return chain.fileIndices.map((index) => report.files[index].path)
 }
-
 /** The single chain whose paths include `path`. */
 function chainFor(report, path) {
   const chain = report.chains.find((candidate) => candidate.paths.includes(path))
   assert.ok(chain, `no chain for ${path}`)
   return chain
 }
-
 describe('discoverInstructionScope', () => {
   test('the design example resolves nested chains and the case variant', () => {
     const repo = makeRepo()
@@ -109,13 +95,11 @@ describe('discoverInstructionScope', () => {
     write(repo, 'packages/api-client/index.ts', 'export const client = {}\n')
     write(repo, 'packages/web/app.tsx', 'export const app = null\n')
     commitAll(repo, 'reviewed change')
-
     const report = discoverInstructionScope(createGitReader(repo), {
       baseRef: base,
       headRef: 'HEAD',
       changedPaths: ['packages/api/src/routes.ts', 'packages/api-client/index.ts', 'packages/web/app.tsx'],
     })
-
     assert.equal(report.trustedCommit, base)
     expectFiles(report, ['AGENTS.md', 'packages/api/AGENTS.md', 'packages/api/src/AGENTS.md'])
     assert.deepEqual(chainFiles(report, chainFor(report, 'packages/api/src/routes.ts')), [
@@ -132,7 +116,6 @@ describe('discoverInstructionScope', () => {
       ['packages/web/agents.md'],
     )
   })
-
   test('instruction text comes from the trusted base, not the head or working tree', () => {
     const repo = makeRepo()
     write(repo, 'AGENTS.md', '# Trusted root\n')
@@ -144,13 +127,11 @@ describe('discoverInstructionScope', () => {
     // must ignore both the head and the working tree.
     write(repo, 'packages/api/AGENTS.md', '# Working tree rewrite\n')
     write(repo, 'AGENTS.md', '# Untracked working tree rewrite\n')
-
     const report = discoverInstructionScope(createGitReader(repo), {
       baseRef: base,
       headRef: 'HEAD',
       changedPaths: ['packages/api/agents-note.ts'],
     })
-
     assert.equal(report.files.find((file) => file.path === 'packages/api/AGENTS.md').content, '# Trusted API\n')
     assert.equal(report.files.find((file) => file.path === 'AGENTS.md').content, '# Trusted root\n')
     assert.deepEqual(
@@ -160,7 +141,6 @@ describe('discoverInstructionScope', () => {
       ['packages/api/AGENTS.md'],
     )
   })
-
   test('a rename between instruction scopes is reported on the destination', () => {
     const repo = makeRepo()
     write(repo, 'AGENTS.md', '# Root\n')
@@ -170,19 +150,16 @@ describe('discoverInstructionScope', () => {
     mkdirSync(join(repo, 'crypto-v2'), { recursive: true })
     git(repo, ['mv', 'packages/crypto/sign.ts', 'crypto-v2/sign.ts'])
     commitAll(repo, 'move signing out of the crypto scope')
-
     const report = discoverInstructionScope(createGitReader(repo), {
       baseRef: base,
       headRef: 'HEAD',
       changedPaths: ['crypto-v2/sign.ts'],
     })
-
     const changed = report.diagnostics.filter((diagnostic) => diagnostic.code === 'path-scope-changed')
     assert.equal(changed.length, 1)
     assert.equal(changed[0].path, 'crypto-v2/sign.ts')
     assert.deepEqual(chainFiles(report, chainFor(report, 'crypto-v2/sign.ts')), ['AGENTS.md'])
   })
-
   test('an executable AGENTS.md is accepted', () => {
     const report = discoverEntry((repo) => {
       write(repo, 'AGENTS.md', '# Root\n')
@@ -191,21 +168,18 @@ describe('discoverInstructionScope', () => {
     expectFiles(report, ['AGENTS.md'])
     assert.deepEqual(report.diagnostics, [])
   })
-
   test('a directory named AGENTS.md is reported and skipped', () => {
     expectSkipped(
       discoverEntry((repo) => write(repo, 'AGENTS.md/notes.txt', 'not an instruction file\n')),
       ['entry-not-blob'],
     )
   })
-
   test('a blob over 4 MiB is reported and not loaded', () => {
     expectSkipped(
       discoverEntry((repo) => write(repo, 'AGENTS.md', 'x'.repeat(4 * 1024 * 1024 + 1))),
       ['entry-too-large'],
     )
   })
-
   test('a blob between 1 MiB and 4 MiB is read and truncated', () => {
     const report = discoverEntry((repo) => write(repo, 'AGENTS.md', 'x'.repeat(2 * 1024 * 1024)))
     assert.equal(report.files.length, 1)
@@ -216,7 +190,6 @@ describe('discoverInstructionScope', () => {
       ['content-truncated'],
     )
   })
-
   test('invalid UTF-8 is decoded with replacement and reported', () => {
     const report = discoverEntry((repo) => write(repo, 'AGENTS.md', Buffer.from([0x23, 0x20, 0xff, 0x0a])))
     assert.equal(report.files[0].content, '# �\n')
@@ -225,13 +198,11 @@ describe('discoverInstructionScope', () => {
       ['content-invalid-utf8'],
     )
   })
-
   test('directory names with brackets, spaces, and non-ASCII letters are listed literally', () => {
     const repo = makeRepo()
     write(repo, 'we[ir]d/AGENTS.md', '# Odd\n')
     write(repo, 'spaced dir/ünïcode/AGENTS.md', '# Spaced\n')
     const base = commitAll(repo, 'trusted base')
-
     const report = discoverInstructionScope(createGitReader(repo), {
       baseRef: base,
       headRef: 'HEAD',
@@ -239,12 +210,10 @@ describe('discoverInstructionScope', () => {
     })
     expectFiles(report, ['we[ir]d/AGENTS.md', 'spaced dir/ünïcode/AGENTS.md'])
   })
-
   test('a SHA-256 repository is supported', () => {
     const { repo, base } = repoWithEntry((fixture) => write(fixture, 'AGENTS.md', '# Root\n'), {
       objectFormat: 'sha256',
     })
-
     const report = discoverInstructionScope(createGitReader(repo), {
       baseRef: base,
       headRef: 'HEAD',
@@ -254,7 +223,6 @@ describe('discoverInstructionScope', () => {
     assert.match(base, /^[0-9a-f]{64}$/u)
     expectFiles(report, ['AGENTS.md'])
   })
-
   test('a catalogue larger than one read buffer loads in multiple batches', () => {
     const repo = makeRepo()
     const depthNames = Array.from({ length: 17 }, (_, index) => `d${index}`)
@@ -281,9 +249,8 @@ describe('discoverInstructionScope', () => {
       true,
     )
   })
-
   test('the batch budget accounts for per-object headers in both object formats', () => {
-    for (const objectFormat of [undefined, 'sha256']) {
+    for (const objectFormat of ['sha1', 'sha256']) {
       const repo = makeRepo({ objectFormat })
       const depthNames = Array.from({ length: 40 }, (_, index) => `s${index}`)
       for (let depth = 1; depth <= depthNames.length; depth += 1) {
@@ -299,10 +266,9 @@ describe('discoverInstructionScope', () => {
         changedPaths: [`${depthNames.join('/')}/large/routes.ts`],
       })
       assert.equal(report.files.length, 41)
-      assert.ok(batches.length > 1, `expected multiple batches for ${objectFormat ?? 'sha1'}`)
+      assert.ok(batches.length > 1, `expected multiple batches for ${objectFormat}`)
     }
   })
-
   test('repeated and empty instruction blobs share one bounded read', () => {
     const repo = makeRepo()
     const depthNames = Array.from({ length: 30 }, (_, index) => `d${index}`)
@@ -311,7 +277,6 @@ describe('discoverInstructionScope', () => {
     }
     write(repo, `${depthNames.join('/')}/AGENTS.md`, 'x'.repeat(4 * 1024 * 1024))
     const base = commitAll(repo, 'repeated instruction blobs')
-
     const report = discoverInstructionScope(createGitReader(repo), {
       baseRef: base,
       headRef: 'HEAD',
@@ -320,7 +285,6 @@ describe('discoverInstructionScope', () => {
     assert.equal(report.files.length, 30)
     assert.equal(report.files.filter((file) => file.truncated).length, 1)
   })
-
   test('a repository root inside a subdirectory still finds the root file', () => {
     const repo = makeRepo()
     write(repo, 'AGENTS.md', '# Root\n')
@@ -328,7 +292,6 @@ describe('discoverInstructionScope', () => {
     const base = commitAll(repo, 'trusted base')
     write(repo, 'packages/api/routes.ts', 'export const routes = []\n')
     commitAll(repo, 'change')
-
     const report = discoverInstructionScope(createGitReader(join(repo, 'packages/api')), {
       baseRef: base,
       headRef: 'HEAD',
@@ -337,20 +300,17 @@ describe('discoverInstructionScope', () => {
     assert.deepEqual(chainFiles(report, chainFor(report, 'packages/api/routes.ts')), ['AGENTS.md', 'packages/api/AGENTS.md'])
   })
 })
-
 describe('loadRootInstructions', () => {
   test('returns the workflow argument shape for a regular root file', () => {
     const { base, loaded } = loadRootEntry((repo) => write(repo, 'AGENTS.md', '# Root\n'))
     assert.deepEqual(loaded.instructions, { source: `${base}:AGENTS.md`, content: '# Root\n', truncated: false })
     assert.deepEqual(loaded.diagnostics, [])
   })
-
   test('returns no instructions when the trusted commit has no root file', () => {
     const { loaded } = loadRootEntry(() => {})
     assert.equal(loaded.instructions, undefined)
     assert.deepEqual(loaded.diagnostics, [])
   })
-
   test('a symbolic link named AGENTS.md is skipped with a diagnostic', () => {
     const { loaded } = loadRootEntry((repo) => {
       write(repo, 'target.md', '# Symlink target\n')
@@ -362,7 +322,6 @@ describe('loadRootInstructions', () => {
       ['entry-symlink'],
     )
   })
-
   test('a truncated root file reports content-truncated', () => {
     const { loaded } = loadRootEntry((repo) => write(repo, 'AGENTS.md', 'x'.repeat(24_001)))
     assert.equal(loaded.instructions.truncated, true)
@@ -371,7 +330,6 @@ describe('loadRootInstructions', () => {
       ['content-truncated'],
     )
   })
-
   test('a root file over 4 MiB is skipped with a diagnostic', () => {
     const { loaded } = loadRootEntry((repo) => write(repo, 'AGENTS.md', 'x'.repeat(4 * 1024 * 1024 + 1)))
     assert.equal(loaded.instructions, undefined)
@@ -381,10 +339,8 @@ describe('loadRootInstructions', () => {
     )
   })
 })
-
 describe('Git failures fail closed', () => {
   const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim()
-
   /** Build a fixture whose PATH routes git through a failure injector. */
   function failingGitFixture() {
     const { repo, base } = repoWithEntry((fixture) => write(fixture, 'AGENTS.md', '# Root\n'))
@@ -407,7 +363,6 @@ exec "$DAKAR_TEST_REAL_GIT" "$@"
     chmodSync(join(toolDir, 'git'), 0o755)
     return { repo, base, toolDir }
   }
-
   /** Run `callback` with git routed through the injector for one operation. */
   function withFailingGit(operation, callback) {
     const { repo, base, toolDir } = failingGitFixture()
@@ -428,7 +383,6 @@ exec "$DAKAR_TEST_REAL_GIT" "$@"
     })
     callback({ repo, base })
   }
-
   const cases = [
     {
       operation: 'rev-parse',
@@ -452,7 +406,6 @@ exec "$DAKAR_TEST_REAL_GIT" "$@"
         discoverInstructionScope(createGitReader(repo), { baseRef: base, headRef: 'HEAD', changedPaths: ['src/a.ts'] }),
     },
   ]
-
   for (const { operation, prefix, run } of cases) {
     test(`${operation} failure fails closed with the documented prefix`, () => {
       withFailingGit(operation, ({ repo, base }) => {

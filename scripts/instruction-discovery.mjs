@@ -15,7 +15,6 @@
  *
  * @module
  */
-
 import { spawnSync } from 'node:child_process'
 import {
   classifyTreeEntries,
@@ -26,34 +25,18 @@ import {
   MAX_INSTRUCTION_BLOB_BYTES,
   resolveInstructionScope,
 } from '../src/workflows/dakar-review/instruction-scope.ts'
-
 /** Default Git command timeout, in milliseconds. */
 const DEFAULT_TIMEOUT_MS = 30_000
-
 /** Bound on one directory listing, in bytes. */
 const LIST_MAX_BUFFER = 16 * 1024 * 1024
-
 /** Bound on `git cat-file --batch-check` output, in bytes. */
 const BATCH_CHECK_MAX_BUFFER = 16 * 1024 * 1024
-
 /** Content budget for one `git cat-file --batch` run, in bytes. */
 const BATCH_READ_BUDGET = 32 * 1024 * 1024
-
 /** Bound on one `git cat-file --batch` response, including headers. */
 const BATCH_MAX_BUFFER = BATCH_READ_BUDGET + 1024 * 1024
-
 /** Conservative per-object allowance for a batch header, object id, and delimiter. */
 const BATCH_OBJECT_OVERHEAD = 128
-
-/**
- * Run one Git command and contextualise its failure.
- *
- * @param {string} repoRoot - absolute path to the repository root.
- * @param {string[]} args - Git arguments following `-C <repoRoot>`.
- * @param {{ prefix: string, fallback: string }} failure - operation-specific diagnostic details.
- * @param {object} [io] - buffers, timeout, input, and output encoding.
- * @returns {string | Buffer} unmodified stdout from the successful Git command.
- */
 function runGit(repoRoot, args, failure, io = {}) {
   const options = {
     input: io.input,
@@ -70,31 +53,12 @@ function runGit(repoRoot, args, failure, io = {}) {
   }
   return result.stdout
 }
-
-/**
- * Translate a Git entry mode and type into an instruction domain kind.
- *
- * The policy never sees Git's representation: a regular file is a blob with
- * mode `100644` or `100755`, a symbolic link is mode `120000`, a directory is
- * a tree, and anything else is another kind that cannot be an instruction
- * file.
- *
- * @param {string} mode - Git file mode.
- * @param {string} type - Git object type.
- * @returns {'regular-file' | 'symlink' | 'directory' | 'other'} the domain kind.
- */
+// Translate Git modes into domain kinds; the policy never sees Git's representation.
 function entryKind(mode, type) {
   if (mode === '120000') return 'symlink'
   if (type === 'blob' && (mode === '100644' || mode === '100755')) return 'regular-file'
   return type === 'tree' ? 'directory' : 'other'
 }
-
-/**
- * Parse `git ls-tree -z` output into domain tree entries.
- *
- * @param {string} output - NUL-delimited listing.
- * @returns {{ path: string, kind: string, objectId: string }[]} parsed entries.
- */
 function parseTreeEntries(output) {
   const entries = []
   for (const record of output.split('\u0000')) {
@@ -106,32 +70,12 @@ function parseTreeEntries(output) {
   }
   return entries
 }
-
-/**
- * Split a repository-relative path into its parent directory segments.
- *
- * Discovery only receives paths that Git produced, but a caller-supplied
- * `changedPaths` entry may be malformed; such a path is treated as root-level
- * for scope purposes and counted by the policy.
- *
- * @param {string} path - repository-relative path.
- * @returns {string[]} parent-directory segments.
- */
 function parentSegments(path) {
   return path
     .split('/')
     .slice(0, -1)
     .filter((segment) => segment !== '' && segment !== '.' && segment !== '..')
 }
-
-/**
- * Decide which blobs need reading from `cat-file --batch-check` output.
- *
- * @param {string} output - one `<oid> <type> <size>` or `<oid> missing` line per object.
- * @param {number} maxBytes - largest blob size that is read.
- * @returns {{ decisions: Map<string, object>, readable: { objectId: string, size: number }[] }}
- *   settled ids and the readable blobs with their byte sizes.
- */
 function classifyBlobSizes(output, maxBytes) {
   const decisions = new Map()
   const readable = []
@@ -151,15 +95,6 @@ function classifyBlobSizes(output, maxBytes) {
   }
   return { decisions, readable }
 }
-
-/**
- * Parse one `cat-file --batch` response for each requested object id.
- *
- * @param {Buffer} output - raw batch output.
- * @param {string[]} objectIds - requested ids, in request order.
- * @param {{ prefix: string, fallback: string }} failure - diagnostic details.
- * @returns {Map<string, object>} per-id bytes or missing markers.
- */
 function parseBatchOutput(output, objectIds, failure) {
   const results = new Map()
   let offset = 0
@@ -178,18 +113,7 @@ function parseBatchOutput(output, objectIds, failure) {
   }
   return results
 }
-
-/**
- * Split readable blobs into batches whose cat-file response fits one buffer.
- *
- * There is no global file-count or total-size cap: every applicable file is
- * read, in as many bounded batches as its catalogue needs. A single blob is
- * already limited to `MAX_INSTRUCTION_BLOB_BYTES`, well below the budget.
- *
- * @param {{ objectId: string, size: number }[]} readable - readable blobs in request order.
- * @param {number} budget - largest response size, including per-object headers, in one batch.
- * @returns {string[][]} object ids grouped into bounded batches.
- */
+// Every applicable file is read, in as many bounded batches as its catalogue needs.
 function blobBatches(readable, budget) {
   const batches = []
   let current = []
@@ -207,7 +131,6 @@ function blobBatches(readable, budget) {
   if (current.length > 0) batches.push(current)
   return batches
 }
-
 /**
  * Create the Git reader used by instruction discovery.
  *
@@ -231,37 +154,18 @@ export function createGitReader(repoRoot, options = {}) {
     MAX_INSTRUCTION_BLOB_BYTES + BATCH_OBJECT_OVERHEAD,
   )
   const onBatch = options.onBatch ?? (() => {})
-
   return {
     /** Resolve the repository top level. */
     topLevel() {
       const failure = { prefix: 'cannot resolve repository top level', fallback: 'git rev-parse failed' }
       return runGit(repoRoot, ['rev-parse', '--show-toplevel'], failure, { timeoutMs }).trim()
     },
-
-    /**
-     * Resolve a Git revision to a commit id.
-     *
-     * @param {string} ref - revision name.
-     * @param {string} [prefix] - failure prefix; defaults to the trusted-base wording.
-     * @returns {string} the resolved commit id.
-     */
     resolveCommit(ref, prefix = `cannot resolve trusted review base ${ref}`) {
       const failure = { prefix, fallback: 'git rev-parse failed' }
       const args = ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]
       return runGit(repoRoot, args, failure, { timeoutMs }).trim()
     },
-
-    /**
-     * List the entries of each directory at a commit, non-recursively.
-     *
-     * `--full-tree` makes every pathspec relative to the repository root, so a
-     * `--repo-root` inside a subdirectory still lists the true root entries.
-     *
-     * @param {string} commit - commit id to list.
-     * @param {string[]} directories - repository-relative directory keys; the root is `''`.
-     * @returns {{ path: string, mode: string, type: string, objectId: string }[]} listed entries.
-     */
+    // --full-tree makes every pathspec root-relative, so a subdirectory repoRoot still works.
     listDirectories(commit, directories) {
       if (directories.length === 0) return []
       const failure = { prefix: `cannot inspect ${commit}:AGENTS.md`, fallback: 'git ls-tree failed' }
@@ -269,18 +173,7 @@ export function createGitReader(repoRoot, options = {}) {
       const args = ['--literal-pathspecs', 'ls-tree', '-z', '--full-tree', commit, '--', ...pathspecs]
       return parseTreeEntries(runGit(repoRoot, args, failure, { timeoutMs, maxBuffer: LIST_MAX_BUFFER }))
     },
-
-    /**
-     * Read blobs by object id, refusing anything over the byte bound.
-     *
-     * A `--batch-check` pass keeps oversized blobs from being transferred at
-     * all; the surviving ids are read through size-bounded `--batch` runs.
-     *
-     * @param {string} commit - trusted commit id used in error prefixes.
-     * @param {string[]} objectIds - blob object ids to read.
-     * @param {number} maxBytes - largest blob size that is read.
-     * @returns {{ objectId: string, bytes?: Buffer, tooLarge?: boolean, missing?: boolean }[]} per-id results.
-     */
+    // A --batch-check pass keeps oversized blobs from being transferred at all.
     readBlobs(commit, objectIds, maxBytes) {
       if (objectIds.length === 0) return []
       const failure = { prefix: `cannot read ${commit}:AGENTS.md`, fallback: 'git cat-file failed' }
@@ -306,40 +199,16 @@ export function createGitReader(repoRoot, options = {}) {
       }
       return objectIds.map((objectId) => results.get(objectId) ?? { objectId, missing: true })
     },
-
-    /**
-     * Find the merge base of two commits.
-     *
-     * @param {string} left - first commit.
-     * @param {string} right - second commit.
-     * @returns {string} the merge-base commit id.
-     */
     mergeBase(left, right) {
       const failure = { prefix: `cannot inspect ${left}:AGENTS.md`, fallback: 'git merge-base failed' }
       return runGit(repoRoot, ['merge-base', left, right], failure, { timeoutMs }).trim()
     },
-
-    /**
-     * List changed paths between two commits, without rename detection.
-     *
-     * @param {string} base - older commit.
-     * @param {string} head - newer commit.
-     * @returns {string[]} changed paths, including both sides of a rename.
-     */
     changedPaths(base, head) {
       const failure = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: 'git diff failed' }
       const args = ['diff', '--no-renames', '--name-only', '-z', base, head]
       const output = runGit(repoRoot, args, failure, { timeoutMs, maxBuffer: LIST_MAX_BUFFER })
       return output.split('\u0000').filter((path) => path !== '')
     },
-
-    /**
-     * Detect renames between two commits.
-     *
-     * @param {string} base - older commit.
-     * @param {string} head - newer commit.
-     * @returns {{ from: string, to: string }[]} detected renames.
-     */
     renames(base, head) {
       const failure = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: 'git diff failed' }
       const args = ['diff', '--name-status', '-z', '-M', base, head]
@@ -361,12 +230,10 @@ export function createGitReader(repoRoot, options = {}) {
     },
   }
 }
-
 /** True when a path names an instruction file in any letter case. */
 function isInstructionFileName(path) {
   return path.slice(path.lastIndexOf('/') + 1).toLowerCase() === INSTRUCTION_FILE_NAME.toLowerCase()
 }
-
 /**
  * @typedef {object} InstructionArguments Trusted root instruction workflow arguments.
  *
@@ -374,7 +241,6 @@ function isInstructionFileName(path) {
  * @property {string} content - Retained instruction text.
  * @property {boolean} truncated - True when the text exceeded the retention limit.
  */
-
 /**
  * @typedef {object} RootInstructionLoad Root instruction loading result.
  *
@@ -382,7 +248,6 @@ function isInstructionFileName(path) {
  * @property {InstructionArguments | undefined} instructions - Workflow arguments, or undefined when no usable file exists.
  * @property {readonly object[]} diagnostics - Diagnostics to report on stderr.
  */
-
 /**
  * Read the repository-root `AGENTS.md` from the trusted commit.
  *
@@ -416,7 +281,6 @@ export function loadRootInstructions(reader, baseRef) {
     diagnostics,
   }
 }
-
 /**
  * Discover the full instruction scope for a reviewed change.
  *

@@ -575,28 +575,12 @@ function createGitReader(repoRoot, options = {}) {
       const failure2 = { prefix: "cannot resolve repository top level", fallback: "git rev-parse failed" };
       return runGit(repoRoot, ["rev-parse", "--show-toplevel"], failure2, { timeoutMs }).trim();
     },
-    /**
-     * Resolve a Git revision to a commit id.
-     *
-     * @param {string} ref - revision name.
-     * @param {string} [prefix] - failure prefix; defaults to the trusted-base wording.
-     * @returns {string} the resolved commit id.
-     */
     resolveCommit(ref, prefix = `cannot resolve trusted review base ${ref}`) {
       const failure2 = { prefix, fallback: "git rev-parse failed" };
       const args = ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`];
       return runGit(repoRoot, args, failure2, { timeoutMs }).trim();
     },
-    /**
-     * List the entries of each directory at a commit, non-recursively.
-     *
-     * `--full-tree` makes every pathspec relative to the repository root, so a
-     * `--repo-root` inside a subdirectory still lists the true root entries.
-     *
-     * @param {string} commit - commit id to list.
-     * @param {string[]} directories - repository-relative directory keys; the root is `''`.
-     * @returns {{ path: string, mode: string, type: string, objectId: string }[]} listed entries.
-     */
+    // --full-tree makes every pathspec root-relative, so a subdirectory repoRoot still works.
     listDirectories(commit, directories) {
       if (directories.length === 0) return [];
       const failure2 = { prefix: `cannot inspect ${commit}:AGENTS.md`, fallback: "git ls-tree failed" };
@@ -604,17 +588,7 @@ function createGitReader(repoRoot, options = {}) {
       const args = ["--literal-pathspecs", "ls-tree", "-z", "--full-tree", commit, "--", ...pathspecs];
       return parseTreeEntries(runGit(repoRoot, args, failure2, { timeoutMs, maxBuffer: LIST_MAX_BUFFER }));
     },
-    /**
-     * Read blobs by object id, refusing anything over the byte bound.
-     *
-     * A `--batch-check` pass keeps oversized blobs from being transferred at
-     * all; the surviving ids are read through size-bounded `--batch` runs.
-     *
-     * @param {string} commit - trusted commit id used in error prefixes.
-     * @param {string[]} objectIds - blob object ids to read.
-     * @param {number} maxBytes - largest blob size that is read.
-     * @returns {{ objectId: string, bytes?: Buffer, tooLarge?: boolean, missing?: boolean }[]} per-id results.
-     */
+    // A --batch-check pass keeps oversized blobs from being transferred at all.
     readBlobs(commit, objectIds, maxBytes) {
       if (objectIds.length === 0) return [];
       const failure2 = { prefix: `cannot read ${commit}:AGENTS.md`, fallback: "git cat-file failed" };
@@ -642,37 +616,16 @@ function createGitReader(repoRoot, options = {}) {
       }
       return objectIds.map((objectId) => results.get(objectId) ?? { objectId, missing: true });
     },
-    /**
-     * Find the merge base of two commits.
-     *
-     * @param {string} left - first commit.
-     * @param {string} right - second commit.
-     * @returns {string} the merge-base commit id.
-     */
     mergeBase(left, right) {
       const failure2 = { prefix: `cannot inspect ${left}:AGENTS.md`, fallback: "git merge-base failed" };
       return runGit(repoRoot, ["merge-base", left, right], failure2, { timeoutMs }).trim();
     },
-    /**
-     * List changed paths between two commits, without rename detection.
-     *
-     * @param {string} base - older commit.
-     * @param {string} head - newer commit.
-     * @returns {string[]} changed paths, including both sides of a rename.
-     */
     changedPaths(base, head) {
       const failure2 = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: "git diff failed" };
       const args = ["diff", "--no-renames", "--name-only", "-z", base, head];
       const output = runGit(repoRoot, args, failure2, { timeoutMs, maxBuffer: LIST_MAX_BUFFER });
       return output.split("\0").filter((path) => path !== "");
     },
-    /**
-     * Detect renames between two commits.
-     *
-     * @param {string} base - older commit.
-     * @param {string} head - newer commit.
-     * @returns {{ from: string, to: string }[]} detected renames.
-     */
     renames(base, head) {
       const failure2 = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: "git diff failed" };
       const args = ["diff", "--name-status", "-z", "-M", base, head];

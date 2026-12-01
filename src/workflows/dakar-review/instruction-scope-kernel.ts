@@ -13,7 +13,6 @@
  *
  * @module
  */
-
 /**
  * Sum of the lengths selected by the first `count` entries of `ranking`.
  *
@@ -36,7 +35,6 @@ function prefixLengthSum(lengths: readonly number[], ranking: readonly number[],
   if (count === 0) return 0
   return lengths[ranking[count - 1]!]! + prefixLengthSum(lengths, ranking, count - 1)
 }
-
 /**
  * Test whether one segment sequence is a prefix of another.
  *
@@ -62,7 +60,6 @@ export function isSegmentPrefix(prefix: readonly string[], path: readonly string
   }
   return true
 }
-
 /**
  * Indices of the catalogued directories that are segment-wise ancestors of a
  * parent directory, ordered by ascending directory depth.
@@ -112,7 +109,6 @@ export function applicableIndices(directories: readonly (readonly string[])[], p
   }
   return result
 }
-
 /**
  * Select the longest prefix of a priority ranking whose lengths fit a budget.
  *

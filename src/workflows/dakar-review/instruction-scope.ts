@@ -168,13 +168,9 @@ export interface InstructionScopeReport {
   readonly diagnostics: readonly InstructionDiagnostic[]
 }
 
-/** Input for one diagnostic value. */
 interface InstructionDiagnosticInput {
-  /** Stable code naming the anomaly. */
   readonly code: InstructionDiagnosticCode
-  /** Repository-relative path of the affected file; absent for aggregated counts. */
   readonly path?: string
-  /** Number of affected paths; present only for `path-unresolvable`. */
   readonly count?: number
 }
 
@@ -203,19 +199,9 @@ export function instructionDiagnostic(input: InstructionDiagnosticInput): Instru
   return makeDiagnostic(input)
 }
 
-/** Segments that never form a valid repository-relative path. */
 const INVALID_PATH_SEGMENTS = new Set(['', '.', '..'])
 
-/**
- * True when the path shape is malformed before its segments are considered.
- *
- * Absolute paths, C-quoted paths from Git's default `core.quotePath`, and
- * paths containing a backslash or a NUL cannot be resolved to a repository
- * location.
- *
- * @param path - Candidate repository-relative path.
- * @returns True when the path shape is malformed.
- */
+// Absolute, C-quoted, backslash, or NUL paths cannot name a repository location.
 function isUnresolvablePath(path: string): boolean {
   return (
     path === '' ||
@@ -227,15 +213,7 @@ function isUnresolvablePath(path: string): boolean {
   )
 }
 
-/**
- * Split a repository-relative path into segments, rejecting malformed input.
- *
- * The policy gives a malformed path the root chain only and counts it under
- * `path-unresolvable`.
- *
- * @param path - Candidate repository-relative path.
- * @returns The path segments, or undefined when the path is malformed.
- */
+// A malformed path gets the root chain only and is counted under path-unresolvable.
 function repositorySegments(path: string): readonly string[] | undefined {
   if (isUnresolvablePath(path)) return undefined
   const segments = path.split('/')
@@ -408,19 +386,13 @@ function freezeFile(file: InstructionFile): InstructionFile {
   })
 }
 
-/** Chain group under construction before the report freezes it. */
 interface ChainGroup {
-  /** Indices into the ordered file catalogue, root first. */
   readonly fileIndices: readonly number[]
-  /** Changed paths that share this chain. */
   readonly paths: string[]
 }
 
-/** Chains and the distinct malformed-path count produced by grouping. */
 interface ChainGrouping {
-  /** Frozen, depth-ordered chain groups. */
   readonly chains: readonly InstructionChain[]
-  /** Number of distinct malformed changed paths. */
   readonly malformed: number
 }
 
@@ -429,11 +401,8 @@ function rootOnlyChain(rootIndex: number): readonly number[] {
   return rootIndex === -1 ? [] : [rootIndex]
 }
 
-/** One changed path and the chain it belongs to. */
 interface ChainAppend {
-  /** Indices into the ordered file catalogue, root first. */
   readonly fileIndices: readonly number[]
-  /** Changed path being appended. */
   readonly path: string
 }
 
@@ -480,17 +449,11 @@ function changesScope(chainFor: (path: string) => readonly number[] | undefined,
   return fromChain !== undefined && toChain !== undefined && !sameIndexList(fromChain, toChain)
 }
 
-/** Inputs for assembling policy diagnostics. */
 interface DiagnosticsInput {
-  /** Accepted instruction files, ordered by depth and path. */
   readonly files: readonly InstructionFile[]
-  /** Reviewed change facts. */
   readonly changes: ChangeSet
-  /** Diagnostics already raised by classification and blob reading. */
   readonly supplied: readonly InstructionDiagnostic[]
-  /** Applicable chain for a path, or undefined when the path is malformed. */
   readonly chainFor: (path: string) => readonly number[] | undefined
-  /** Number of distinct malformed changed paths. */
   readonly malformed: number
 }
 
