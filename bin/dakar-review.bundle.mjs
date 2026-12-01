@@ -442,8 +442,8 @@ function classifyTreeEntries(entries) {
   for (const entry of entries) {
     const name = finalSegment(entry.path);
     if (name === INSTRUCTION_FILE_NAME) {
-      if (entry.mode === "120000") diagnostics.push(makeDiagnostic({ code: "entry-symlink", path: entry.path }));
-      else if (entry.type === "blob" && (entry.mode === "100644" || entry.mode === "100755")) accepted.push(entry);
+      if (entry.kind === "regular-file") accepted.push(entry);
+      else if (entry.kind === "symlink") diagnostics.push(makeDiagnostic({ code: "entry-symlink", path: entry.path }));
       else diagnostics.push(makeDiagnostic({ code: "entry-not-blob", path: entry.path }));
     } else if (name.toLowerCase() === INSTRUCTION_FILE_STEM) {
       diagnostics.push(makeDiagnostic({ code: "name-case-variant", path: entry.path }));
@@ -489,6 +489,11 @@ function runGit(repoRoot, args, failure2, io = {}) {
   }
   return result.stdout;
 }
+function entryKind(mode, type) {
+  if (mode === "120000") return "symlink";
+  if (type === "blob" && (mode === "100644" || mode === "100755")) return "regular-file";
+  return type === "tree" ? "directory" : "other";
+}
 function parseTreeEntries(output) {
   const entries = [];
   for (const record2 of output.split("\0")) {
@@ -496,7 +501,7 @@ function parseTreeEntries(output) {
     const tab = record2.indexOf("	");
     if (tab === -1) throw new Error("git ls-tree returned a malformed record");
     const [mode, type, objectId] = record2.slice(0, tab).split(" ");
-    entries.push({ path: record2.slice(tab + 1), mode, type, objectId });
+    entries.push({ path: record2.slice(tab + 1), kind: entryKind(mode, type), objectId });
   }
   return entries;
 }
@@ -7518,22 +7523,20 @@ var INSTRUCTION_DIAGNOSTIC_MESSAGES = Object.freeze({
   "content-invalid-utf8": "is not valid UTF-8; invalid bytes were replaced",
   "name-case-variant": "is not named AGENTS.md exactly; repository instructions skipped"
 });
-function readAgentInstructions(repoRoot, baseRef) {
-  const reader = createGitReader(repoRoot);
-  const { commit, instructions, diagnostics } = loadRootInstructions(reader, baseRef);
-  for (const diagnostic of diagnostics) {
+function instructionWarningLines({ commit, diagnostics }) {
+  return diagnostics.map((diagnostic) => {
     const message = INSTRUCTION_DIAGNOSTIC_MESSAGES[diagnostic.code] ?? `produced diagnostic ${diagnostic.code}`;
-    process.stderr.write(`dakar-review: ${diagnostic.path ?? "AGENTS.md"} at ${commit} ${message}
-`);
-  }
-  return instructions;
+    return `dakar-review: ${diagnostic.path ?? "AGENTS.md"} at ${commit} ${message}
+`;
+  });
 }
 function buildWorkflowArgs(options, repoRoot) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot });
   if (resolvedConfig.ok === false) {
     throw new Error(resolvedConfig.error || `could not resolve review config: ${resolvedConfig.config}`);
   }
-  const agentInstructions = readAgentInstructions(repoRoot, options.base || "origin/main");
+  const loaded = loadRootInstructions(createGitReader(repoRoot), options.base || "origin/main");
+  const agentInstructions = loaded.instructions;
   const workflowArgs = {
     config: resolvedConfig.config,
     policy: resolvedConfig.policy,
@@ -7573,7 +7576,7 @@ function buildWorkflowArgs(options, repoRoot) {
   if (options.dryRun) {
     workflowArgs.dryRun = true;
   }
-  return workflowArgs;
+  return { workflowArgs, warnings: instructionWarningLines(loaded) };
 }
 function buildOdwRunArgs(options, workflowArgs, wait) {
   const odwArgs = [
@@ -8073,7 +8076,8 @@ async function run(argv) {
   if (metaExitCode !== void 0) return metaExitCode;
   const repoRoot = nodePath3.resolve(options.repoRoot || process.cwd());
   const format = outputFormat(options);
-  const workflowArgs = buildWorkflowArgs(options, repoRoot);
+  const { workflowArgs, warnings } = buildWorkflowArgs(options, repoRoot);
+  for (const warning of warnings) process.stderr.write(warning);
   if (!options.dryRun) {
     const preflightStatus = prepareLiveReview(options, repoRoot, workflowArgs, format);
     if (preflightStatus !== void 0) return preflightStatus;

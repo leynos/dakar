@@ -469,24 +469,21 @@ const INSTRUCTION_DIAGNOSTIC_MESSAGES = Object.freeze({
 })
 
 /**
- * Read `AGENTS.md` from the trusted review base, returning undefined when absent.
+ * Format one stderr warning line for each root instruction diagnostic.
  *
- * Discovery reads only the trusted commit; the working tree and the reviewed
- * head never contribute instruction text. Anomalies such as a symbolic link or
- * an oversized blob are reported on stderr and leave the review running.
+ * This helper is pure so the caller owns process output; discovery itself
+ * never writes to a stream.
  *
- * @param {string} repoRoot - absolute path to the repository root.
- * @param {string} baseRef - trusted Git revision preceding the reviewed range.
- * @returns {{ source: string, content: string, truncated: boolean } | undefined} parsed instructions, or undefined.
+ * @param {object} loaded - result of `loadRootInstructions`.
+ * @param {string} loaded.commit - resolved trusted commit id.
+ * @param {object[]} loaded.diagnostics - diagnostics to explain.
+ * @returns {string[]} warning lines, each ending with a newline.
  */
-function readAgentInstructions(repoRoot, baseRef) {
-  const reader = createGitReader(repoRoot)
-  const { commit, instructions, diagnostics } = loadRootInstructions(reader, baseRef)
-  for (const diagnostic of diagnostics) {
+function instructionWarningLines({ commit, diagnostics }) {
+  return diagnostics.map((diagnostic) => {
     const message = INSTRUCTION_DIAGNOSTIC_MESSAGES[diagnostic.code] ?? `produced diagnostic ${diagnostic.code}`
-    process.stderr.write(`dakar-review: ${diagnostic.path ?? 'AGENTS.md'} at ${commit} ${message}\n`)
-  }
-  return instructions
+    return `dakar-review: ${diagnostic.path ?? 'AGENTS.md'} at ${commit} ${message}\n`
+  })
 }
 
 /**
@@ -494,14 +491,16 @@ function readAgentInstructions(repoRoot, baseRef) {
  *
  * @param {object} options - parsed CLI options from `parseArgs`.
  * @param {string} repoRoot - absolute path to the repository root.
- * @returns {object} workflow arguments ready to be JSON-serialized.
+ * @returns {{ workflowArgs: object, warnings: string[] }} workflow arguments
+ *   ready to be JSON-serialized and the stderr warnings the caller must print.
  */
 function buildWorkflowArgs(options, repoRoot) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot })
   if (resolvedConfig.ok === false) {
     throw new Error(resolvedConfig.error || `could not resolve review config: ${resolvedConfig.config}`)
   }
-  const agentInstructions = readAgentInstructions(repoRoot, options.base || 'origin/main')
+  const loaded = loadRootInstructions(createGitReader(repoRoot), options.base || 'origin/main')
+  const agentInstructions = loaded.instructions
   const workflowArgs = {
     config: resolvedConfig.config,
     policy: resolvedConfig.policy,
@@ -541,7 +540,7 @@ function buildWorkflowArgs(options, repoRoot) {
   if (options.dryRun) {
     workflowArgs.dryRun = true
   }
-  return workflowArgs
+  return { workflowArgs, warnings: instructionWarningLines(loaded) }
 }
 
 /**
@@ -1371,7 +1370,8 @@ async function run(argv) {
   const repoRoot = nodePath.resolve(options.repoRoot || process.cwd())
   const format = outputFormat(options)
 
-  const workflowArgs = buildWorkflowArgs(options, repoRoot)
+  const { workflowArgs, warnings } = buildWorkflowArgs(options, repoRoot)
+  for (const warning of warnings) process.stderr.write(warning)
   if (!options.dryRun) {
     const preflightStatus = prepareLiveReview(options, repoRoot, workflowArgs, format)
     if (preflightStatus !== undefined) return preflightStatus

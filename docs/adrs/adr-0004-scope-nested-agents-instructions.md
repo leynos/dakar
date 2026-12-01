@@ -114,11 +114,14 @@ _Table 1: Comparison of the applicability options._
 ### Instruction file identity
 
 An instruction file is a regular Git blob (mode `100644` or `100755`) whose
-final path segment is exactly `AGENTS.md`. The name match is exact and
-case-sensitive: `agents.md` and `Agents.md` are reported as `name-case-variant`
-and never loaded. `AGENTS.override.md`, `CLAUDE.md`, and `.cursorrules` are out
-of scope. Exact case avoids platform-dependent matching between case-sensitive
-and case-insensitive file systems.
+final path segment is exactly `AGENTS.md`. The Git adapter translates each
+listed entry into a domain kind (`regular-file`, `symlink`, `directory`, or
+`other`); the pure policy classifies those kinds and owns this identity rule.
+The name match is exact and case-sensitive: `agents.md` and `Agents.md` are
+reported as `name-case-variant` and never loaded. `AGENTS.override.md`,
+`CLAUDE.md`, and `.cursorrules` are out of scope. Exact case avoids
+platform-dependent matching between case-sensitive and case-insensitive file
+systems.
 
 ### Applicability
 

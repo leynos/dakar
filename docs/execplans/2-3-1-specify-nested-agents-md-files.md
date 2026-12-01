@@ -372,6 +372,11 @@ excluded from these budgets.
   `resolveInstructionScope`, `repositorySegments`, and `readBlobs`; the four
   files were refactored and a local `cs delta origin/main` reports no new
   issues.
+- [x] (2026-12-01) Pre-merge-check remediation: CodeRabbit's Unit Architecture
+  error (a read helper wrote to stderr) is fixed by returning diagnostics to
+  the caller; the Domain Architecture warning is addressed by translating Git
+  entries into domain kinds in the adapter; a 0.2.0 migration guide and the pi
+  `--no-context-files` developer note answer the two documentation warnings.
 
 ## Surprises & discoveries
 
@@ -493,6 +498,11 @@ excluded from these budgets.
   batch parsing are now small helpers; diagnostic and chain inputs travel as
   named values to keep primitive-heavy argument lists down; and the test suites
   share fixture and assertion helpers. `cs delta origin/main` is clean.
+- Observation: CodeRabbit's pre-merge checks review a draft PR even though its
+  formal review skips drafts. Evidence: the summary comment carries the
+  draft-skip notice and, in the same body, a pre-merge table with one error and
+  three warnings on head `5fa5fa9`. Impact: the pre-merge findings were
+  repaired before readiness, and the formal review remains a later stage.
 - Observation: the installed `mapsplice` escapes parentheses in headings it
   rewrites outside the edited task, and puts a blank line between an inserted
   task title and its sub-items. Evidence: previewing the 2.3.2 follow-up
@@ -1764,3 +1774,9 @@ unchanged. Bun 1.4.4 (test runner), Node (CLI runtime), and Dafny 4.11.0
   and both affected test suites were refactored, the diagnostic and chain
   inputs became named values, and `cs delta origin/main` now reports no new
   issues. Gates re-ran green (592 tests, proof 9 verified) after the refactor.
+  CodeRabbit's pre-merge checks then reported one error and three warnings on
+  the previous head: the CLI read helper wrote to stderr, the policy consumed
+  Git's mode and type representation, the developer guide omitted the
+  `--no-context-files` requirement, and no 0.2.0 migration guide existed. All
+  four are addressed in the follow-up commit, with the adapter now translating
+  entries into domain kinds and the CLI returning warnings to its caller.

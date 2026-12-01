@@ -61,43 +61,43 @@ describe('classifyTreeEntries', () => {
   const cases = [
     {
       name: 'a regular file is accepted',
-      entry: { path: 'AGENTS.md', mode: '100644', type: 'blob', objectId: 'a' },
+      entry: { path: 'AGENTS.md', kind: 'regular-file', objectId: 'a' },
       accepted: true,
       code: undefined,
     },
     {
       name: 'an executable file is accepted',
-      entry: { path: 'packages/api/AGENTS.md', mode: '100755', type: 'blob', objectId: 'b' },
+      entry: { path: 'packages/api/AGENTS.md', kind: 'regular-file', objectId: 'b' },
       accepted: true,
       code: undefined,
     },
     {
       name: 'a symbolic link is reported',
-      entry: { path: 'packages/api/AGENTS.md', mode: '120000', type: 'blob', objectId: 'c' },
+      entry: { path: 'packages/api/AGENTS.md', kind: 'symlink', objectId: 'c' },
       accepted: false,
       code: 'entry-symlink',
     },
     {
       name: 'a directory is reported',
-      entry: { path: 'packages/api/AGENTS.md', mode: '040000', type: 'tree', objectId: 'd' },
+      entry: { path: 'packages/api/AGENTS.md', kind: 'directory', objectId: 'd' },
       accepted: false,
       code: 'entry-not-blob',
     },
     {
       name: 'a submodule is reported',
-      entry: { path: 'packages/api/AGENTS.md', mode: '160000', type: 'commit', objectId: 'e' },
+      entry: { path: 'packages/api/AGENTS.md', kind: 'other', objectId: 'e' },
       accepted: false,
       code: 'entry-not-blob',
     },
     {
       name: 'a lower-case variant is reported',
-      entry: { path: 'packages/web/agents.md', mode: '100644', type: 'blob', objectId: 'f' },
+      entry: { path: 'packages/web/agents.md', kind: 'regular-file', objectId: 'f' },
       accepted: false,
       code: 'name-case-variant',
     },
     {
       name: 'an upper-case variant is reported',
-      entry: { path: 'packages/web/Agents.md', mode: '100644', type: 'blob', objectId: 'g' },
+      entry: { path: 'packages/web/Agents.md', kind: 'regular-file', objectId: 'g' },
       accepted: false,
       code: 'name-case-variant',
     },
@@ -119,9 +119,9 @@ describe('classifyTreeEntries', () => {
 
   test('unrelated entries are ignored', () => {
     const entries = [
-      { path: 'README.md', mode: '100644', type: 'blob', objectId: 'h' },
-      { path: 'AGENTS.md.bak', mode: '100644', type: 'blob', objectId: 'i' },
-      { path: 'packages/api/AGENTS.md', mode: '100644', type: 'blob', objectId: 'j' },
+      { path: 'README.md', kind: 'regular-file', objectId: 'h' },
+      { path: 'AGENTS.md.bak', kind: 'regular-file', objectId: 'i' },
+      { path: 'packages/api/AGENTS.md', kind: 'regular-file', objectId: 'j' },
     ]
     const result = classifyTreeEntries(entries)
     assert.deepEqual(result.diagnostics, [])
@@ -130,8 +130,8 @@ describe('classifyTreeEntries', () => {
 
   test('diagnostic severity comes from the code table', () => {
     const result = classifyTreeEntries([
-      { path: 'a/agents.md', mode: '100644', type: 'blob', objectId: 'k' },
-      { path: 'b/AGENTS.md', mode: '120000', type: 'blob', objectId: 'l' },
+      { path: 'a/agents.md', kind: 'regular-file', objectId: 'k' },
+      { path: 'b/AGENTS.md', kind: 'symlink', objectId: 'l' },
     ])
     assert.equal(result.diagnostics[0].severity, 'note')
     assert.equal(result.diagnostics[1].severity, 'warning')

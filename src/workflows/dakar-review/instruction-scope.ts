@@ -111,14 +111,15 @@ export interface InstructionRename {
   readonly to: string
 }
 
+/** Instruction-relevant kind of one listed tree entry, translated by the adapter. */
+export type InstructionEntryKind = 'regular-file' | 'symlink' | 'directory' | 'other'
+
 /** One entry from a non-recursive directory listing at the trusted commit. */
 export interface TreeEntry {
   /** Repository-relative path of the entry. */
   readonly path: string
-  /** Git file mode, for example `100644`, `100755`, or `120000`. */
-  readonly mode: string
-  /** Git object type, for example `blob`, `tree`, or `commit`. */
-  readonly type: string
+  /** Domain kind translated from the Git entry by the adapter. */
+  readonly kind: InstructionEntryKind
   /** Git object identifier of the entry. */
   readonly objectId: string
 }
@@ -335,8 +336,8 @@ export function classifyTreeEntries(entries: readonly TreeEntry[]): TreeEntryCla
   for (const entry of entries) {
     const name = finalSegment(entry.path)
     if (name === INSTRUCTION_FILE_NAME) {
-      if (entry.mode === '120000') diagnostics.push(makeDiagnostic({ code: 'entry-symlink', path: entry.path }))
-      else if (entry.type === 'blob' && (entry.mode === '100644' || entry.mode === '100755')) accepted.push(entry)
+      if (entry.kind === 'regular-file') accepted.push(entry)
+      else if (entry.kind === 'symlink') diagnostics.push(makeDiagnostic({ code: 'entry-symlink', path: entry.path }))
       else diagnostics.push(makeDiagnostic({ code: 'entry-not-blob', path: entry.path }))
     } else if (name.toLowerCase() === INSTRUCTION_FILE_STEM) {
       diagnostics.push(makeDiagnostic({ code: 'name-case-variant', path: entry.path }))

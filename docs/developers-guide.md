@@ -365,8 +365,12 @@ CLI calls `deriveOdwConfig()` from `scripts/odw-config.mjs`, clamps
 `--per-call-timeout` to the workflow's supported bounds, stamps that timeout
 onto every pi Flex adapter, and writes a temporary per-run config. The workflow
 receives the same clamped value in its arguments so adapter-level termination
-and retry budgeting cannot disagree. Direct ODW users remain responsible for
-supplying equivalent adapter timeouts in their own config.
+and retry budgeting cannot disagree. Every pi Flex adapter command must include
+`--no-context-files`; without it pi loads the working copy's `AGENTS.md` and
+`CLAUDE.md`, letting a change instruct its own reviewer.
+`tests/adapter-config.test.mjs` guards the flag and the pinned provider, model,
+and thinking arguments. Direct ODW users remain responsible for supplying
+equivalent adapter timeouts in their own config.
 
 When the reviewed repository has a root `AGENTS.md`, the CLI reads it from the
 trusted base commit through `scripts/instruction-discovery.mjs` and passes its
@@ -388,10 +392,12 @@ Instruction scope is split across three owners:
   and the diagnostic table. It imports only the kernel.
 - `scripts/instruction-discovery.mjs` is the Git adapter: bounded `spawnSync`
   calls using `-z`, `--literal-pathspecs`, and `--full-tree`, plus
-  `loadRootInstructions()` and `discoverInstructionScope()`. It imports the
-  policy and is bundled into `bin/dakar-review.bundle.mjs`; do not add it to
-  `EXTERNAL_MODULES`, because the installed CLI cannot load TypeScript from
-  `node_modules`.
+  `loadRootInstructions()` and `discoverInstructionScope()`. It translates each
+  `ls-tree` entry into a domain kind (`regular-file`, `symlink`, `directory`, or
+  `other`), so the policy classifies domain values rather than Git's
+  representation. It imports the policy and is bundled into
+  `bin/dakar-review.bundle.mjs`; do not add it to `EXTERNAL_MODULES`, because
+  the installed CLI cannot load TypeScript from `node_modules`.
 
 To add a diagnostic code, change the ADR 0004 table and the policy's severity
 table in the same commit, then extend `tests/instruction-scope.test.mjs` and,

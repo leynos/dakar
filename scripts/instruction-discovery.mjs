@@ -66,10 +66,28 @@ function runGit(repoRoot, args, failure, io = {}) {
 }
 
 /**
- * Parse `git ls-tree -z` output into tree entries.
+ * Translate a Git entry mode and type into an instruction domain kind.
+ *
+ * The policy never sees Git's representation: a regular file is a blob with
+ * mode `100644` or `100755`, a symbolic link is mode `120000`, a directory is
+ * a tree, and anything else is another kind that cannot be an instruction
+ * file.
+ *
+ * @param {string} mode - Git file mode.
+ * @param {string} type - Git object type.
+ * @returns {'regular-file' | 'symlink' | 'directory' | 'other'} the domain kind.
+ */
+function entryKind(mode, type) {
+  if (mode === '120000') return 'symlink'
+  if (type === 'blob' && (mode === '100644' || mode === '100755')) return 'regular-file'
+  return type === 'tree' ? 'directory' : 'other'
+}
+
+/**
+ * Parse `git ls-tree -z` output into domain tree entries.
  *
  * @param {string} output - NUL-delimited listing.
- * @returns {{ path: string, mode: string, type: string, objectId: string }[]} parsed entries.
+ * @returns {{ path: string, kind: string, objectId: string }[]} parsed entries.
  */
 function parseTreeEntries(output) {
   const entries = []
@@ -78,7 +96,7 @@ function parseTreeEntries(output) {
     const tab = record.indexOf('\t')
     if (tab === -1) throw new Error('git ls-tree returned a malformed record')
     const [mode, type, objectId] = record.slice(0, tab).split(' ')
-    entries.push({ path: record.slice(tab + 1), mode, type, objectId })
+    entries.push({ path: record.slice(tab + 1), kind: entryKind(mode, type), objectId })
   }
   return entries
 }

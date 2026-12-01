@@ -18,6 +18,9 @@ document for a task, then follow the inline links.
 
 ## Migration
 
+- [0.2.0 behaviour migration guide](v0-2-0-migration-guide.md) — trusted
+  instruction loading, instruction-file bounds and warnings, and the
+  `--no-context-files` agent change.
 - [0.1.0 behaviour migration guide](v0-1-0-migration-guide.md) — changes to
   optional context tools, reasoning defaults, token estimates, and result
   retrieval telemetry.
