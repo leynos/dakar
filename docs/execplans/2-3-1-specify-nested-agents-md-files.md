@@ -1649,7 +1649,10 @@ coverageScenario:  full 40.67%, partial 34.0%, empty 25.33%
 
 The raw generator's partial rate is below the planned 10%, so the 10% threshold
 assertions use the mixed `coverageScenario`, while both generators are reported
-through `fc.statistics` as the plan requires.
+through `fc.statistics` as the plan requires. The oracle, prefix, fit, and
+maximality properties run over `fc.oneof(selectionScenario, coverageScenario)`,
+so the mixed corpus's partial cases are checked against the oracle rather than
+only counted.
 
 `EP-M5` transcripts (2026-12-01, in-tree):
 
