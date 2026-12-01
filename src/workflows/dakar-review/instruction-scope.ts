@@ -11,19 +11,14 @@
  * @module
  */
 import { applicableIndices } from './instruction-scope-kernel.ts'
-
 /** Exact, case-sensitive name of a repository instruction file. */
 export const INSTRUCTION_FILE_NAME = 'AGENTS.md'
-
 /** Maximum instruction text retained per file, in UTF-16 code units. */
 export const MAX_INSTRUCTION_CHARS = 24_000
-
 /** Maximum instruction blob size the adapter reads, in bytes (4 MiB). */
 export const MAX_INSTRUCTION_BLOB_BYTES = 4 * 1024 * 1024
-
 /** Lower-cased name used only to recognise spelling variants of the file name. */
 const INSTRUCTION_FILE_STEM = 'agents.md'
-
 /**
  * Stable structural diagnostic codes.
  *
@@ -40,7 +35,6 @@ export type InstructionDiagnosticCode =
   | 'range-instruction-changed'
   | 'path-scope-changed'
   | 'path-unresolvable'
-
 /** Severity assigned to each diagnostic code. */
 const DIAGNOSTIC_SEVERITY: Readonly<Record<InstructionDiagnosticCode, 'note' | 'warning'>> = Object.freeze({
   'name-case-variant': 'note',
@@ -53,7 +47,6 @@ const DIAGNOSTIC_SEVERITY: Readonly<Record<InstructionDiagnosticCode, 'note' | '
   'path-scope-changed': 'warning',
   'path-unresolvable': 'warning',
 })
-
 /** One structural anomaly that prevented an instruction file from applying verbatim. */
 export interface InstructionDiagnostic {
   /** Stable code naming the anomaly. */
@@ -106,7 +99,6 @@ export interface InstructionRename {
 }
 /** Instruction-relevant kind of one listed tree entry, translated by the adapter. */
 export type InstructionEntryKind = 'regular-file' | 'symlink' | 'directory' | 'other'
-
 /** One entry from a non-recursive directory listing at the trusted commit. */
 export interface TreeEntry {
   /** Repository-relative path of the entry. */
@@ -185,7 +177,6 @@ export function instructionDiagnostic(input: InstructionDiagnosticInput): Instru
   return makeDiagnostic(input)
 }
 const INVALID_PATH_SEGMENTS = new Set(['', '.', '..'])
-
 // Absolute, C-quoted, backslash, or NUL paths cannot name a repository location.
 function isUnresolvablePath(path: string): boolean {
   return (
@@ -405,7 +396,6 @@ function groupChains(
     .toSorted((left, right) => compareIndexLists(left.fileIndices, right.fileIndices))
   return { chains, malformed: malformed.size }
 }
-
 /** True when a rename moves a path between two different instruction chains. */
 function changesScope(chainFor: (path: string) => readonly number[] | undefined, rename: InstructionRename): boolean {
   const fromChain = chainFor(rename.from)

@@ -7503,7 +7503,7 @@ var INSTRUCTION_DIAGNOSTIC_MESSAGES = Object.freeze({
   "entry-not-blob": "is not a regular file; repository instructions skipped",
   "entry-too-large": "is larger than 4 MiB; repository instructions skipped",
   "content-invalid-utf8": "is not valid UTF-8; invalid bytes were replaced",
-  "content-truncated": "exceeds 24000 characters; repository instructions truncated",
+  "content-truncated": "exceeds 24000 UTF-16 code units; repository instructions truncated",
   "name-case-variant": "is not named AGENTS.md exactly; repository instructions skipped"
 });
 function instructionWarningLines({ commit, diagnostics }) {

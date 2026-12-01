@@ -494,6 +494,20 @@ process.stdout.write(JSON.stringify({ ok: true, agentInstructions: input.agentIn
   assert.doesNotMatch(result.agentInstructions.content, /Mutable marker/u)
 })
 
+test('CLI warns once for each root diagnostic on one entry', () => {
+  const content = Buffer.concat([Buffer.from([0xff]), Buffer.from('x'.repeat(24_001))])
+  const { targetRepo, fakeOdw, runsRoot } = setUpAgentInstructionRepo(content)
+  const spawned = spawnCli([
+    '--dry-run', '--repo-root', targetRepo, '--base', 'HEAD', '--runs-root', runsRoot,
+    '--timeout', '20', '--odw-bin', fakeOdw,
+  ])
+  const result = JSON.parse(spawned.stdout)
+
+  assert.equal(result.receivedArgs.agentInstructions.truncated, true)
+  assert.match(spawned.stderr, /is not valid UTF-8; invalid bytes were replaced/u)
+  assert.match(spawned.stderr, /exceeds 24000 UTF-16 code units; repository instructions truncated/u)
+})
+
 test('CLI omits agentInstructions when the trusted commit has no AGENTS.md', () => {
   const { targetRepo, fakeOdw, runsRoot } = setUpAgentInstructionRepo()
   const result = JSON.parse(runCli([
@@ -523,7 +537,7 @@ test('CLI applies the trusted AGENTS.md truncation limit exactly', () => {
     if (truncated) {
       assert.match(
         spawned.stderr,
-        /dakar-review: AGENTS\.md at [0-9a-f]{40} exceeds 24000 characters; repository instructions truncated/u,
+        /dakar-review: AGENTS\.md at [0-9a-f]{40} exceeds 24000 UTF-16 code units; repository instructions truncated/u,
       )
     } else {
       assert.doesNotMatch(spawned.stderr, /repository instructions truncated/u)

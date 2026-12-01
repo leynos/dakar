@@ -545,10 +545,12 @@ discards remain only at the CLI compatibility/debug boundary.
   nothing.
 - The root loader reports a symbolic link, a non-blob, an entry over 4 MiB,
   invalid UTF-8, a case variant, or a truncated root file as one stderr warning
-  per entry and continues with the trusted text or without that file. The full
-  instruction-scope diagnostic set (`range-instruction-changed`,
-  `path-scope-changed`, `path-unresolvable`, and the nested-entry codes) is the
-  2.3.2 contract; until then the CLI emits only the root diagnostics.
+  per diagnostic and continues with the trusted text or without that file. One
+  entry can yield two warnings, for example an invalid UTF-8 file that is also
+  truncated. The full instruction-scope diagnostic set
+  (`range-instruction-changed`, `path-scope-changed`, `path-unresolvable`, and
+  the nested-entry codes) is the 2.3.2 contract; until then the CLI emits only
+  the root diagnostics.
 - The audit does not return a valid verdict for every candidate: the
   workflow fails closed with `stage: "audit"` so nothing is recorded.
 - The CLI's own append to review history fails: the result carries
