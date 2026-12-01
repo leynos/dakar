@@ -96,7 +96,7 @@ const coverageScenario = fc.oneof(fullScenario, emptyScenario, partialScenario)
 describe('selectWithinBudget properties', () => {
   test('agrees with the independent oracle', () => {
     fc.assert(
-      fc.property(selectionScenario, ({ lengths, ranking, budget }) => {
+      fc.property(fc.oneof(selectionScenario, coverageScenario), ({ lengths, ranking, budget }) => {
         assert.deepEqual(selectWithinBudget(lengths, ranking, budget), oracle(lengths, ranking, budget))
       }),
       { numRuns: 500 },
@@ -104,7 +104,7 @@ describe('selectWithinBudget properties', () => {
   })
   test('returns a prefix of the ranking whose lengths fit the budget', () => {
     fc.assert(
-      fc.property(selectionScenario, ({ lengths, ranking, budget }) => {
+      fc.property(fc.oneof(selectionScenario, coverageScenario), ({ lengths, ranking, budget }) => {
         const selected = selectWithinBudget(lengths, ranking, budget)
         assert.deepEqual(selected, ranking.slice(0, selected.length))
         assert.ok(selectedLength(lengths, ranking, selected.length) <= budget)
@@ -114,7 +114,7 @@ describe('selectWithinBudget properties', () => {
   })
   test('is maximal: one more ranked entry would exceed the budget', () => {
     fc.assert(
-      fc.property(selectionScenario, ({ lengths, ranking, budget }) => {
+      fc.property(fc.oneof(selectionScenario, coverageScenario), ({ lengths, ranking, budget }) => {
         const selected = selectWithinBudget(lengths, ranking, budget)
         if (selected.length === ranking.length) return
         const nextLength = lengths[ranking[selected.length]]
