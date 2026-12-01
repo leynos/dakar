@@ -49,7 +49,43 @@ function commitAll(repo, message = 'fixture commit') {
   return git(repo, ['rev-parse', 'HEAD'])
 }
 
-/** Paths of a report chain. */
+/** Create a repository whose trusted base holds the entry `writeEntry` produces. */
+function repoWithEntry(writeEntry, options) {
+  const repo = makeRepo(options)
+  writeEntry(repo)
+  return { repo, base: commitAll(repo, 'trusted base') }
+}
+
+/** Discover scope for one changed path against a single-entry fixture. */
+function discoverEntry(writeEntry, changedPaths = ['src/a.ts']) {
+  const { repo, base } = repoWithEntry(writeEntry)
+  return discoverInstructionScope(createGitReader(repo), { baseRef: base, headRef: 'HEAD', changedPaths })
+}
+
+/** Load root instructions from a single-entry fixture. */
+function loadRootEntry(writeEntry, options) {
+  const { repo, base } = repoWithEntry(writeEntry, options)
+  return { base, loaded: loadRootInstructions(createGitReader(repo), base) }
+}
+
+/** Assert that discovery loaded no files and reported exactly these codes. */
+function expectSkipped(report, codes) {
+  assert.deepEqual(report.files, [])
+  assert.deepEqual(
+    report.diagnostics.map((diagnostic) => diagnostic.code),
+    codes,
+  )
+}
+
+/** Assert the report's file paths, in report order. */
+function expectFiles(report, paths) {
+  assert.deepEqual(
+    report.files.map((file) => file.path),
+    paths,
+  )
+}
+
+/** Repository-relative paths of a report chain. */
 function chainFiles(report, chain) {
   return chain.fileIndices.map((index) => report.files[index].path)
 }
@@ -81,10 +117,7 @@ describe('discoverInstructionScope', () => {
     })
 
     assert.equal(report.trustedCommit, base)
-    assert.deepEqual(
-      report.files.map((file) => file.path),
-      ['AGENTS.md', 'packages/api/AGENTS.md', 'packages/api/src/AGENTS.md'],
-    )
+    expectFiles(report, ['AGENTS.md', 'packages/api/AGENTS.md', 'packages/api/src/AGENTS.md'])
     assert.deepEqual(chainFiles(report, chainFor(report, 'packages/api/src/routes.ts')), [
       'AGENTS.md',
       'packages/api/AGENTS.md',
@@ -115,8 +148,7 @@ describe('discoverInstructionScope', () => {
       changedPaths: ['packages/api/agents-note.ts'],
     })
 
-    const api = report.files.find((file) => file.path === 'packages/api/AGENTS.md')
-    assert.equal(api.content, '# Trusted API\n')
+    assert.equal(report.files.find((file) => file.path === 'packages/api/AGENTS.md').content, '# Trusted API\n')
     assert.equal(report.files.find((file) => file.path === 'AGENTS.md').content, '# Trusted root\n')
     assert.deepEqual(
       report.diagnostics
@@ -149,64 +181,30 @@ describe('discoverInstructionScope', () => {
   })
 
   test('an executable AGENTS.md is accepted', () => {
-    const repo = makeRepo()
-    write(repo, 'AGENTS.md', '# Root\n')
-    chmodSync(join(repo, 'AGENTS.md'), 0o755)
-    const base = commitAll(repo, 'trusted base')
-
-    const report = discoverInstructionScope(createGitReader(repo), {
-      baseRef: base,
-      headRef: 'HEAD',
-      changedPaths: ['src/a.ts'],
+    const report = discoverEntry((repo) => {
+      write(repo, 'AGENTS.md', '# Root\n')
+      chmodSync(join(repo, 'AGENTS.md'), 0o755)
     })
-    assert.deepEqual(report.files.map((file) => file.path), ['AGENTS.md'])
+    expectFiles(report, ['AGENTS.md'])
     assert.deepEqual(report.diagnostics, [])
   })
 
   test('a directory named AGENTS.md is reported and skipped', () => {
-    const repo = makeRepo()
-    write(repo, 'AGENTS.md/notes.txt', 'not an instruction file\n')
-    const base = commitAll(repo, 'trusted base')
-
-    const report = discoverInstructionScope(createGitReader(repo), {
-      baseRef: base,
-      headRef: 'HEAD',
-      changedPaths: ['src/a.ts'],
-    })
-    assert.deepEqual(report.files, [])
-    assert.deepEqual(
-      report.diagnostics.map((diagnostic) => diagnostic.code),
+    expectSkipped(
+      discoverEntry((repo) => write(repo, 'AGENTS.md/notes.txt', 'not an instruction file\n')),
       ['entry-not-blob'],
     )
   })
 
   test('a blob over 4 MiB is reported and not loaded', () => {
-    const repo = makeRepo()
-    write(repo, 'AGENTS.md', 'x'.repeat(4 * 1024 * 1024 + 1))
-    const base = commitAll(repo, 'trusted base')
-
-    const report = discoverInstructionScope(createGitReader(repo), {
-      baseRef: base,
-      headRef: 'HEAD',
-      changedPaths: ['src/a.ts'],
-    })
-    assert.deepEqual(report.files, [])
-    assert.deepEqual(
-      report.diagnostics.map((diagnostic) => diagnostic.code),
+    expectSkipped(
+      discoverEntry((repo) => write(repo, 'AGENTS.md', 'x'.repeat(4 * 1024 * 1024 + 1))),
       ['entry-too-large'],
     )
   })
 
   test('a blob between 1 MiB and 4 MiB is read and truncated', () => {
-    const repo = makeRepo()
-    write(repo, 'AGENTS.md', 'x'.repeat(2 * 1024 * 1024))
-    const base = commitAll(repo, 'trusted base')
-
-    const report = discoverInstructionScope(createGitReader(repo), {
-      baseRef: base,
-      headRef: 'HEAD',
-      changedPaths: ['src/a.ts'],
-    })
+    const report = discoverEntry((repo) => write(repo, 'AGENTS.md', 'x'.repeat(2 * 1024 * 1024)))
     assert.equal(report.files.length, 1)
     assert.equal(report.files[0].truncated, true)
     assert.equal(report.files[0].content.length, 24_000)
@@ -217,16 +215,8 @@ describe('discoverInstructionScope', () => {
   })
 
   test('invalid UTF-8 is decoded with replacement and reported', () => {
-    const repo = makeRepo()
-    write(repo, 'AGENTS.md', Buffer.from([0x23, 0x20, 0xff, 0x0a]))
-    const base = commitAll(repo, 'trusted base')
-
-    const report = discoverInstructionScope(createGitReader(repo), {
-      baseRef: base,
-      headRef: 'HEAD',
-      changedPaths: ['src/a.ts'],
-    })
-    assert.equal(report.files[0].content, '# \uFFFD\n')
+    const report = discoverEntry((repo) => write(repo, 'AGENTS.md', Buffer.from([0x23, 0x20, 0xff, 0x0a])))
+    assert.equal(report.files[0].content, '# �\n')
     assert.deepEqual(
       report.diagnostics.map((diagnostic) => diagnostic.code),
       ['content-invalid-utf8'],
@@ -244,16 +234,13 @@ describe('discoverInstructionScope', () => {
       headRef: 'HEAD',
       changedPaths: ['we[ir]d/file.ts', 'spaced dir/ünïcode/file.ts'],
     })
-    assert.deepEqual(
-      report.files.map((file) => file.path),
-      ['we[ir]d/AGENTS.md', 'spaced dir/ünïcode/AGENTS.md'],
-    )
+    expectFiles(report, ['we[ir]d/AGENTS.md', 'spaced dir/ünïcode/AGENTS.md'])
   })
 
   test('a SHA-256 repository is supported', () => {
-    const repo = makeRepo({ objectFormat: 'sha256' })
-    write(repo, 'AGENTS.md', '# Root\n')
-    const base = commitAll(repo, 'trusted base')
+    const { repo, base } = repoWithEntry((fixture) => write(fixture, 'AGENTS.md', '# Root\n'), {
+      objectFormat: 'sha256',
+    })
 
     const report = discoverInstructionScope(createGitReader(repo), {
       baseRef: base,
@@ -262,7 +249,7 @@ describe('discoverInstructionScope', () => {
     })
     assert.equal(report.trustedCommit, base)
     assert.match(base, /^[0-9a-f]{64}$/u)
-    assert.deepEqual(report.files.map((file) => file.path), ['AGENTS.md'])
+    expectFiles(report, ['AGENTS.md'])
   })
 
   test('a repository root inside a subdirectory still finds the root file', () => {
@@ -284,46 +271,34 @@ describe('discoverInstructionScope', () => {
 
 describe('loadRootInstructions', () => {
   test('returns the workflow argument shape for a regular root file', () => {
-    const repo = makeRepo()
-    write(repo, 'AGENTS.md', '# Root\n')
-    const base = commitAll(repo, 'trusted base')
-
-    const { instructions, diagnostics } = loadRootInstructions(createGitReader(repo), base)
-    assert.deepEqual(instructions, { source: `${base}:AGENTS.md`, content: '# Root\n', truncated: false })
-    assert.deepEqual(diagnostics, [])
+    const { base, loaded } = loadRootEntry((repo) => write(repo, 'AGENTS.md', '# Root\n'))
+    assert.deepEqual(loaded.instructions, { source: `${base}:AGENTS.md`, content: '# Root\n', truncated: false })
+    assert.deepEqual(loaded.diagnostics, [])
   })
 
   test('returns no instructions when the trusted commit has no root file', () => {
-    const repo = makeRepo()
-    const base = commitAll(repo, 'trusted base')
-    const { instructions, diagnostics } = loadRootInstructions(createGitReader(repo), base)
-    assert.equal(instructions, undefined)
-    assert.deepEqual(diagnostics, [])
+    const { loaded } = loadRootEntry(() => {})
+    assert.equal(loaded.instructions, undefined)
+    assert.deepEqual(loaded.diagnostics, [])
   })
 
   test('a symbolic link named AGENTS.md is skipped with a diagnostic', () => {
-    const repo = makeRepo()
-    write(repo, 'target.md', '# Symlink target\n')
-    symlinkSync('target.md', join(repo, 'AGENTS.md'))
-    const base = commitAll(repo, 'trusted base')
-
-    const { instructions, diagnostics } = loadRootInstructions(createGitReader(repo), base)
-    assert.equal(instructions, undefined)
+    const { loaded } = loadRootEntry((repo) => {
+      write(repo, 'target.md', '# Symlink target\n')
+      symlinkSync('target.md', join(repo, 'AGENTS.md'))
+    })
+    assert.equal(loaded.instructions, undefined)
     assert.deepEqual(
-      diagnostics.map((diagnostic) => diagnostic.code),
+      loaded.diagnostics.map((diagnostic) => diagnostic.code),
       ['entry-symlink'],
     )
   })
 
   test('a root file over 4 MiB is skipped with a diagnostic', () => {
-    const repo = makeRepo()
-    write(repo, 'AGENTS.md', 'x'.repeat(4 * 1024 * 1024 + 1))
-    const base = commitAll(repo, 'trusted base')
-
-    const { instructions, diagnostics } = loadRootInstructions(createGitReader(repo), base)
-    assert.equal(instructions, undefined)
+    const { loaded } = loadRootEntry((repo) => write(repo, 'AGENTS.md', 'x'.repeat(4 * 1024 * 1024 + 1)))
+    assert.equal(loaded.instructions, undefined)
     assert.deepEqual(
-      diagnostics.map((diagnostic) => diagnostic.code),
+      loaded.diagnostics.map((diagnostic) => diagnostic.code),
       ['entry-too-large'],
     )
   })
@@ -332,10 +307,9 @@ describe('loadRootInstructions', () => {
 describe('Git failures fail closed', () => {
   const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim()
 
-  function failingReaderFixture() {
-    const repo = makeRepo()
-    write(repo, 'AGENTS.md', '# Root\n')
-    const base = commitAll(repo, 'trusted base')
+  /** Build a fixture whose PATH routes git through a failure injector. */
+  function failingGitFixture() {
+    const { repo, base } = repoWithEntry((fixture) => write(fixture, 'AGENTS.md', '# Root\n'))
     const toolDir = mkdtempSync(join(tmpdir(), 'dakar-fake-git-'))
     onTestFinished(() => rmSync(toolDir, { recursive: true, force: true }))
     writeFileSync(
@@ -356,73 +330,63 @@ exec "$DAKAR_TEST_REAL_GIT" "$@"
     return { repo, base, toolDir }
   }
 
+  /** Run `callback` with git routed through the injector for one operation. */
   function withFailingGit(operation, callback) {
-    const { repo, base, toolDir } = failingReaderFixture()
-    const previousPath = process.env.PATH
-    const previousOperation = process.env.DAKAR_TEST_FAIL_GIT_OPERATION
-    const previousRealGit = process.env.DAKAR_TEST_REAL_GIT
-    process.env.PATH = `${toolDir}:${previousPath}`
+    const { repo, base, toolDir } = failingGitFixture()
+    const previous = {
+      path: process.env.PATH,
+      operation: process.env.DAKAR_TEST_FAIL_GIT_OPERATION,
+      realGit: process.env.DAKAR_TEST_REAL_GIT,
+    }
+    process.env.PATH = `${toolDir}:${previous.path}`
     process.env.DAKAR_TEST_FAIL_GIT_OPERATION = operation
     process.env.DAKAR_TEST_REAL_GIT = realGit
     onTestFinished(() => {
-      process.env.PATH = previousPath
-      if (previousOperation === undefined) delete process.env.DAKAR_TEST_FAIL_GIT_OPERATION
-      else process.env.DAKAR_TEST_FAIL_GIT_OPERATION = previousOperation
-      if (previousRealGit === undefined) delete process.env.DAKAR_TEST_REAL_GIT
-      else process.env.DAKAR_TEST_REAL_GIT = previousRealGit
+      process.env.PATH = previous.path
+      if (previous.operation === undefined) delete process.env.DAKAR_TEST_FAIL_GIT_OPERATION
+      else process.env.DAKAR_TEST_FAIL_GIT_OPERATION = previous.operation
+      if (previous.realGit === undefined) delete process.env.DAKAR_TEST_REAL_GIT
+      else process.env.DAKAR_TEST_REAL_GIT = previous.realGit
     })
     callback({ repo, base })
   }
 
-  test('rev-parse failure names the trusted review base', () => {
-    withFailingGit('rev-parse', ({ repo, base }) => {
-      assert.throws(
-        () => loadRootInstructions(createGitReader(repo), base),
-        (error) => {
-          assert.match(error.message, /^cannot resolve trusted review base /u)
-          assert.match(error.message, /injected rev-parse failure/u)
-          return true
-        },
-      )
-    })
-  })
+  const cases = [
+    {
+      operation: 'rev-parse',
+      prefix: /^cannot resolve trusted review base /u,
+      run: (repo, base) => loadRootInstructions(createGitReader(repo), base),
+    },
+    {
+      operation: 'ls-tree',
+      prefix: /^cannot inspect [0-9a-f]{40}:AGENTS\.md:/u,
+      run: (repo, base) => loadRootInstructions(createGitReader(repo), base),
+    },
+    {
+      operation: 'cat-file',
+      prefix: /^cannot read [0-9a-f]{40}:AGENTS\.md:/u,
+      run: (repo, base) => loadRootInstructions(createGitReader(repo), base),
+    },
+    {
+      operation: 'diff',
+      prefix: /^cannot inspect [0-9a-f]{40}:AGENTS\.md:/u,
+      run: (repo, base) =>
+        discoverInstructionScope(createGitReader(repo), { baseRef: base, headRef: 'HEAD', changedPaths: ['src/a.ts'] }),
+    },
+  ]
 
-  test('ls-tree failure names the inspected instruction file', () => {
-    withFailingGit('ls-tree', ({ repo, base }) => {
-      assert.throws(
-        () => loadRootInstructions(createGitReader(repo), base),
-        (error) => {
-          assert.match(error.message, new RegExp(`^cannot inspect [0-9a-f]{40}:AGENTS\\.md:`, 'u'))
-          assert.match(error.message, /injected ls-tree failure/u)
-          return true
-        },
-      )
+  for (const { operation, prefix, run } of cases) {
+    test(`${operation} failure fails closed with the documented prefix`, () => {
+      withFailingGit(operation, ({ repo, base }) => {
+        assert.throws(
+          () => run(repo, base),
+          (error) => {
+            assert.match(error.message, prefix)
+            assert.match(error.message, new RegExp(`injected ${operation} failure`, 'u'))
+            return true
+          },
+        )
+      })
     })
-  })
-
-  test('cat-file failure names the unreadable instruction file', () => {
-    withFailingGit('cat-file', ({ repo, base }) => {
-      assert.throws(
-        () => loadRootInstructions(createGitReader(repo), base),
-        (error) => {
-          assert.match(error.message, new RegExp(`^cannot read [0-9a-f]{40}:AGENTS\\.md:`, 'u'))
-          assert.match(error.message, /injected cat-file failure/u)
-          return true
-        },
-      )
-    })
-  })
-
-  test('diff failure fails discovery closed', () => {
-    withFailingGit('diff', ({ repo, base }) => {
-      assert.throws(
-        () => discoverInstructionScope(createGitReader(repo), { baseRef: base, headRef: 'HEAD', changedPaths: ['src/a.ts'] }),
-        (error) => {
-          assert.match(error.message, new RegExp(`^cannot inspect [0-9a-f]{40}:AGENTS\\.md:`, 'u'))
-          assert.match(error.message, /injected diff failure/u)
-          return true
-        },
-      )
-    })
-  })
+  }
 })

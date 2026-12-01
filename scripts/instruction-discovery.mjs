@@ -101,6 +101,60 @@ function parentSegments(path) {
 }
 
 /**
+ * Decide which blobs need reading from `cat-file --batch-check` output.
+ *
+ * @param {string} output - one `<oid> <type> <size>` or `<oid> missing` line per object.
+ * @param {number} maxBytes - largest blob size that is read.
+ * @returns {{ decisions: Map<string, object>, readable: string[] }} settled ids
+ *   and ids to read in the batch pass.
+ */
+function classifyBlobSizes(output, maxBytes) {
+  const decisions = new Map()
+  const readable = []
+  for (const line of output.split('\n')) {
+    if (line === '') continue
+    const [objectId, type, size] = line.split(' ')
+    if (type !== 'blob') {
+      decisions.set(objectId, { objectId, missing: true })
+      continue
+    }
+    if (Number(size) > maxBytes) {
+      decisions.set(objectId, { objectId, tooLarge: true })
+      continue
+    }
+    readable.push(objectId)
+  }
+  return { decisions, readable }
+}
+
+/**
+ * Parse one `cat-file --batch` response for each requested object id.
+ *
+ * @param {Buffer} output - raw batch output.
+ * @param {string[]} objectIds - requested ids, in request order.
+ * @param {{ prefix: string, fallback: string }} failure - diagnostic details.
+ * @returns {Map<string, object>} per-id bytes or missing markers.
+ */
+function parseBatchOutput(output, objectIds, failure) {
+  const results = new Map()
+  let offset = 0
+  for (const objectId of objectIds) {
+    const headerEnd = output.indexOf(0x0A, offset)
+    if (headerEnd === -1) throw new Error(`${failure.prefix}: git cat-file returned a truncated response`)
+    const [headerId, headerType, headerSize] = output.toString('utf8', offset, headerEnd).split(' ')
+    offset = headerEnd + 1
+    if (headerType === 'missing') {
+      results.set(objectId, { objectId: headerId, missing: true })
+      continue
+    }
+    const size = Number(headerSize)
+    results.set(objectId, { objectId, bytes: output.subarray(offset, offset + size) })
+    offset += size + 1
+  }
+  return results
+}
+
+/**
  * Create the Git reader used by instruction discovery.
  *
  * Every method runs one bounded, non-interactive Git process. The reader is a
@@ -173,16 +227,7 @@ export function createGitReader(repoRoot, options = {}) {
         timeoutMs,
         maxBuffer: BATCH_CHECK_MAX_BUFFER,
       })
-      const decisions = new Map()
-      const readable = []
-      for (const line of checkOutput.split('\n')) {
-        if (line === '') continue
-        const [objectId, type, size] = line.split(' ')
-        if (type === 'missing') decisions.set(objectId, { objectId, missing: true })
-        else if (type !== 'blob') decisions.set(objectId, { objectId, missing: true })
-        else if (Number(size) > maxBytes) decisions.set(objectId, { objectId, tooLarge: true })
-        else readable.push(objectId)
-      }
+      const { decisions, readable } = classifyBlobSizes(checkOutput, maxBytes)
       const results = new Map(decisions)
       if (readable.length > 0) {
         const batchInput = `${readable.join('\n')}\n`
@@ -192,21 +237,7 @@ export function createGitReader(repoRoot, options = {}) {
           maxBuffer: BATCH_MAX_BUFFER,
           binary: true,
         })
-        let offset = 0
-        for (const objectId of readable) {
-          const headerEnd = output.indexOf(0x0A, offset)
-          if (headerEnd === -1) throw new Error(`${failure.prefix}: git cat-file returned a truncated response`)
-          const header = output.toString('utf8', offset, headerEnd)
-          offset = headerEnd + 1
-          const [headerId, headerType, headerSize] = header.split(' ')
-          if (headerType === 'missing') {
-            results.set(objectId, { objectId: headerId, missing: true })
-            continue
-          }
-          const size = Number(headerSize)
-          results.set(objectId, { objectId, bytes: output.subarray(offset, offset + size) })
-          offset += size + 1
-        }
+        for (const [objectId, value] of parseBatchOutput(output, readable, failure)) results.set(objectId, value)
       }
       return objectIds.map((objectId) => results.get(objectId) ?? { objectId, missing: true })
     },
@@ -304,7 +335,7 @@ export function loadRootInstructions(reader, baseRef) {
   if (rootEntry === undefined) return { commit, instructions: undefined, diagnostics: classified.diagnostics }
   const [blob] = reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES)
   if (blob.tooLarge === true) {
-    const diagnostic = instructionDiagnostic('entry-too-large', rootEntry.path)
+    const diagnostic = instructionDiagnostic({ code: 'entry-too-large', path: rootEntry.path })
     return { commit, instructions: undefined, diagnostics: [...classified.diagnostics, diagnostic] }
   }
   if (blob.bytes === undefined) {
@@ -312,7 +343,7 @@ export function loadRootInstructions(reader, baseRef) {
   }
   const decoded = decodeInstructionContent(blob.bytes)
   const diagnostics = [...classified.diagnostics]
-  if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic('content-invalid-utf8', rootEntry.path))
+  if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic({ code: 'content-invalid-utf8', path: rootEntry.path }))
   return {
     commit,
     instructions: { source: `${commit}:AGENTS.md`, content: decoded.content, truncated: decoded.truncated },
@@ -351,14 +382,14 @@ export function discoverInstructionScope(reader, range) {
   for (const [index, entry] of classified.accepted.entries()) {
     const blob = blobs[index]
     if (blob.tooLarge === true) {
-      diagnostics.push(instructionDiagnostic('entry-too-large', entry.path))
+      diagnostics.push(instructionDiagnostic({ code: 'entry-too-large', path: entry.path }))
       continue
     }
     if (blob.bytes === undefined) {
       throw new Error(`cannot read ${trustedCommit}:AGENTS.md: git cat-file returned no content`)
     }
     const decoded = decodeInstructionContent(blob.bytes)
-    if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic('content-invalid-utf8', entry.path))
+    if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic({ code: 'content-invalid-utf8', path: entry.path }))
     files.push({
       path: entry.path,
       scope: { kind: 'directory', segments: parentSegments(entry.path) },

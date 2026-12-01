@@ -366,6 +366,12 @@ excluded from these budgets.
   developers' guides, repository layout, the review skill, roadmap item 2.3.1
   marked delivered, three D12 follow-ups added with `mapsplice`, and 2.3.2 made
   to require the warm-up exclusion.
+- [x] (2026-12-01) Review remediation: the hosted CodeScene quality gate
+  reported duplication in `tests/cli.test.mjs` and
+  `tests/instruction-discovery.test.mjs` and complex methods in
+  `resolveInstructionScope`, `repositorySegments`, and `readBlobs`; the four
+  files were refactored and a local `cs delta origin/main` reports no new
+  issues.
 
 ## Surprises & discoveries
 
@@ -479,6 +485,14 @@ excluded from these budgets.
   style. Evidence: two `notDocumented` warnings persisted until the description
   moved onto the `@typedef` line. Impact: the adapter's `InstructionArguments`
   and `RootInstructionLoad` typedefs follow that form.
+- Observation: the hosted CodeScene gate measures introduced duplication and
+  cyclomatic complexity even in tests, and the first push failed it on four
+  files. Evidence: `resolveInstructionScope` measured complexity 17 (threshold
+  9), `readBlobs` 12 (threshold 10), and both test suites exceeded the
+  duplication threshold. Impact: chain grouping, diagnostic collection, and
+  batch parsing are now small helpers; diagnostic and chain inputs travel as
+  named values to keep primitive-heavy argument lists down; and the test suites
+  share fixture and assertion helpers. `cs delta origin/main` is clean.
 - Observation: the installed `mapsplice` escapes parentheses in headings it
   rewrites outside the edited task, and puts a blank line between an inserted
   task title and its sub-items. Evidence: previewing the 2.3.2 follow-up
@@ -1745,3 +1759,8 @@ unchanged. Bun 1.4.4 (test runner), Node (CLI runtime), and Dafny 4.11.0
   `--no-context-files` guard. `EP-M6` updated the guides, repository layout,
   skill, and roadmap; marked 2.3.1 delivered; added the D12 follow-ups as 2.3.3
   to 2.3.5; and made 2.3.2 require 2.3.5. The plan is COMPLETE.
+- 2026-12-01: review remediation after the first PR push. The hosted CodeScene
+  gate failed on introduced duplication and complexity; the policy, adapter,
+  and both affected test suites were refactored, the diagnostic and chain
+  inputs became named values, and `cs delta origin/main` now reports no new
+  issues. Gates re-ran green (592 tests, proof 9 verified) after the refactor.

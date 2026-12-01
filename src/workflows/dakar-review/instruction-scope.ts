@@ -167,11 +167,25 @@ export interface InstructionScopeReport {
   readonly diagnostics: readonly InstructionDiagnostic[]
 }
 
+/** Input for one diagnostic value. */
+interface InstructionDiagnosticInput {
+  /** Stable code naming the anomaly. */
+  readonly code: InstructionDiagnosticCode
+  /** Repository-relative path of the affected file; absent for aggregated counts. */
+  readonly path?: string
+  /** Number of affected paths; present only for `path-unresolvable`. */
+  readonly count?: number
+}
+
 /** Build one frozen diagnostic value. */
-function makeDiagnostic(code: InstructionDiagnosticCode, path?: string, count?: number): InstructionDiagnostic {
-  const base = { code, severity: DIAGNOSTIC_SEVERITY[code], ruleId: `dakar/instruction/${code}` }
-  if (count === undefined) return Object.freeze({ ...base, path })
-  return Object.freeze({ ...base, count })
+function makeDiagnostic(input: InstructionDiagnosticInput): InstructionDiagnostic {
+  const base = {
+    code: input.code,
+    severity: DIAGNOSTIC_SEVERITY[input.code],
+    ruleId: `dakar/instruction/${input.code}`,
+  }
+  if (input.count === undefined) return Object.freeze({ ...base, path: input.path })
+  return Object.freeze({ ...base, count: input.count })
 }
 
 /**
@@ -181,34 +195,50 @@ function makeDiagnostic(code: InstructionDiagnosticCode, path?: string, count?: 
  * and whether its bytes decoded cleanly. It uses this factory so severities
  * and rule identifiers stay owned by the policy.
  *
- * @param code - Stable diagnostic code.
- * @param path - Repository-relative path of the affected file.
- * @param count - Number of affected paths, for `path-unresolvable` only.
+ * @param input - Code, affected path, and optional aggregate count.
  * @returns The frozen diagnostic value.
  */
-export function instructionDiagnostic(code: InstructionDiagnosticCode, path?: string, count?: number): InstructionDiagnostic {
-  return makeDiagnostic(code, path, count)
+export function instructionDiagnostic(input: InstructionDiagnosticInput): InstructionDiagnostic {
+  return makeDiagnostic(input)
+}
+
+/** Segments that never form a valid repository-relative path. */
+const INVALID_PATH_SEGMENTS = new Set(['', '.', '..'])
+
+/**
+ * True when the path shape is malformed before its segments are considered.
+ *
+ * Absolute paths, C-quoted paths from Git's default `core.quotePath`, and
+ * paths containing a backslash or a NUL cannot be resolved to a repository
+ * location.
+ *
+ * @param path - Candidate repository-relative path.
+ * @returns True when the path shape is malformed.
+ */
+function isUnresolvablePath(path: string): boolean {
+  return (
+    path === '' ||
+    path.startsWith('/') ||
+    path.startsWith('"') ||
+    path.endsWith('"') ||
+    path.includes('\\') ||
+    path.includes('\u0000')
+  )
 }
 
 /**
  * Split a repository-relative path into segments, rejecting malformed input.
  *
- * Malformed paths are absolute paths, paths containing a backslash, a NUL, an
- * empty segment, `.`, or `..`, and C-quoted paths as produced by Git's default
- * `core.quotePath` for non-ASCII names. The policy gives such paths the root
- * chain only and counts them under `path-unresolvable`.
+ * The policy gives a malformed path the root chain only and counts it under
+ * `path-unresolvable`.
  *
  * @param path - Candidate repository-relative path.
  * @returns The path segments, or undefined when the path is malformed.
  */
 function repositorySegments(path: string): readonly string[] | undefined {
-  if (path === '' || path.startsWith('/') || path.startsWith('"') || path.endsWith('"')) return undefined
-  if (path.includes('\\') || path.includes('\u0000')) return undefined
+  if (isUnresolvablePath(path)) return undefined
   const segments = path.split('/')
-  for (const segment of segments) {
-    if (segment === '' || segment === '.' || segment === '..') return undefined
-  }
-  return segments
+  return segments.every((segment) => !INVALID_PATH_SEGMENTS.has(segment)) ? segments : undefined
 }
 
 /** Parent-directory segments of a path, or undefined when the path is malformed. */
@@ -305,11 +335,11 @@ export function classifyTreeEntries(entries: readonly TreeEntry[]): TreeEntryCla
   for (const entry of entries) {
     const name = finalSegment(entry.path)
     if (name === INSTRUCTION_FILE_NAME) {
-      if (entry.mode === '120000') diagnostics.push(makeDiagnostic('entry-symlink', entry.path))
+      if (entry.mode === '120000') diagnostics.push(makeDiagnostic({ code: 'entry-symlink', path: entry.path }))
       else if (entry.type === 'blob' && (entry.mode === '100644' || entry.mode === '100755')) accepted.push(entry)
-      else diagnostics.push(makeDiagnostic('entry-not-blob', entry.path))
+      else diagnostics.push(makeDiagnostic({ code: 'entry-not-blob', path: entry.path }))
     } else if (name.toLowerCase() === INSTRUCTION_FILE_STEM) {
-      diagnostics.push(makeDiagnostic('name-case-variant', entry.path))
+      diagnostics.push(makeDiagnostic({ code: 'name-case-variant', path: entry.path }))
     }
   }
   return { accepted: Object.freeze(accepted), diagnostics: Object.freeze(diagnostics) }
@@ -377,6 +407,110 @@ function freezeFile(file: InstructionFile): InstructionFile {
   })
 }
 
+/** Chain group under construction before the report freezes it. */
+interface ChainGroup {
+  /** Indices into the ordered file catalogue, root first. */
+  readonly fileIndices: readonly number[]
+  /** Changed paths that share this chain. */
+  readonly paths: string[]
+}
+
+/** Chains and the distinct malformed-path count produced by grouping. */
+interface ChainGrouping {
+  /** Frozen, depth-ordered chain groups. */
+  readonly chains: readonly InstructionChain[]
+  /** Number of distinct malformed changed paths. */
+  readonly malformed: number
+}
+
+/** The root chain used for a path that cannot be parsed. */
+function rootOnlyChain(rootIndex: number): readonly number[] {
+  return rootIndex === -1 ? [] : [rootIndex]
+}
+
+/** One changed path and the chain it belongs to. */
+interface ChainAppend {
+  /** Indices into the ordered file catalogue, root first. */
+  readonly fileIndices: readonly number[]
+  /** Changed path being appended. */
+  readonly path: string
+}
+
+/** Append one changed path to its chain group, creating the group when needed. */
+function addPathToChain(groups: Map<string, ChainGroup>, entry: ChainAppend): void {
+  const key = entry.fileIndices.join(',')
+  const group = groups.get(key)
+  if (group === undefined) groups.set(key, { fileIndices: entry.fileIndices, paths: [entry.path] })
+  else group.paths.push(entry.path)
+}
+
+/** Freeze one chain group for the report. */
+function freezeChain(group: ChainGroup): InstructionChain {
+  return Object.freeze({
+    fileIndices: Object.freeze([...group.fileIndices]),
+    paths: Object.freeze(group.paths.toSorted()),
+  })
+}
+
+/** Group every changed path by its applicable chain. */
+function groupChains(
+  directories: readonly (readonly string[])[],
+  rootIndex: number,
+  changes: ChangeSet,
+): ChainGrouping {
+  const groups = new Map<string, ChainGroup>()
+  const malformed = new Set<string>()
+  for (const path of allChangedPaths(changes)) {
+    const parent = parentSegments(path)
+    if (parent === undefined) malformed.add(path)
+    const fileIndices = parent === undefined ? rootOnlyChain(rootIndex) : applicableIndices(directories, parent)
+    addPathToChain(groups, { fileIndices, path })
+  }
+  const chains = [...groups.values()]
+    .map((group) => freezeChain(group))
+    .toSorted((left, right) => compareIndexLists(left.fileIndices, right.fileIndices))
+  return { chains, malformed: malformed.size }
+}
+
+/** True when a rename moves a path between two different instruction chains. */
+function changesScope(chainFor: (path: string) => readonly number[] | undefined, rename: InstructionRename): boolean {
+  const fromChain = chainFor(rename.from)
+  const toChain = chainFor(rename.to)
+  return fromChain !== undefined && toChain !== undefined && !sameIndexList(fromChain, toChain)
+}
+
+/** Inputs for assembling policy diagnostics. */
+interface DiagnosticsInput {
+  /** Accepted instruction files, ordered by depth and path. */
+  readonly files: readonly InstructionFile[]
+  /** Reviewed change facts. */
+  readonly changes: ChangeSet
+  /** Diagnostics already raised by classification and blob reading. */
+  readonly supplied: readonly InstructionDiagnostic[]
+  /** Applicable chain for a path, or undefined when the path is malformed. */
+  readonly chainFor: (path: string) => readonly number[] | undefined
+  /** Number of distinct malformed changed paths. */
+  readonly malformed: number
+}
+
+/** Assemble policy diagnostics from the files, change facts, and supplied diagnostics. */
+function collectDiagnostics(input: DiagnosticsInput): readonly InstructionDiagnostic[] {
+  const collected = [...input.supplied]
+  for (const file of input.files) {
+    if (file.truncated) collected.push(makeDiagnostic({ code: 'content-truncated', path: file.path }))
+  }
+  for (const path of input.changes.instructionChanges) {
+    if (isInstructionFileName(path)) collected.push(makeDiagnostic({ code: 'range-instruction-changed', path }))
+  }
+  for (const rename of input.changes.renames) {
+    if (changesScope(input.chainFor, rename)) {
+      collected.push(makeDiagnostic({ code: 'path-scope-changed', path: rename.to }))
+    }
+  }
+  if (input.malformed > 0) collected.push(makeDiagnostic({ code: 'path-unresolvable', count: input.malformed }))
+  return collected
+}
+
 /**
  * Resolve chains for every changed path and finalise the diagnostics.
  *
@@ -401,58 +535,22 @@ export function resolveInstructionScope(
   const orderedFiles = files.toSorted(compareFiles).map((file) => freezeFile(file))
   const directories = orderedFiles.map((file) => file.scope.segments)
   const rootIndex = orderedFiles[0]?.scope.segments.length === 0 ? 0 : -1
-  const malformed = new Set<string>()
-  const chainsByKey = new Map<string, { fileIndices: readonly number[]; paths: string[] }>()
-
   const chainFor = (path: string): readonly number[] | undefined => {
     const parent = parentSegments(path)
-    if (parent === undefined) return undefined
-    return applicableIndices(directories, parent)
+    return parent === undefined ? undefined : applicableIndices(directories, parent)
   }
-
-  for (const path of allChangedPaths(changes)) {
-    const chain = chainFor(path)
-    let fileIndices: readonly number[]
-    if (chain === undefined) {
-      malformed.add(path)
-      fileIndices = rootIndex === -1 ? [] : [rootIndex]
-    } else {
-      fileIndices = chain
-    }
-    const key = fileIndices.join(',')
-    const group = chainsByKey.get(key)
-    if (group === undefined) chainsByKey.set(key, { fileIndices, paths: [path] })
-    else group.paths.push(path)
-  }
-
-  const chains = [...chainsByKey.values()]
-    .map((group) =>
-      Object.freeze({
-        fileIndices: Object.freeze([...group.fileIndices]),
-        paths: Object.freeze(group.paths.toSorted()),
-      }),
-    )
-    .toSorted((left, right) => compareIndexLists(left.fileIndices, right.fileIndices))
-
-  const collected = [...diagnostics]
-  for (const file of orderedFiles) {
-    if (file.truncated) collected.push(makeDiagnostic('content-truncated', file.path))
-  }
-  for (const path of changes.instructionChanges) {
-    if (isInstructionFileName(path)) collected.push(makeDiagnostic('range-instruction-changed', path))
-  }
-  for (const rename of changes.renames) {
-    const fromChain = chainFor(rename.from)
-    const toChain = chainFor(rename.to)
-    if (fromChain === undefined || toChain === undefined) continue
-    if (!sameIndexList(fromChain, toChain)) collected.push(makeDiagnostic('path-scope-changed', rename.to))
-  }
-  if (malformed.size > 0) collected.push(makeDiagnostic('path-unresolvable', undefined, malformed.size))
-
+  const grouped = groupChains(directories, rootIndex, changes)
+  const collected = collectDiagnostics({
+    files: orderedFiles,
+    changes,
+    supplied: diagnostics,
+    chainFor,
+    malformed: grouped.malformed,
+  })
   return Object.freeze({
     trustedCommit,
     files: Object.freeze(orderedFiles),
-    chains: Object.freeze(chains),
+    chains: Object.freeze(grouped.chains),
     diagnostics: finaliseDiagnostics(collected),
   })
 }

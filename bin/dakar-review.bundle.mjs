@@ -421,13 +421,17 @@ var DIAGNOSTIC_SEVERITY = Object.freeze({
   "path-scope-changed": "warning",
   "path-unresolvable": "warning"
 });
-function makeDiagnostic(code, path, count) {
-  const base = { code, severity: DIAGNOSTIC_SEVERITY[code], ruleId: `dakar/instruction/${code}` };
-  if (count === void 0) return Object.freeze({ ...base, path });
-  return Object.freeze({ ...base, count });
+function makeDiagnostic(input) {
+  const base = {
+    code: input.code,
+    severity: DIAGNOSTIC_SEVERITY[input.code],
+    ruleId: `dakar/instruction/${input.code}`
+  };
+  if (input.count === void 0) return Object.freeze({ ...base, path: input.path });
+  return Object.freeze({ ...base, count: input.count });
 }
-function instructionDiagnostic(code, path, count) {
-  return makeDiagnostic(code, path, count);
+function instructionDiagnostic(input) {
+  return makeDiagnostic(input);
 }
 function finalSegment(path) {
   return path.slice(path.lastIndexOf("/") + 1);
@@ -438,11 +442,11 @@ function classifyTreeEntries(entries) {
   for (const entry of entries) {
     const name = finalSegment(entry.path);
     if (name === INSTRUCTION_FILE_NAME) {
-      if (entry.mode === "120000") diagnostics.push(makeDiagnostic("entry-symlink", entry.path));
+      if (entry.mode === "120000") diagnostics.push(makeDiagnostic({ code: "entry-symlink", path: entry.path }));
       else if (entry.type === "blob" && (entry.mode === "100644" || entry.mode === "100755")) accepted.push(entry);
-      else diagnostics.push(makeDiagnostic("entry-not-blob", entry.path));
+      else diagnostics.push(makeDiagnostic({ code: "entry-not-blob", path: entry.path }));
     } else if (name.toLowerCase() === INSTRUCTION_FILE_STEM) {
-      diagnostics.push(makeDiagnostic("name-case-variant", entry.path));
+      diagnostics.push(makeDiagnostic({ code: "name-case-variant", path: entry.path }));
     }
   }
   return { accepted: Object.freeze(accepted), diagnostics: Object.freeze(diagnostics) };
@@ -495,6 +499,42 @@ function parseTreeEntries(output) {
     entries.push({ path: record2.slice(tab + 1), mode, type, objectId });
   }
   return entries;
+}
+function classifyBlobSizes(output, maxBytes) {
+  const decisions = /* @__PURE__ */ new Map();
+  const readable = [];
+  for (const line of output.split("\n")) {
+    if (line === "") continue;
+    const [objectId, type, size] = line.split(" ");
+    if (type !== "blob") {
+      decisions.set(objectId, { objectId, missing: true });
+      continue;
+    }
+    if (Number(size) > maxBytes) {
+      decisions.set(objectId, { objectId, tooLarge: true });
+      continue;
+    }
+    readable.push(objectId);
+  }
+  return { decisions, readable };
+}
+function parseBatchOutput(output, objectIds, failure2) {
+  const results = /* @__PURE__ */ new Map();
+  let offset = 0;
+  for (const objectId of objectIds) {
+    const headerEnd = output.indexOf(10, offset);
+    if (headerEnd === -1) throw new Error(`${failure2.prefix}: git cat-file returned a truncated response`);
+    const [headerId, headerType, headerSize] = output.toString("utf8", offset, headerEnd).split(" ");
+    offset = headerEnd + 1;
+    if (headerType === "missing") {
+      results.set(objectId, { objectId: headerId, missing: true });
+      continue;
+    }
+    const size = Number(headerSize);
+    results.set(objectId, { objectId, bytes: output.subarray(offset, offset + size) });
+    offset += size + 1;
+  }
+  return results;
 }
 function createGitReader(repoRoot, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -554,16 +594,7 @@ function createGitReader(repoRoot, options = {}) {
         timeoutMs,
         maxBuffer: BATCH_CHECK_MAX_BUFFER
       });
-      const decisions = /* @__PURE__ */ new Map();
-      const readable = [];
-      for (const line of checkOutput.split("\n")) {
-        if (line === "") continue;
-        const [objectId, type, size] = line.split(" ");
-        if (type === "missing") decisions.set(objectId, { objectId, missing: true });
-        else if (type !== "blob") decisions.set(objectId, { objectId, missing: true });
-        else if (Number(size) > maxBytes) decisions.set(objectId, { objectId, tooLarge: true });
-        else readable.push(objectId);
-      }
+      const { decisions, readable } = classifyBlobSizes(checkOutput, maxBytes);
       const results = new Map(decisions);
       if (readable.length > 0) {
         const batchInput = `${readable.join("\n")}
@@ -574,21 +605,7 @@ function createGitReader(repoRoot, options = {}) {
           maxBuffer: BATCH_MAX_BUFFER,
           binary: true
         });
-        let offset = 0;
-        for (const objectId of readable) {
-          const headerEnd = output.indexOf(10, offset);
-          if (headerEnd === -1) throw new Error(`${failure2.prefix}: git cat-file returned a truncated response`);
-          const header = output.toString("utf8", offset, headerEnd);
-          offset = headerEnd + 1;
-          const [headerId, headerType, headerSize] = header.split(" ");
-          if (headerType === "missing") {
-            results.set(objectId, { objectId: headerId, missing: true });
-            continue;
-          }
-          const size = Number(headerSize);
-          results.set(objectId, { objectId, bytes: output.subarray(offset, offset + size) });
-          offset += size + 1;
-        }
+        for (const [objectId, value] of parseBatchOutput(output, readable, failure2)) results.set(objectId, value);
       }
       return objectIds.map((objectId) => results.get(objectId) ?? { objectId, missing: true });
     },
@@ -652,7 +669,7 @@ function loadRootInstructions(reader, baseRef) {
   if (rootEntry === void 0) return { commit, instructions: void 0, diagnostics: classified.diagnostics };
   const [blob] = reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES);
   if (blob.tooLarge === true) {
-    const diagnostic = instructionDiagnostic("entry-too-large", rootEntry.path);
+    const diagnostic = instructionDiagnostic({ code: "entry-too-large", path: rootEntry.path });
     return { commit, instructions: void 0, diagnostics: [...classified.diagnostics, diagnostic] };
   }
   if (blob.bytes === void 0) {
@@ -660,7 +677,7 @@ function loadRootInstructions(reader, baseRef) {
   }
   const decoded = decodeInstructionContent(blob.bytes);
   const diagnostics = [...classified.diagnostics];
-  if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic("content-invalid-utf8", rootEntry.path));
+  if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic({ code: "content-invalid-utf8", path: rootEntry.path }));
   return {
     commit,
     instructions: { source: `${commit}:AGENTS.md`, content: decoded.content, truncated: decoded.truncated },

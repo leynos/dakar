@@ -602,35 +602,29 @@ function runDryCli(targetRepo, fakeOdw, runsRoot, extraArgs = []) {
   ])
 }
 
-test('CLI skips a symbolic-link AGENTS.md and warns on stderr', () => {
-  const { targetRepo, fakeOdw, runsRoot } = setUpRootInstructionRepo((repo) => {
-    writeFileSync(join(repo, 'target.md'), '# Symlink target\n')
-    symlinkSync('target.md', join(repo, 'AGENTS.md'))
-  })
+/** Assert the CLI skips an unusable root entry and warns once on stderr. */
+function assertRootInstructionSkipped(setup, message) {
+  const { targetRepo, fakeOdw, runsRoot } = setUpRootInstructionRepo(setup)
   const result = runDryCli(targetRepo, fakeOdw, runsRoot)
 
   assert.equal(result.status, 0, result.stderr)
   const parsed = JSON.parse(result.stdout)
   assert.equal(parsed.ok, true)
-  assert.equal('agentInstructions' in parsed.receivedArgs, false, 'a symbolic link supplies no instructions')
-  assert.match(
-    result.stderr,
-    /dakar-review: AGENTS\.md at [0-9a-f]{40} is a symbolic link; repository instructions skipped/u,
-  )
+  assert.equal('agentInstructions' in parsed.receivedArgs, false, 'the unusable entry supplies no instructions')
+  assert.match(result.stderr, new RegExp(`dakar-review: AGENTS\\.md at [0-9a-f]{40} ${message}`, 'u'))
+}
+
+test('CLI skips a symbolic-link AGENTS.md and warns on stderr', () => {
+  assertRootInstructionSkipped((repo) => {
+    writeFileSync(join(repo, 'target.md'), '# Symlink target\n')
+    symlinkSync('target.md', join(repo, 'AGENTS.md'))
+  }, 'is a symbolic link; repository instructions skipped')
 })
 
 test('CLI skips an AGENTS.md over 4 MiB and warns on stderr', () => {
-  const { targetRepo, fakeOdw, runsRoot } = setUpRootInstructionRepo((repo) => {
-    writeFileSync(join(repo, 'AGENTS.md'), 'x'.repeat(4 * 1024 * 1024 + 1))
-  })
-  const result = runDryCli(targetRepo, fakeOdw, runsRoot)
-
-  assert.equal(result.status, 0, result.stderr)
-  const parsed = JSON.parse(result.stdout)
-  assert.equal('agentInstructions' in parsed.receivedArgs, false, 'an oversized blob supplies no instructions')
-  assert.match(
-    result.stderr,
-    /dakar-review: AGENTS\.md at [0-9a-f]{40} is larger than 4 MiB; repository instructions skipped/u,
+  assertRootInstructionSkipped(
+    (repo) => writeFileSync(join(repo, 'AGENTS.md'), 'x'.repeat(4 * 1024 * 1024 + 1)),
+    'is larger than 4 MiB; repository instructions skipped',
   )
 })
 
