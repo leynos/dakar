@@ -5,8 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (design review applied; `EP-M1` delivered in the stacked base
-pull request; awaiting user approval; see "Approval questions")
+Status: APPROVED (2026-12-01; the approval questions are answered by their
+stated defaults because the user approved without comment)
 
 Branch: `2-3-1-specify-nested-agents-md-files`, stacked on
 `convert-tests-to-bun-test` (the base layer that delivers `EP-M1`), which
@@ -337,8 +337,14 @@ excluded from these budgets.
 - [x] (2026-11-30) User decided that tests run with `bun test`; existing
   suite probed under Bun 1.4.4 (459 pass, 6 fail); plan revised to add the
   runner switch as `EP-M1`.
-- [ ] Plan approved by the user (with answers to the approval questions).
-- [ ] `EP-M0` feasibility probes (prototype).
+- [x] (2026-12-01) Plan approved by the user without comment, so the four
+  approval questions take their stated defaults (D1: no stderr event; D10:
+  `--no-context-files`; D9: isolated `proofs/` package; D12: three roadmap
+  follow-ups).
+- [x] (2026-12-01) `EP-M0` feasibility probes: LemmaScript 0.6.18 verifies the
+  whole kernel with zero errors and rejects seeded faults A, B, and C with
+  named postconditions; the Git probe covers a SHA-256 repository and odd
+  directory names; the Dafny 4.11.0 CI archive and its SHA-256 are recorded.
 - [x] (2026-12-01) `EP-M1` test gate runs with `bun test`: all 44 suites
   converted to `bun:test` on branch `convert-tests-to-bun-test` (commit
   `abb2c4c`), 503 tests passing, every commit gate green; this plan's branch
@@ -545,6 +551,13 @@ excluded from these budgets.
   keeping `node:test` imports under Bun's compatibility layer, and running two
   runners. Date/Author: 2026-12-01, user decision; implementation choices by
   the planning agent.
+- D15. Decision: pin `lemmascript` 0.6.18 in `proofs/package.json`, the latest
+  published release on 2026-12-01, rather than the 0.6.10 named at planning
+  time. Rationale: `EP-M0` probed 0.6.18 directly; it translates the kernel,
+  verifies all three functions with zero helper lemmas, and rejects all three
+  seeded faults. The resolved tree is 209 packages by
+  `npm ls --all --parseable | wc -l`, within the dependency tolerance of 400.
+  Date/Author: 2026-12-01, `EP-M0`.
 
 ## Outcomes & retrospective
 
@@ -1345,6 +1358,54 @@ strict scope to escape instructions (mitigated by D4, D8, and D10). Strongest
 alternative: desugar nested files into `path_instructions` and report in the
 result JSON; its reporting channel is adopted as the 2.3.2 target, its matching
 approach is rejected (ADR 0004 options).
+
+`EP-M0` probe transcripts (2026-12-01, scratch directories deleted afterwards):
+
+```plaintext
+$ npm view lemmascript version                 -> 0.6.18
+$ npm ls --all --parseable | wc -l             -> 209 resolved packages (0.6.18)
+$ npx lsc check --backend=dafny probe.ts
+Dafny program verifier finished with 9 verified, 0 errors
+fault A (joined-string prefix compare instead of segment-wise):
+  Error: a postcondition could not be proved on this return path
+  ensures (res <==> ((|prefix| <= |path|) && forall k: nat :: ((k < |prefix|) ==> (prefix[k] == path[k]))))
+fault B (depth loop uses `<` instead of `<=`):
+  Error: a postcondition could not be proved on this return path
+  ensures forall i: nat :: (... ==> exists j: nat :: ((j < |res|) && (res[j] == i)))
+fault C (greedy skip instead of stopping at the first misfit):
+  Error: a postcondition could not be proved on this return path
+  ensures forall j: nat :: ((j < |res|) ==> (res[j] == ranking[j]))
+```
+
+The probe needed two proof-shaping decisions that carry into `EP-M3`: the
+completeness invariant uses sequence membership (`i in result`) rather than an
+`exists` quantifier, which the prover instantiates reliably, and
+`selectWithinBudget` carries a `total <= budget` invariant and a
+`prefixLengthSum` step assertion. No `//@ assume`, `{:axiom}`, or helper lemma
+was needed.
+
+Git probe additions (2026-12-01, SHA-256 scratch repository):
+
+```plaintext
+$ git init --object-format=sha256 -b main
+$ git --literal-pathspecs ls-tree -z --full-tree HEAD -- 'packages/api/' \
+    'packages/' 'we[ir]d/' 'spaced dir/ünïcode/' 'spaced dir/'
+100644 blob 4623cf4…  packages/api/AGENTS.md
+100644 blob 5616c5c…  spaced dir/ünïcode/AGENTS.md
+100644 blob 5c309e1…  we[ir]d/AGENTS.md
+$ git ls-tree HEAD AGENTS.md | awk '{print $3}' | git cat-file --batch
+20fd8bb… blob 5
+root
+$ git diff --no-renames --name-only -z HEAD~1 HEAD
+packages/api/src.ts
+```
+
+Dafny CI archive (2026-12-01):
+
+```plaintext
+url    https://github.com/dafny-lang/dafny/releases/download/v4.11.0/dafny-4.11.0-x64-ubuntu-22.04.zip
+sha256 a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179
+```
 
 Probe, red and green, and seeded-fault transcripts are added here as milestones
 complete.
