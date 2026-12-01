@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import test from 'node:test'
+import { onTestFinished, test } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -34,9 +34,9 @@ test('the Oxlint script uses the config and covers each authored application pat
   )
 })
 
-test('the configured Unicorn rules reject forEach and hexadecimal escapes', (t) => {
+test('the configured Unicorn rules reject forEach and hexadecimal escapes', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'dakar-oxlint-'))
-  t.after(() => rmSync(scratch, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(scratch, { recursive: true, force: true }))
 
   const fixture = join(scratch, 'unicorn-rules.js')
   writeFileSync(
@@ -66,9 +66,9 @@ void escaped
   assert.ok(diagnostics.includes('unicorn/no-hex-escape'), diagnostics)
 })
 
-test('the configured Unicorn rules reject the four additional patterns', (t) => {
+test('the configured Unicorn rules reject the four additional patterns', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'dakar-oxlint-unicorn-'))
-  t.after(() => rmSync(scratch, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(scratch, { recursive: true, force: true }))
   const fixture = join(scratch, 'additional-unicorn-rules.js')
   writeFileSync(fixture, `const values = [1, 2]
 setTimeout(() => {})
@@ -95,7 +95,7 @@ void amount
   }
 })
 
-test('the configured TypeScript rules reject floating promises and accept awaited promises', (t) => {
+test('the configured TypeScript rules reject floating promises and accept awaited promises', () => {
   const oxlint = join(REPO_ROOT, 'node_modules', '.bin', 'oxlint')
   const config = join(REPO_ROOT, 'oxlint.config.mjs')
   /**
@@ -107,7 +107,7 @@ test('the configured TypeScript rules reject floating promises and accept awaite
    */
   const runFixture = (name, source) => {
     const scratch = mkdtempSync(join(tmpdir(), 'dakar-oxlint-typescript-'))
-    t.after(() => rmSync(scratch, { recursive: true, force: true }))
+    onTestFinished(() => rmSync(scratch, { recursive: true, force: true }))
     symlinkSync(join(REPO_ROOT, 'node_modules'), join(scratch, 'node_modules'), 'dir')
     writeFileSync(join(scratch, 'tsconfig.json'), JSON.stringify({
       compilerOptions: { strict: true, noEmit: true, target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler' },

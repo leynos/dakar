@@ -8,15 +8,16 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test from 'node:test'
+import { onTestFinished, test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
 
 import { repoRoot, cliPath, contextWarmupEvents, initFixtureRepo, runCliWithMcp, writeFakeMcp, writeFakeOdw } from './cli-test-support.mjs'
 
 /** Creates isolated Git and fake-MCP fixtures for successful indexing. */
-function makeSuccessfulWarmupFixture(t) {
+function makeSuccessfulWarmupFixture() {
   const tempRoot = mkdtempSync(join(tmpdir(), 'dakar-mcp-warmup-'))
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const targetRepo = join(tempRoot, 'repo')
   const runsRoot = join(tempRoot, 'runs')
   const stateRoot = join(tempRoot, 'state')
@@ -83,8 +84,8 @@ function assertSuccessfulWarmupTelemetry(result) {
   assertBoundedWarmupEvents(contextWarmupEvents(result.stderr))
 }
 
-test('live CLI warmup indexes unique Markdown context through the MCP CLI', (t) => {
-  const { tempRoot, targetRepo, runsRoot, stateRoot, mcpDir, mcpLog, fakeOdw, base } = makeSuccessfulWarmupFixture(t)
+test('live CLI warmup indexes unique Markdown context through the MCP CLI', () => {
+  const { tempRoot, targetRepo, runsRoot, stateRoot, mcpDir, mcpLog, fakeOdw, base } = makeSuccessfulWarmupFixture()
   const result = runCliWithMcp({ targetRepo, base, mcpDir, mcpLog, fakeOdw, runsRoot, stateRoot })
 
   assert.equal(result.status, 0, result.stderr)
@@ -102,8 +103,8 @@ test('live CLI warmup indexes unique Markdown context through the MCP CLI', (t) 
   assertSuccessfulWarmupTelemetry(result)
 })
 
-test('live CLI warmup skips Markdown symlinks that escape the repository or are not files', (t) => {
-  const { tempRoot, targetRepo, runsRoot, stateRoot, mcpDir, mcpLog, fakeOdw, base } = makeSuccessfulWarmupFixture(t)
+test('live CLI warmup skips Markdown symlinks that escape the repository or are not files', () => {
+  const { tempRoot, targetRepo, runsRoot, stateRoot, mcpDir, mcpLog, fakeOdw, base } = makeSuccessfulWarmupFixture()
   const outsideMarkdown = join(tempRoot, 'outside.md')
   const outsideDirectory = join(tempRoot, 'outside-directory')
   const docs = join(targetRepo, 'docs')
@@ -129,8 +130,8 @@ test('live CLI warmup skips Markdown symlinks that escape the repository or are 
     'the completion count must include only successful safe Markdown calls')
 })
 
-test('live CLI reports Markdown filesystem errors without blocking review launch', (t) => {
-  const { targetRepo, runsRoot, stateRoot, mcpDir, mcpLog, fakeOdw, base } = makeSuccessfulWarmupFixture(t)
+test('live CLI reports Markdown filesystem errors without blocking review launch', () => {
+  const { targetRepo, runsRoot, stateRoot, mcpDir, mcpLog, fakeOdw, base } = makeSuccessfulWarmupFixture()
   symlinkSync('loop.md', join(targetRepo, 'loop.md'))
   execFileSync('git', ['-C', targetRepo, 'add', 'loop.md'])
   execFileSync('git', ['-C', targetRepo, 'commit', '-m', 'add cyclic Markdown symlink'])
@@ -149,12 +150,12 @@ test('live CLI reports Markdown filesystem errors without blocking review launch
     'filesystem diagnostics must not expose repository paths or payloads')
 })
 
-test('the environment warmup override skips checkout inspection and still launches ODW', (t) => {
-  const { tempRoot, targetRepo, runsRoot, stateRoot, mcpDir, mcpLog, fakeOdw, base } = makeSuccessfulWarmupFixture(t)
+test('the environment warmup override skips checkout inspection and still launches ODW', () => {
+  const { tempRoot, targetRepo, runsRoot, stateRoot, mcpDir, mcpLog, fakeOdw, base } = makeSuccessfulWarmupFixture()
   writeFileSync(join(targetRepo, 'dirty.txt'), 'dirty checkout must not override the explicit skip\n')
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--repo-root', targetRepo, '--base', base, '--state-root', stateRoot,
       '--odw-bin', fakeOdw, '--runs-root', runsRoot],
     {
@@ -183,9 +184,9 @@ test('the environment warmup override skips checkout inspection and still launch
     'an environment skip must report no attempted MCP operations')
 })
 
-test('live CLI warns and continues when the MCP availability probe fails', (t) => {
+test('live CLI warns and continues when the MCP availability probe fails', () => {
   const tempRoot = mkdtempSync(join(tmpdir(), 'dakar-mcp-probe-failure-'))
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const targetRepo = join(tempRoot, 'repo')
   const base = initFixtureRepo(targetRepo, { 'README.md': '# Base README\n' })
   writeFileSync(join(targetRepo, 'changed.txt'), 'changed\n')
@@ -219,9 +220,9 @@ process.exitCode = 1
 })
 
 /** Creates isolated Git and fake-MCP fixtures for failed indexing. */
-function makeFailedWarmupFixture(t) {
+function makeFailedWarmupFixture() {
   const tempRoot = mkdtempSync(join(tmpdir(), 'dakar-mcp-failures-'))
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const targetRepo = join(tempRoot, 'repo')
   const mcpDir = join(tempRoot, 'mcp-bin')
   const mcpLog = join(tempRoot, 'mcp.jsonl')
@@ -262,8 +263,8 @@ function assertFailedWarmupTelemetry(result) {
   assert.equal(summary?.failureCounts.codegraph_index_markdown.nonzero_exit, 20, 'failed Markdown calls are counted by operation and category')
 }
 
-test('advisory warmup bounds failed Markdown attempts and still launches the review', (t) => {
-  const { tempRoot, targetRepo, mcpDir, mcpLog, fakeOdw, base } = makeFailedWarmupFixture(t)
+test('advisory warmup bounds failed Markdown attempts and still launches the review', () => {
+  const { tempRoot, targetRepo, mcpDir, mcpLog, fakeOdw, base } = makeFailedWarmupFixture()
   const result = runCliWithMcp({ targetRepo, base, mcpDir, mcpLog, fakeOdw,
     runsRoot: join(tempRoot, 'runs') })
 

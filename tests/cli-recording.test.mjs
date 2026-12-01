@@ -8,14 +8,15 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test from 'node:test'
+import { describe, onTestFinished, test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
 
 import { repoRoot, cliPath, runCli, spawnCli, spawnCliSync as spawnSync, setUpCaptureRepo, setUpRecordRepo, writePreparedEchoOdw } from './cli-test-support.mjs'
 
-test('CLI records a successful workflow result via appendReview through the trusted state root', (t) => {
+test('CLI records a successful workflow result via appendReview through the trusted state root', () => {
   const { tempRoot, targetRepo, base, head } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   // A successful workflow result no longer records itself; it emits recordInput
   // echoing the prepared snapshot, and the CLI records it, deriving the state
@@ -50,9 +51,9 @@ test('CLI records a successful workflow result via appendReview through the trus
   assert.equal(result.recorded.recoveredBy, undefined)
 })
 
-test('CLI fails closed with a record stage when a successful result lacks recordInput', (t) => {
+test('CLI fails closed with a record stage when a successful result lacks recordInput', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const stateRoot = join(tempRoot, 'trusted-state')
   const fakeOdw = join(tempRoot, 'odw.mjs')
   // An ok result with no recordInput must never be treated as a complete review;
@@ -66,7 +67,7 @@ process.stdout.write(JSON.stringify({ ok: true, verdict: 'pass', findings: [], r
   chmodSync(fakeOdw, 0o755)
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--repo-root', targetRepo, '--base', base, '--state-root', stateRoot, '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs')],
     { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )
@@ -80,9 +81,9 @@ process.stdout.write(JSON.stringify({ ok: true, verdict: 'pass', findings: [], r
   assert.equal(existsSync(join(stateRoot, 'reviews.toml')), false)
 })
 
-test('CLI refuses to record when recordInput contradicts the prepared snapshot', (t) => {
+test('CLI refuses to record when recordInput contradicts the prepared snapshot', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const stateRoot = join(tempRoot, 'trusted-state')
   const fakeOdw = join(tempRoot, 'odw.mjs')
   // recordInput carries a valid-shaped but different headCommit; the CLI must
@@ -90,7 +91,7 @@ test('CLI refuses to record when recordInput contradicts the prepared snapshot',
   writePreparedEchoOdw(fakeOdw, { recordInputOverride: `{ headCommit: 'c'.repeat(40) }` })
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--repo-root', targetRepo, '--base', base, '--state-root', stateRoot, '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs')],
     { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )
@@ -105,7 +106,7 @@ test('CLI refuses to record when recordInput contradicts the prepared snapshot',
   assert.equal(existsSync(join(stateRoot, 'reviews.toml')), false)
 })
 
-test('CLI refuses malformed, incomplete, and reordered changed-file snapshots', async (t) => {
+describe('CLI refuses malformed, incomplete, and reordered changed-file snapshots', () => {
   const cases = [
     { name: 'null changedFiles', override: '{ changedFiles: null }', expected: () => null },
     { name: 'string changedFiles', override: "{ changedFiles: 'b.txt' }", expected: () => 'b.txt' },
@@ -120,9 +121,9 @@ test('CLI refuses malformed, incomplete, and reordered changed-file snapshots', 
   ]
 
   for (const scenario of cases) {
-    await t.test(scenario.name, (subtest) => {
+    test(scenario.name, () => {
       const { tempRoot, targetRepo, base } = setUpRecordRepo()
-      subtest.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+      onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
       const stateRoot = join(tempRoot, 'trusted-state')
       const fakeOdw = join(tempRoot, 'odw.mjs')
       if (scenario.addSecondFile) {
@@ -133,7 +134,7 @@ test('CLI refuses malformed, incomplete, and reordered changed-file snapshots', 
       writePreparedEchoOdw(fakeOdw, { recordInputOverride: scenario.override })
 
       const result = spawnSync(
-        process.execPath,
+        NODE_BIN,
         [cliPath, '--repo-root', targetRepo, '--base', base, '--state-root', stateRoot,
           '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs')],
         {
@@ -159,9 +160,9 @@ test('CLI refuses malformed, incomplete, and reordered changed-file snapshots', 
   }
 })
 
-test('CLI attaches reported usage before recording so reviews.toml carries the tokens', (t) => {
+test('CLI attaches reported usage before recording so reviews.toml carries the tokens', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const stateRoot = join(tempRoot, 'trusted-state')
   const fakeOdw = join(tempRoot, 'odw.mjs')
   // The fake writes two usage lines to the CLI-provided DAKAR_USAGE_LOG before
@@ -192,7 +193,7 @@ appendFileSync(usageLog, JSON.stringify({ model: 'gpt-5.6-terra', usage: { input
   assert.match(stateText, /41000/u, 'persisted review history contains the summed input token count')
 })
 
-test('CLI reports malformed usage boundaries without silently losing recorded metrics', async (t) => {
+describe('CLI reports malformed usage boundaries without silently losing recorded metrics', () => {
   const usage = { model: 'fixture', usage: { input: 17 } }
   const cases = [
     { name: 'malformed SARIF', resultOverride: "{ sarif: { runs: [{ properties: { dakar: 'private-marker' } }] } }", recordInputOverride: '{}', withUsage: true, operation: 'reported_usage_sarif', records: true },
@@ -200,9 +201,9 @@ test('CLI reports malformed usage boundaries without silently losing recorded me
     { name: 'malformed record metrics without usage', resultOverride: '{}', recordInputOverride: "{ metrics: ['private-marker'] }", withUsage: false, operation: 'reported_usage_recording', records: false },
   ]
   for (const scenario of cases) {
-    await t.test(scenario.name, (subtest) => {
+    test(scenario.name, () => {
       const { tempRoot, targetRepo, base } = setUpRecordRepo()
-      subtest.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+      onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
       const stateRoot = join(tempRoot, 'state')
       const fakeOdw = join(tempRoot, 'odw.mjs')
       writePreparedEchoOdw(fakeOdw, {
@@ -232,7 +233,7 @@ test('CLI reports malformed usage boundaries without silently losing recorded me
   }
 })
 
-test('CLI consumes usage logs and preserves record metrics across absent, empty, invalid, and mixed records', async (t) => {
+describe('CLI consumes usage logs and preserves record metrics across absent, empty, invalid, and mixed records', () => {
   const usage = { model: 'fixture', usage: { input: '10', output: 4, cacheRead: '3' } }
   const cases = [
     { name: 'no log', content: null, records: [] },
@@ -241,9 +242,9 @@ test('CLI consumes usage logs and preserves record metrics across absent, empty,
     { name: 'valid records among blanks and invalid JSON', content: `\nnot-json\n${JSON.stringify(usage)}\n${JSON.stringify({ model: 'missing-usage' })}\n`, records: [usage, { model: 'missing-usage' }] },
   ]
   for (const scenario of cases) {
-    await t.test(scenario.name, (subtest) => {
+    test(scenario.name, () => {
       const { tempRoot, targetRepo, base } = setUpRecordRepo()
-      subtest.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+      onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
       const stateRoot = join(tempRoot, 'state')
       const fakeOdw = join(tempRoot, 'odw.mjs')
       const logPathCapture = join(tempRoot, 'log-path')
@@ -282,9 +283,9 @@ test('CLI consumes usage logs and preserves record metrics across absent, empty,
   }
 })
 
-test('CLI reports unreadable usage logs and continues without removing them', (t) => {
+test('CLI reports unreadable usage logs and continues without removing them', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   const logPathCapture = join(tempRoot, 'log-path')
   writePreparedEchoOdw(fakeOdw, {
@@ -295,7 +296,7 @@ symlinkSync(process.env.DAKAR_USAGE_LOG, process.env.DAKAR_USAGE_LOG)`,
   const completed = spawnCli(['--repo-root', targetRepo, '--base', base, '--state-root', join(tempRoot, 'state'),
     '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs')])
   const usageLogPath = readFileSync(logPathCapture, 'utf8')
-  t.after(() => rmSync(usageLogPath, { force: true }))
+  onTestFinished(() => rmSync(usageLogPath, { force: true }))
   assert.equal(completed.status, 0, completed.stderr || 'unreadable usage logs must not block review recording')
   assert.equal(JSON.parse(completed.stdout).metrics.reportedUsage, undefined, 'unreadable logs must leave usage unannotated')
   assert.match(completed.stderr, /"readOutcome":"failed","parseOutcome":"not_attempted","cleanupOutcome":"not_attempted","invalidLines":0/u,
@@ -304,9 +305,9 @@ symlinkSync(process.env.DAKAR_USAGE_LOG, process.env.DAKAR_USAGE_LOG)`,
   assert.equal(lstatSync(usageLogPath).isSymbolicLink(), true, 'a failed usage read must not remove the unreadable log')
 })
 
-test('CLI reports usage cleanup failure while retaining usage and recording the review', (t) => {
+test('CLI reports usage cleanup failure while retaining usage and recording the review', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   const logPathCapture = join(tempRoot, 'log-path')
   const preload = join(tempRoot, 'usage-cleanup-failure.cjs')
@@ -335,7 +336,7 @@ appendFileSync(process.env.DAKAR_USAGE_LOG, JSON.stringify({ usage: { input: 5 }
     '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs')],
   { NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --require=${preload}` })
   const usageLogPath = readFileSync(logPathCapture, 'utf8')
-  t.after(() => rmSync(usageLogPath, { force: true }))
+  onTestFinished(() => rmSync(usageLogPath, { force: true }))
   assert.equal(completed.status, 0, completed.stderr || 'usage cleanup failure must remain advisory')
   const output = JSON.parse(completed.stdout)
   assert.deepEqual(output.metrics.reportedTokens, { input: 5, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -347,9 +348,9 @@ appendFileSync(process.env.DAKAR_USAGE_LOG, JSON.stringify({ usage: { input: 5 }
   assert.equal(completed.stderr.includes(usageLogPath), false, 'cleanup diagnostics must not disclose the usage path')
 })
 
-test('CLI initializes absent record metrics before copying reported usage', (t) => {
+test('CLI initializes absent record metrics before copying reported usage', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   writePreparedEchoOdw(fakeOdw, {
     recordInputOverride: '{ metrics: undefined }',
@@ -362,9 +363,9 @@ test('CLI initializes absent record metrics before copying reported usage', (t) 
   assert.deepEqual(output.recordInput.metrics.reportedTokens, { input: 5, output: 0, cacheRead: 0, cacheWrite: 0 }, 'reported tokens initialize absent record metrics')
 })
 
-test('CLI dry-run does not copy reported metrics into recordInput or write history', (t) => {
+test('CLI dry-run does not copy reported metrics into recordInput or write history', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   writeFileSync(fakeOdw, `#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify({ ok: true, dryRun: true,
   metrics: { reportedTokens: { input: 7 } }, recordInput: { metrics: { existing: 'retained' } } }))\n`)
@@ -401,18 +402,18 @@ process.stdout.write(JSON.stringify({ ok: true, dryRun: true, receivedArgv: proc
   assert.equal(argv[timeoutIndex + 1], '3600', 'the default wait timeout exceeds worstCaseReviewSeconds')
 })
 
-test('CLI warns about a missing OPENAI_API_KEY even for an unknown routing policy', (t) => {
+test('CLI warns about a missing OPENAI_API_KEY even for an unknown routing policy', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const xdgConfig = mkdtempSync(join(tmpdir(), 'dakar-empty-xdg-config-'))
-  t.after(() => rmSync(xdgConfig, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(xdgConfig, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   // An unknown routing policy clamps to deterministic-flex-v1, which still needs
   // the pi Flex key, so the missing-key warning must not be suppressed.
   writePreparedEchoOdw(fakeOdw)
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [
       cliPath,
       '--repo-root', targetRepo,
@@ -428,7 +429,7 @@ test('CLI warns about a missing OPENAI_API_KEY even for an unknown routing polic
   assert.match(result.stderr, /OPENAI_API_KEY is not set/u)
 })
 
-test('CLI fails closed with a record stage when appendReview rejects the review', (t) => {
+test('CLI fails closed with a record stage when appendReview rejects the review', () => {
   // Scenario: a review completes, but the record input it carries is invalid.
   // Invariant: the CLI fails closed. It reports stage 'record', keeps
   // recordInput so the operator can retry by hand, claims no recorded entry,
@@ -440,9 +441,9 @@ test('CLI fails closed with a record stage when appendReview rejects the review'
   // `skipped: true` before the fake ODW is ever spawned, and exits 0, so the
   // case silently stopped testing anything it claims to.
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const xdgConfig = mkdtempSync(join(tmpdir(), 'dakar-record-failure-xdg-'))
-  t.after(() => rmSync(xdgConfig, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(xdgConfig, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw')
   // recordInput carries a malformed findingsTotal so appendReview throws; the CLI
   // must surface stage: 'record', keep recordInput for manual retry, and exit
@@ -450,7 +451,7 @@ test('CLI fails closed with a record stage when appendReview rejects the review'
   writePreparedEchoOdw(fakeOdw, { recordInputOverride: "{ findingsTotal: 'not-an-integer' }" })
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [
       cliPath,
       '--repo-root',
@@ -482,7 +483,7 @@ test('CLI fails closed with a record stage when appendReview rejects the review'
   assert.equal(output.recordInput.findingsTotal, 'not-an-integer', 'the rejected record input remains available for diagnosis')
 })
 
-test('CLI leaves reviews.toml untouched and exits non-zero for a deferred result', (t) => {
+test('CLI leaves reviews.toml untouched and exits non-zero for a deferred result', () => {
   // Scenario: the workflow defers instead of producing a verdict.
   // Invariant: nothing is recorded. The deferred JSON goes to stdout, no
   // reviews.toml appears under the trusted state root, and the exit status is
@@ -492,9 +493,9 @@ test('CLI leaves reviews.toml untouched and exits non-zero for a deferred result
   // case cannot depend on whether the checkout under test happens to have
   // commits ahead of its review base.
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const xdgConfig = mkdtempSync(join(tmpdir(), 'dakar-record-deferred-xdg-'))
-  t.after(() => rmSync(xdgConfig, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(xdgConfig, { recursive: true, force: true }))
   const stateRoot = join(tempRoot, 'trusted-state')
   const fakeOdw = join(tempRoot, 'odw')
   // A deferred workflow result carries ok:false, stage:'deferred', and crucially
@@ -519,7 +520,7 @@ test('CLI leaves reviews.toml untouched and exits non-zero for a deferred result
   chmodSync(fakeOdw, 0o755)
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [
       cliPath,
       '--repo-root',

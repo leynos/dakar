@@ -10,7 +10,7 @@ import { accessSync, chmodSync, constants as fsConstants, cpSync, existsSync, mk
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
-import test from 'node:test'
+import { describe, onTestFinished, test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { getTestedExample, loadTestedExamples } from '../scripts/tested-examples.mjs'
 
@@ -31,9 +31,9 @@ function resolvePathUtility(command, searchPath = process.env.PATH ?? '') {
 }
 
 /** Copies the checkout's installation inputs without its dependencies. */
-function makeCleanInstallFixture(t) {
+function makeCleanInstallFixture() {
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'dakar-install-fixture-'))
-  t.after(() => rmSync(fixtureRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(fixtureRoot, { recursive: true, force: true }))
   const fixture = join(fixtureRoot, 'dakar')
   const excluded = new Set([join(repoRoot, '.git'), join(repoRoot, 'node_modules')])
   cpSync(repoRoot, fixture, {
@@ -89,15 +89,15 @@ function readInstallerEvents(eventLog) {
 }
 
 /** Creates two clean checkouts and deterministic fake installer dependencies. */
-function makeInstallerHarness(t) {
-  const firstFixture = makeCleanInstallFixture(t)
-  const secondFixture = makeCleanInstallFixture(t)
+function makeInstallerHarness() {
+  const firstFixture = makeCleanInstallFixture()
+  const secondFixture = makeCleanInstallFixture()
   const toolDir = mkdtempSync(join(tmpdir(), 'dakar-install-tools-'))
   const bunInstall = mkdtempSync(join(tmpdir(), 'dakar-bun-install-'))
   const originalPath = process.env.PATH ?? ''
   const realMkdir = resolvePathUtility('mkdir', originalPath)
-  t.after(() => rmSync(toolDir, { recursive: true, force: true }))
-  t.after(() => rmSync(bunInstall, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(toolDir, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(bunInstall, { recursive: true, force: true }))
   mkdirSync(join(bunInstall, 'install'), { recursive: true })
 
   const blocked = join(toolDir, 'operation-blocked')
@@ -184,18 +184,17 @@ fi
   }
 }
 
-test('install script installs a callable CLI from a clean checkout', (t) => {
-  const missingPrerequisite = ['bun', 'node', 'npm', 'odw'].find(
-    (command) => spawnSync(command, ['--version'], { encoding: 'utf8' }).status !== 0,
-  )
-  if (missingPrerequisite) {
-    t.skip(`${missingPrerequisite} is required but is not installed`)
-    return
-  }
+// The clean-checkout install needs every tool the installer invokes; the
+// suite skips that case, rather than failing it, on hosts that lack one.
+const missingInstallPrerequisite = ['bun', 'node', 'npm', 'odw'].find(
+  (command) => spawnSync(command, ['--version'], { encoding: 'utf8' }).status !== 0,
+)
+const bunAvailable = spawnSync('bun', ['--version'], { encoding: 'utf8' }).status === 0
 
-  const installFixture = makeCleanInstallFixture(t)
+test.skipIf(missingInstallPrerequisite !== undefined)('install script installs a callable CLI from a clean checkout', () => {
+  const installFixture = makeCleanInstallFixture()
   const bunInstall = mkdtempSync(join(tmpdir(), 'dakar-bun-install-'))
-  t.after(() => rmSync(bunInstall, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(bunInstall, { recursive: true, force: true }))
   const examples = loadTestedExamples()
   const readmeInstall = getTestedExample('readme-install-cli', examples)
   assert.equal(getTestedExample('users-guide-install-cli', examples).code.trim(), './install.sh')
@@ -223,16 +222,10 @@ test('install script installs a callable CLI from a clean checkout', (t) => {
   assert.equal(output.trim(), '0.1.0')
 })
 
-test('install script repairs stale duplicate Bun global entries', (t) => {
-  const bunCheck = spawnSync('bun', ['--version'], { encoding: 'utf8' })
-  if (bunCheck.status !== 0) {
-    t.skip('bun is not installed')
-    return
-  }
-
+test.skipIf(!bunAvailable)('install script repairs stale duplicate Bun global entries', () => {
   const bunInstall = mkdtempSync(join(tmpdir(), 'dakar-bun-install-'))
-  t.after(() => rmSync(bunInstall, { recursive: true, force: true }))
-  const installFixture = makeCleanInstallFixture(t)
+  onTestFinished(() => rmSync(bunInstall, { recursive: true, force: true }))
+  const installFixture = makeCleanInstallFixture()
   const globalDir = join(bunInstall, 'install', 'global')
   mkdirSync(globalDir, { recursive: true })
   writeFileSync(
@@ -261,10 +254,10 @@ test('install script repairs stale duplicate Bun global entries', (t) => {
   )
 })
 
-test('install script serializes each Bun global mutation across checkouts', async (t) => {
+describe('install script serializes each Bun global mutation across checkouts', () => {
   for (const blockedOperation of ['remove', 'install']) {
-    await t.test(`blocks a second installer during Bun ${blockedOperation}`, async (t) => {
-      const harness = makeInstallerHarness(t)
+    test(`blocks a second installer during Bun ${blockedOperation}`, async () => {
+      const harness = makeInstallerHarness()
       const first = startInstaller(
         harness.firstFixture,
         harness.env('first', { DAKAR_TEST_BLOCK_OPERATION: blockedOperation }),
@@ -308,8 +301,8 @@ test('install script serializes each Bun global mutation across checkouts', asyn
   }
 })
 
-test('install script releases its lock after a failed dependency restoration', async (t) => {
-  const harness = makeInstallerHarness(t)
+test('install script releases its lock after a failed dependency restoration', async () => {
+  const harness = makeInstallerHarness()
   const installer = startInstaller(
     harness.firstFixture,
     harness.env('first', { DAKAR_TEST_NPM_EXIT_CODE: '17' }),
@@ -320,10 +313,10 @@ test('install script releases its lock after a failed dependency restoration', a
   assert.equal(existsSync(harness.lockDir), false)
 })
 
-test('install script releases its own lock after handled signals', async (t) => {
+describe('install script releases its own lock after handled signals', () => {
   for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
-    await t.test(signal, async (t) => {
-      const harness = makeInstallerHarness(t)
+    test(signal, async () => {
+      const harness = makeInstallerHarness()
       const installer = startInstaller(
         harness.firstFixture,
         harness.env('first', { DAKAR_TEST_BLOCK_OPERATION: 'remove' }),
@@ -346,10 +339,10 @@ test('install script releases its own lock after handled signals', async (t) => 
   }
 })
 
-test('cancelling a waiting installer preserves another installer lock', async (t) => {
+describe('cancelling a waiting installer preserves another installer lock', () => {
   for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
-    await t.test(signal, async (t) => {
-      const harness = makeInstallerHarness(t)
+    test(signal, async () => {
+      const harness = makeInstallerHarness()
       const holder = startInstaller(
         harness.firstFixture,
         harness.env('first', { DAKAR_TEST_BLOCK_OPERATION: 'remove' }),
@@ -380,8 +373,8 @@ test('cancelling a waiting installer preserves another installer lock', async (t
   }
 })
 
-test('install script times out without reclaiming another installer lock', async (t) => {
-  const harness = makeInstallerHarness(t)
+test('install script times out without reclaiming another installer lock', async () => {
+  const harness = makeInstallerHarness()
   mkdirSync(harness.lockDir)
   const installer = startInstaller(
     harness.firstFixture,
@@ -398,10 +391,10 @@ test('install script times out without reclaiming another installer lock', async
   assert.equal(existsSync(harness.lockDir), true)
 })
 
-test('install script rejects invalid lock-wait limits before mutation', async (t) => {
+describe('install script rejects invalid lock-wait limits before mutation', () => {
   for (const lockWaitLimit of ['0', '01', '10seconds']) {
-    await t.test(lockWaitLimit, async (t) => {
-      const harness = makeInstallerHarness(t)
+    test(lockWaitLimit, async () => {
+      const harness = makeInstallerHarness()
       const installer = startInstaller(
         harness.firstFixture,
         harness.env('first', { DAKAR_INSTALL_LOCK_WAIT_SECONDS: lockWaitLimit }),
@@ -415,10 +408,10 @@ test('install script rejects invalid lock-wait limits before mutation', async (t
   }
 })
 
-test('install script reports an unavailable Bun global lock path', (t) => {
-  const installFixture = makeCleanInstallFixture(t)
+test('install script reports an unavailable Bun global lock path', () => {
+  const installFixture = makeCleanInstallFixture()
   const toolDir = mkdtempSync(join(tmpdir(), 'dakar-install-tools-'))
-  t.after(() => rmSync(toolDir, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(toolDir, { recursive: true, force: true }))
   const unavailableBunInstall = join(toolDir, 'not-a-directory')
   const npmMarker = join(toolDir, 'npm-invoked')
   writeFileSync(unavailableBunInstall, '')
@@ -452,9 +445,9 @@ esac
   assert.equal(existsSync(npmMarker), false, 'npm must not run when lock acquisition fails')
 })
 
-test('install script stops before installation when npm is unavailable', (t) => {
+test('install script stops before installation when npm is unavailable', () => {
   const toolDir = mkdtempSync(join(tmpdir(), 'dakar-install-tools-'))
-  t.after(() => rmSync(toolDir, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(toolDir, { recursive: true, force: true }))
   const realDirname = resolvePathUtility('dirname', process.env.PATH ?? '')
   const installMarker = join(toolDir, 'bun-invoked')
   writeFileSync(join(toolDir, 'bun'), `#!/bin/sh\n: > '${installMarker}'\n`)

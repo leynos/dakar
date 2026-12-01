@@ -6,7 +6,7 @@
  * planner fails closed instead of silently dropping work.
  */
 
-import test from 'node:test'
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 

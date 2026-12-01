@@ -8,7 +8,8 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test from 'node:test'
+import { describe, onTestFinished, test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
 
 import { repoRoot, cliPath, runCli, spawnCli, spawnCliSync as spawnSync, setUpRecordRepo, writePreparedEchoOdw } from './cli-test-support.mjs'
@@ -58,15 +59,15 @@ test('CLI skips the review without invoking ODW when nothing is unreviewed', () 
   assert.equal(existsSync(join(stateRoot, 'reviews.toml')), false)
 })
 
-test('the published branch-review command prepares the selected base', (t) => {
+test('the published branch-review command prepares the selected base', () => {
   const examples = loadTestedExamples()
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const toolDirectory = join(tempRoot, 'bin')
   mkdirSync(toolDirectory)
   execFileSync('git', ['-C', targetRepo, 'update-ref', 'refs/remotes/origin/main', base])
   const cliShim = join(toolDirectory, 'dakar-review')
-  writeFileSync(cliShim, `#!/bin/sh\nexec '${process.execPath}' '${cliPath}' "$@"\n`)
+  writeFileSync(cliShim, `#!/bin/sh\nexec '${NODE_BIN}' '${cliPath}' "$@"\n`)
   chmodSync(cliShim, 0o755)
   writePreparedEchoOdw(join(toolDirectory, 'odw'), { captureArgs: true })
 
@@ -140,7 +141,7 @@ test('CLI fails with a prepare envelope without invoking ODW when refs are inval
   chmodSync(fakeOdw, 0o755)
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [
       cliPath,
       '--repo-root', targetRepo,
@@ -185,7 +186,7 @@ pre_merge_checks:
   chmodSync(fakeOdw, 0o755)
 
   const completed = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [
       cliPath,
       '--repo-root', targetRepo,
@@ -226,7 +227,7 @@ pre_merge_checks:
   writePreparedEchoOdw(fakeOdw, { bodyPrefix: `appendFileSync('${marker}', 'yes')` })
 
   const completed = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath,
       '--repo-root', targetRepo,
       '--base', base,
@@ -244,11 +245,11 @@ pre_merge_checks:
   assert.equal(existsSync(marker), false, 'ODW must not run after a trusted-base lookup failure')
 })
 
-test('repository-local gate policy executes the trusted base version for root, nested, and dot-prefixed names', async (t) => {
+describe('repository-local gate policy executes the trusted base version for root, nested, and dot-prefixed names', () => {
   for (const name of ['gates.yaml', 'nested/gates.yaml', '..policy.yaml']) {
-    await t.test(name, (subtest) => {
+    test(name, () => {
       const { tempRoot, targetRepo } = setUpRecordRepo()
-      subtest.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+      onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
       const config = join(targetRepo, name)
       mkdirSync(join(config, '..'), { recursive: true })
       const baseMarker = join(tempRoot, 'base-gate-ran')
@@ -275,9 +276,9 @@ test('repository-local gate policy executes the trusted base version for root, n
   }
 })
 
-test('an external sibling configuration stays disk-backed even when its directory shares the repository prefix', (t) => {
+test('an external sibling configuration stays disk-backed even when its directory shares the repository prefix', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const sibling = `${targetRepo}-peer`
   mkdirSync(sibling)
   const marker = join(tempRoot, 'external-gate-ran')
@@ -310,7 +311,7 @@ process.stdout.write(JSON.stringify({ ok: true, verdict: 'pass', findings: [], r
   chmodSync(fakeOdw, 0o755)
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--repo-root', targetRepo, '--base', base, '--state-root', stateRoot, '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs')],
     { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )

@@ -5,7 +5,7 @@
  */
 
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import fc from 'fast-check'
 
 import { pollOdwResult } from '../scripts/odw-result-poll.mjs'

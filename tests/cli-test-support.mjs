@@ -4,6 +4,8 @@
  * @module
  */
 
+import { onTestFinished } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -26,7 +28,7 @@ export function contextWarmupEvents(stderr) {
 
 /** Executes the authored CLI and captures its final stdout. */
 export function runCli(args, options = {}) {
-  return execFileSync(process.execPath, [cliPath, ...args], {
+  return execFileSync(NODE_BIN, [cliPath, ...args], {
     cwd: repoRoot,
     env: { ...process.env, DAKAR_SKIP_CONTEXT_WARMUP: '1', ...options.env },
     encoding: 'utf8',
@@ -36,7 +38,7 @@ export function runCli(args, options = {}) {
 
 /** Spawns the CLI with context warm-up disabled and both output streams captured. */
 export function spawnCli(args, env = {}) {
-  return spawnSync(process.execPath, [cliPath, ...args], {
+  return spawnSync(NODE_BIN, [cliPath, ...args], {
     cwd: repoRoot,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -233,9 +235,9 @@ process.stdout.write(JSON.stringify(result))
 }
 
 /** Creates a committed AGENTS.md fixture and an ODW that captures workflow args. */
-export function setUpAgentInstructionRepo(t, content) {
+export function setUpAgentInstructionRepo(content) {
   const tempRoot = mkdtempSync(join(tmpdir(), 'dakar-agent-instructions-'))
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const targetRepo = join(tempRoot, 'repo')
   mkdirSync(targetRepo, { recursive: true })
   execFileSync('git', ['-C', targetRepo, 'init', '-b', 'main'])

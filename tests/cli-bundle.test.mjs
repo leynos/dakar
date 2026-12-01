@@ -9,17 +9,18 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test from 'node:test'
+import { onTestFinished, test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import { repoRoot, setUpRecordRepo, spawnCliSync as spawnSync, writePreparedEchoOdw } from './cli-test-support.mjs'
 
-test('the shipped CLI bundle forwards prepared workflow arguments and records the result', (t) => {
+test('the shipped CLI bundle forwards prepared workflow arguments and records the result', () => {
   const { tempRoot, targetRepo, base, head } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   execFileSync('git', ['-C', targetRepo, 'remote', 'add', 'origin', 'https://github.com/owner/repository.git'])
   const fakeOdw = join(tempRoot, 'odw.mjs')
   writePreparedEchoOdw(fakeOdw, { captureArgs: true })
   const stateRoot = join(tempRoot, 'state')
-  const result = spawnSync(process.execPath, [
+  const result = spawnSync(NODE_BIN, [
     join(repoRoot, 'bin', 'dakar-review.bundle.mjs'), '--repo-root', targetRepo,
     '--base', base, '--state-root', stateRoot, '--odw-bin', fakeOdw,
     '--runs-root', join(tempRoot, 'runs'), '--luna-reasoning', 'medium',
@@ -41,12 +42,12 @@ test('the shipped CLI bundle forwards prepared workflow arguments and records th
 
 /** Runs the real CLI build script against isolated authored source and output. */
 function runFixtureBuild(script, args = []) {
-  return spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: process.env })
+  return spawnSync(NODE_BIN, [script, ...args], { encoding: 'utf8', env: process.env })
 }
 
-test('CLI build writes an executable bundle and freshness rejects stale or missing output', (t) => {
+test('CLI build writes an executable bundle and freshness rejects stale or missing output', () => {
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'dakar-cli-build-'))
-  t.after(() => rmSync(fixtureRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(fixtureRoot, { recursive: true, force: true }))
   mkdirSync(join(fixtureRoot, 'scripts'))
   mkdirSync(join(fixtureRoot, 'bin'))
   symlinkSync(join(repoRoot, 'node_modules'), join(fixtureRoot, 'node_modules'), 'dir')

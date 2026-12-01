@@ -6,7 +6,8 @@
 
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import test from 'node:test'
+import { onTestFinished, test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
 
 import { repoRoot, cliPath, spawnCli, spawnCliSync as spawnSync, setUpRecordRepo, writePreparedEchoOdw } from './cli-test-support.mjs'
@@ -26,15 +27,14 @@ function pollEvent(stderr) {
  * always records the usage-log path it was given, and can append one usage
  * record to it first.
  *
- * @param {object} t - the test context, used to clean up the fixture.
  * @param {string} payload - exact text the fake `result` command writes.
  * @param {object} [options] - fixture options.
  * @param {boolean} [options.reportUsage] - append one usage record before answering.
  * @returns {{ completed: object, capturePath: string }} the CLI spawn result and the captured usage-log path file.
  */
-function runZeroExitResult(t, payload, { reportUsage = false } = {}) {
+function runZeroExitResult(payload, { reportUsage = false } = {}) {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   const capturePath = join(tempRoot, 'usage-log-path')
   writeFileSync(fakeOdw, `#!/usr/bin/env node
@@ -84,9 +84,9 @@ function assertInvalidOutput(completed, { error, reason }) {
     'the failure envelope reports the same failure count as the event')
 }
 
-test('a hung log follow still fetches and records the completed result', (t) => {
+test('a hung log follow still fetches and records the completed result', () => {
   const { tempRoot, targetRepo, base, head } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const stateRoot = join(tempRoot, 'trusted-state')
   const fakeOdw = join(tempRoot, 'odw.mjs')
   const traceCapture = join(tempRoot, 'traceparent')
@@ -127,7 +127,7 @@ if (mode === 'run') {
   chmodSync(fakeOdw, 0o755)
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--repo-root', targetRepo, '--base', base, '--state-root', stateRoot,
      '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs'), '--telemetry', '--timeout', '1'],
     { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -146,9 +146,9 @@ if (mode === 'run') {
   assert.equal(traceId, traceLink.traceId, 'the ODW run ID is linked to the propagated trace')
   assert.match(traceLink.runId, /^20260719-000000-/u, 'the trace link identifies the launched ODW run')
 })
-test('a failed grace fetch reports the result error in the log envelope', (t) => {
+test('a failed grace fetch reports the result error in the log envelope', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   writeFileSync(
     fakeOdw,
@@ -167,7 +167,7 @@ if (mode === 'run') {
   chmodSync(fakeOdw, 0o755)
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--repo-root', targetRepo, '--base', base,
      '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs'), '--telemetry', '--timeout', '1'],
     { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
@@ -189,9 +189,9 @@ if (mode === 'run') {
     'the failure envelope carries the attempt count')
 })
 
-test('a timed-out log follow polls again when its first result fetch is unavailable', (t) => {
+test('a timed-out log follow polls again when its first result fetch is unavailable', () => {
   const { tempRoot, targetRepo, base, head } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   const preparedPath = join(tempRoot, 'prepared.json')
   const resultCallsPath = join(tempRoot, 'result-calls')
@@ -236,9 +236,9 @@ if (values[0] === 'run') {
   assert.equal(poll.category, 'none')
 })
 
-test('a non-timeout log failure warns and still fetches a successful result', (t) => {
+test('a non-timeout log failure warns and still fetches a successful result', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   writeFileSync(fakeOdw, `#!/usr/bin/env node
 const mode = process.argv[2]
@@ -254,9 +254,9 @@ if (mode === 'result') process.stdout.write(JSON.stringify({ ok: true, recordWit
   assert.equal(JSON.parse(completed.stdout).ok, true)
 })
 
-test('a normal log exit with failed result retrieval reports the odw-result envelope', (t) => {
+test('a normal log exit with failed result retrieval reports the odw-result envelope', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   writeFileSync(fakeOdw, `#!/usr/bin/env node
 const mode = process.argv[2]
@@ -281,9 +281,9 @@ if (mode === 'result') { process.stderr.write('result fetch failed\\n'); process
     'the failure envelope reports the same attempt count as the event')
 })
 
-test('a missing ODW executable during result retrieval reports the spawn error', (t) => {
+test('a missing ODW executable during result retrieval reports the spawn error', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   writeFileSync(fakeOdw, `#!/usr/bin/env node
 import { unlinkSync } from 'node:fs'
@@ -306,9 +306,9 @@ if (mode === 'logs') unlinkSync(process.argv[1])
   assert.equal(poll.failures, poll.attempts)
 })
 
-test('a result process terminated by a signal reports the terminated category', (t) => {
+test('a result process terminated by a signal reports the terminated category', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const fakeOdw = join(tempRoot, 'odw.mjs')
   writeFileSync(fakeOdw, `#!/usr/bin/env node
 const mode = process.argv[2]
@@ -333,40 +333,40 @@ if (mode === 'result') process.kill(process.pid, 'SIGTERM')
     'the failure envelope carries the same elapsed time as the event')
 })
 
-test('a zero-exit result with malformed JSON reports one failed outcome', (t) => {
-  const { completed } = runZeroExitResult(t, 'this is not the result JSON\n')
+test('a zero-exit result with malformed JSON reports one failed outcome', () => {
+  const { completed } = runZeroExitResult('this is not the result JSON\n')
   assertInvalidOutput(completed, {
     error: /"error":\s*"invalid ODW result:/u,
     reason: 'malformed JSON',
   })
 })
 
-test('a zero-exit result without a boolean ok reports one failed outcome', (t) => {
-  const { completed } = runZeroExitResult(t, '{}\n')
+test('a zero-exit result without a boolean ok reports one failed outcome', () => {
+  const { completed } = runZeroExitResult('{}\n')
   assertInvalidOutput(completed, {
     error: /"error":\s*"invalid ODW result: ODW result must contain a boolean/u,
     reason: 'shapeless',
   })
 })
 
-test('a zero-exit result with a non-boolean ok reports one failed outcome', (t) => {
-  const { completed } = runZeroExitResult(t, '{"ok":"false"}\n')
+test('a zero-exit result with a non-boolean ok reports one failed outcome', () => {
+  const { completed } = runZeroExitResult('{"ok":"false"}\n')
   assertInvalidOutput(completed, {
     error: /"error":\s*"invalid ODW result: ODW result must contain a boolean/u,
     reason: 'non-boolean verdict',
   })
 })
 
-test('a raw result without a boolean verdict is rejected before finalisation', (t) => {
-  const { completed } = runZeroExitResult(t, '{"recordInput":123}\n')
+test('a raw result without a boolean verdict is rejected before finalisation', () => {
+  const { completed } = runZeroExitResult('{"recordInput":123}\n')
   assertInvalidOutput(completed, {
     error: /"error":\s*"invalid ODW result: ODW result must contain a boolean/u,
     reason: 'verdictless',
   })
 })
 
-test('a rejected result leaves the reported-usage log intact', (t) => {
-  const { completed, capturePath } = runZeroExitResult(t, '{}\n', { reportUsage: true })
+test('a rejected result leaves the reported-usage log intact', () => {
+  const { completed, capturePath } = runZeroExitResult('{}\n', { reportUsage: true })
   assertInvalidOutput(completed, {
     error: /"error":\s*"invalid ODW result: ODW result must contain a boolean/u,
     reason: 'shapeless',
@@ -376,16 +376,16 @@ test('a rejected result leaves the reported-usage log intact', (t) => {
     'the only reported-usage channel must survive a rejected result')
 })
 
-test('an outer timeout below the retry worst case warns on stderr', (t) => {
+test('an outer timeout below the retry worst case warns on stderr', () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
-  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(tempRoot, { recursive: true, force: true }))
   const stateRoot = join(tempRoot, 'trusted-state')
   const fakeOdw = join(tempRoot, 'odw.mjs')
   writePreparedEchoOdw(fakeOdw)
   chmodSync(fakeOdw, 0o755)
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--repo-root', targetRepo, '--base', base, '--state-root', stateRoot,
      '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs'), '--timeout', '600'],
     { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },

@@ -1,0 +1,67 @@
+/**
+ * Guard the repository's test-runner contract.
+ *
+ * Tests run with `bun test` and use the `bun:test` API. Child processes that
+ * exercise Dakar's own programs run under Node, the runtime those programs
+ * ship for, through `tests/helpers/node-runtime.mjs`.
+ *
+ * @module
+ */
+
+import { describe, expect, test } from 'bun:test'
+import { spawnSync } from 'node:child_process'
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
+
+const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const testsRoot = path.join(repoRoot, 'tests')
+const packageJson = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'))
+
+/**
+ * List the JavaScript modules under `tests/`, recursively.
+ *
+ * @param {string} directory - Directory to scan.
+ * @returns {string[]} absolute module paths.
+ */
+function testModules(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = path.join(directory, entry.name)
+    if (entry.isDirectory()) return testModules(entryPath)
+    return entry.name.endsWith('.mjs') ? [entryPath] : []
+  })
+}
+
+const modules = testModules(testsRoot)
+
+describe('package scripts run the suite with bun test', () => {
+  for (const name of ['test', 'test:state', 'test:cli']) {
+    test(name, () => {
+      expect(packageJson.scripts[name]).toStartWith('bun test ')
+    })
+  }
+})
+
+test('no test module uses the node:test runner API', () => {
+  const offenders = modules.filter((file) => /from ['"]node:test['"]/u.test(readFileSync(file, 'utf8')))
+  expect(offenders.map((file) => path.relative(repoRoot, file))).toEqual([])
+})
+
+test('no test module launches child processes with process.execPath', () => {
+  // The launcher helper may consult the current executable, but only to
+  // detect that it already runs under Node; this guard names the property.
+  const exempt = new Set([path.join(testsRoot, 'helpers', 'node-runtime.mjs'), fileURLToPath(import.meta.url)])
+  const offenders = modules.filter(
+    (file) => !exempt.has(file) && readFileSync(file, 'utf8').includes('process.execPath'),
+  )
+  expect(offenders.map((file) => path.relative(repoRoot, file))).toEqual([])
+})
+
+test('NODE_BIN resolves a Node executable rather than Bun', () => {
+  const result = spawnSync(NODE_BIN, ['-p', 'process.release.name + " " + Boolean(process.versions.bun)'], {
+    encoding: 'utf8',
+  })
+  expect(result.status).toBe(0)
+  expect(result.stdout.trim()).toBe('node false')
+})

@@ -8,7 +8,8 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test from 'node:test'
+import { describe, onTestFinished, test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
 
 import { repoRoot, cliPath, runCli, spawnCli, spawnCliSync as spawnSync, loadCliArgumentParser, setUpCaptureRepo, setUpAgentInstructionRepo } from './cli-test-support.mjs'
@@ -176,7 +177,7 @@ const args = process.argv.slice(2)
   chmodSync(fakeGit, 0o755)
 
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--dry-run', '--repo-root', targetRepo, '--base', 'HEAD', '--runs-root', runsRoot, '--odw-bin', fakeOdw],
     {
       cwd: repoRoot,
@@ -242,7 +243,7 @@ test('malformed or invalid supported YAML fails before ODW invocation', () => {
     chmodSync(fakeOdw, 0o755)
 
     const completed = spawnSync(
-      process.execPath,
+      NODE_BIN,
       [cliPath, '--repo-root', tempRoot, '--config', config, '--odw-bin', fakeOdw, '--dry-run'],
       { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     )
@@ -257,7 +258,7 @@ test('malformed or invalid supported YAML fails before ODW invocation', () => {
 
 test('CLI rejects a non-numeric value for a numeric review-tuning flag', () => {
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--dry-run', '--repo-root', repoRoot, '--budget-gbp', 'not-a-number'],
     { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )
@@ -268,9 +269,9 @@ test('CLI rejects a non-numeric value for a numeric review-tuning flag', () => {
   assert.match(error.error, /--budget-gbp must be a number/u)
 })
 
-test('CLI parser preserves empty, inline, repeated, and negative option values', (t) => {
+test('CLI parser preserves empty, inline, repeated, and negative option values', () => {
   const { targetRepo, runsRoot, xdgConfig, fakeOdw } = setUpCaptureRepo('args')
-  t.after(() => {
+  onTestFinished(() => {
     rmSync(targetRepo, { recursive: true, force: true })
     rmSync(runsRoot, { recursive: true, force: true })
     rmSync(xdgConfig, { recursive: true, force: true })
@@ -299,7 +300,7 @@ test('CLI parser preserves empty, inline, repeated, and negative option values',
   assert.equal(emptyNumber.maxTasks, 3, 'inline values leave subsequent option tokens unconsumed')
 })
 
-test('CLI parser reports structured errors with existing precedence', async (t) => {
+describe('CLI parser reports structured errors with existing precedence', () => {
   const cases = [
     { name: 'empty option-like argument is positional', args: ['unexpected'], error: 'unexpected positional argument: unexpected' },
     { name: 'unknown option', args: ['--not-real'], error: 'unknown option: --not-real' },
@@ -316,7 +317,7 @@ test('CLI parser reports structured errors with existing precedence', async (t) 
   ]
 
   for (const scenario of cases) {
-    await t.test(scenario.name, () => {
+    test(scenario.name, () => {
       const result = spawnCli(scenario.args)
       const error = JSON.parse(result.stderr)
 
@@ -374,7 +375,7 @@ test('CLI telemetry streams ODW progress to stderr and keeps stdout JSON', () =>
   const runsRoot = mkdtempSync(join(tmpdir(), 'dakar-cli-runs-'))
   const xdgConfig = mkdtempSync(join(tmpdir(), 'dakar-empty-xdg-config-'))
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [
       cliPath,
       '--dry-run',
@@ -436,7 +437,7 @@ test('CLI uses user config when repository config is absent', () => {
 
 test('CLI rejects missing explicit config paths before ODW starts', () => {
   const result = spawnSync(
-    process.execPath,
+    NODE_BIN,
     [cliPath, '--dry-run', '--repo-root', repoRoot, '--config', 'does-not-exist.yaml'],
     {
       cwd: repoRoot,
@@ -493,8 +494,8 @@ process.stdout.write(JSON.stringify({ ok: true, agentInstructions: input.agentIn
   assert.doesNotMatch(result.agentInstructions.content, /Mutable marker/u)
 })
 
-test('CLI omits agentInstructions when the trusted commit has no AGENTS.md', (t) => {
-  const { targetRepo, fakeOdw, runsRoot } = setUpAgentInstructionRepo(t)
+test('CLI omits agentInstructions when the trusted commit has no AGENTS.md', () => {
+  const { targetRepo, fakeOdw, runsRoot } = setUpAgentInstructionRepo()
   const result = JSON.parse(runCli([
     '--dry-run', '--repo-root', targetRepo, '--base', 'HEAD', '--runs-root', runsRoot,
     '--timeout', '20', '--odw-bin', fakeOdw,
@@ -504,12 +505,12 @@ test('CLI omits agentInstructions when the trusted commit has no AGENTS.md', (t)
   assert.equal('agentInstructions' in result.receivedArgs, false, 'absent trusted instructions are omitted from workflow args')
 })
 
-test('CLI applies the trusted AGENTS.md truncation limit exactly', (t) => {
+test('CLI applies the trusted AGENTS.md truncation limit exactly', () => {
   for (const [label, length, truncated] of [
     ['at the limit', 24_000, false],
     ['above the limit', 24_001, true],
   ]) {
-    const { targetRepo, fakeOdw, runsRoot } = setUpAgentInstructionRepo(t, 'x'.repeat(length))
+    const { targetRepo, fakeOdw, runsRoot } = setUpAgentInstructionRepo('x'.repeat(length))
     const result = JSON.parse(runCli([
       '--dry-run', '--repo-root', targetRepo, '--base', 'HEAD', '--runs-root', runsRoot,
       '--timeout', '20', '--odw-bin', fakeOdw,
@@ -521,11 +522,11 @@ test('CLI applies the trusted AGENTS.md truncation limit exactly', (t) => {
   }
 })
 
-test('CLI preserves trusted-instruction Git failure diagnostics', async (t) => {
+describe('CLI preserves trusted-instruction Git failure diagnostics', () => {
   for (const operation of ['ls-tree', 'show']) {
     for (const emptyStderr of [false, true]) {
-      await t.test(`${operation} failure${emptyStderr ? ' with empty stderr' : ''}`, (subtest) => {
-        const { targetRepo, fakeOdw, runsRoot, tempRoot } = setUpAgentInstructionRepo(subtest, 'trusted instructions\n')
+      test(`${operation} failure${emptyStderr ? ' with empty stderr' : ''}`, () => {
+        const { targetRepo, fakeOdw, runsRoot, tempRoot } = setUpAgentInstructionRepo('trusted instructions\n')
         const toolDir = join(tempRoot, 'git-bin')
         mkdirSync(toolDir)
         writeFileSync(join(toolDir, 'git'), `#!/bin/sh
@@ -542,7 +543,7 @@ fi
 exec "$DAKAR_TEST_REAL_GIT" "$@"
 `)
         chmodSync(join(toolDir, 'git'), 0o755)
-        const result = spawnSync(process.execPath, [
+        const result = spawnSync(NODE_BIN, [
           cliPath, '--dry-run', '--repo-root', targetRepo, '--base', 'HEAD', '--runs-root', runsRoot,
           '--timeout', '20', '--odw-bin', fakeOdw,
         ], {
@@ -665,7 +666,7 @@ test('CLI fails closed when the trusted instruction base is invalid', () => {
   execFileSync('git', ['-C', targetRepo, 'config', 'user.name', 'Dakar test'])
   execFileSync('git', ['-C', targetRepo, 'config', 'user.email', 'dakar@example.invalid'])
   execFileSync('git', ['-C', targetRepo, 'commit', '--allow-empty', '-m', 'initial'])
-  const result = spawnSync(process.execPath, [cliPath, '--dry-run', '--repo-root', targetRepo,
+  const result = spawnSync(NODE_BIN, [cliPath, '--dry-run', '--repo-root', targetRepo,
     '--base', 'missing-base', '--runs-root', runsRoot, '--timeout', '20'], {
     cwd: repoRoot,
     encoding: 'utf8',
@@ -680,7 +681,7 @@ test('CLI fails closed when the trusted instruction base is invalid', () => {
 test('CLI surfaces git failures while loading trusted instructions', () => {
   const targetRepo = mkdtempSync(join(tmpdir(), 'dakar-agents-not-git-'))
   const runsRoot = mkdtempSync(join(tmpdir(), 'dakar-cli-runs-'))
-  const result = spawnSync(process.execPath, [cliPath, '--dry-run', '--repo-root', targetRepo,
+  const result = spawnSync(NODE_BIN, [cliPath, '--dry-run', '--repo-root', targetRepo,
     '--base', 'HEAD', '--runs-root', runsRoot, '--timeout', '20'], {
     cwd: repoRoot,
     encoding: 'utf8',

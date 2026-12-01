@@ -25,8 +25,25 @@ make check
 ```
 
 This gate checks formatting, Biome and Oxlint, Markdown lint, TypeScript and
-JavaScript syntax, documentation, workflow and CLI freshness, ODW dry-run, Node
-tests, spelling, and Mermaid diagrams.
+JavaScript syntax, documentation, workflow and CLI freshness, ODW dry-run, the
+`bun test` suite, spelling, and Mermaid diagrams.
+
+Tests run with Bun 1.4.4, the version CI pins. `make test` runs `npm test`,
+whose script is `bun test --timeout=120000 tests/`. Every suite imports its
+runner API (`describe`, `test`, `onTestFinished`, `test.skipIf`) from
+`bun:test`; assertions use `node:assert/strict` or `expect`. Do not use
+`node:test` or `node --test`: `tests/test-runtime.test.mjs` rejects both and
+checks the package scripts. The explicit timeout replaces Bun's 5,000 ms
+default, which the bundle, installer, and telemetry tests exceed.
+
+Two Bun behaviours shape new tests. First, `process.execPath` is Bun under
+`bun test`, but the CLI, repository scripts, and Node-based tools ship for
+Node. Launch them with `NODE_BIN` from `tests/helpers/node-runtime.mjs`, which
+uses `DAKAR_TEST_NODE` when set and otherwise the first `node` on `PATH`.
+Second, `bun test` runs every file in one process, so a test must undo any
+change it makes to process-wide state such as `process.env` or the working
+directory. Register cleanup with `onTestFinished()`; helpers that create
+temporary repositories call it themselves.
 
 The lint stage runs `make docs-check`, which invokes `npm run docs:check`. That
 script runs `npm run docs:examples:check` before TypeDoc. The example gate
@@ -69,8 +86,8 @@ Use focused commands while iterating:
 
 ```bash
 npm run test:cli
-node --test tests/review-state.test.mjs
-node --test tests/workflow-dry-run.test.mjs
+bun test --timeout=120000 tests/review-state.test.mjs
+bun test --timeout=120000 tests/workflow-dry-run.test.mjs
 npm run odw:dry-run
 ```
 

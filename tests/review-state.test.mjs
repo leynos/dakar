@@ -10,7 +10,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import test from 'node:test'
+import { test } from 'bun:test'
+import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
 
 import { appendReview, prepare, resolveReachableHead } from '../scripts/review-state.mjs'
@@ -196,7 +197,7 @@ test('CLI parser rejects missing option values', () => {
   const repo = createRepo()
   assert.throws(
     () =>
-      execFileSync(process.execPath, [resolve('scripts/review-state.mjs'), 'prepare', '--repo-root', repo, '--base'], {
+      execFileSync(NODE_BIN, [resolve('scripts/review-state.mjs'), 'prepare', '--repo-root', repo, '--base'], {
         cwd: resolve(new URL('..', import.meta.url).pathname),
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
