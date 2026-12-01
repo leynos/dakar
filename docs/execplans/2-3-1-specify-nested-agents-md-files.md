@@ -399,10 +399,14 @@ excluded from these budgets.
   batch reads through the reader's observation hook; a framing test covers many
   small and one large blob in SHA-1 and SHA-256 repositories; and the ADR,
   user's guide, and developer's guide qualify the retrieval path at the point
-  of use. A tolerance review then measured 2,778 net code lines against the
-  2,500 limit; non-required private documentation and blank lines were removed
-  without deleting a test or a required public doc block, and the code is now
-  2,480 net lines, inside the limit.
+  of use. The refreshed pre-merge rows then required one Git reader created at
+  the composition root and root admission and diagnostics owned by the policy
+  (`rootInstructionEntry`, `resolveRootInstructions`), leaving the adapter to
+  read bytes and the CLI to consume the report. A tolerance review then
+  measured 2,778 net code lines against the 2,500 limit; non-required private
+  documentation and blank lines were removed without deleting a test or a
+  required public doc block, and the code is now 2,480 net lines, inside the
+  limit.
 - [x] (2026-12-01) Seeded fault D recorded: removing the diagnostic sort makes
   both the permutation-determinism property and the sorted-diagnostics property
   fail, and restoring the sort returns 10 passing properties.
