@@ -205,13 +205,13 @@ export function createGitReader(repoRoot, options = {}) {
     },
     changedPaths(base, head) {
       const failure = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: 'git diff failed' }
-      const args = ['diff', '--no-renames', '--name-only', '-z', base, head]
+      const args = ['diff', '--no-relative', '--no-renames', '--name-only', '-z', base, head]
       const output = runGit(repoRoot, args, failure, { timeoutMs, maxBuffer: LIST_MAX_BUFFER })
       return output.split('\u0000').filter((path) => path !== '')
     },
     renames(base, head) {
       const failure = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: 'git diff failed' }
-      const args = ['diff', '--name-status', '-z', '-M', base, head]
+      const args = ['diff', '--no-relative', '--name-status', '-z', '-M', base, head]
       const output = runGit(repoRoot, args, failure, { timeoutMs, maxBuffer: LIST_MAX_BUFFER })
       const records = output.split('\u0000')
       const renames = []

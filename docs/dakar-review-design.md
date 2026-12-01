@@ -543,13 +543,12 @@ discards remain only at the CLI compatibility/debug boundary.
   closed with the existing prefixes (`cannot resolve trusted review base <ref>`,
   `cannot inspect <sha>:AGENTS.md`, `cannot read <sha>:AGENTS.md`) and records
   nothing.
-- An individual instruction entry is a symbolic link, a non-blob, over 4 MiB,
-  invalid UTF-8, a case variant, or is changed by the reviewed range: the run
-  continues with the trusted text or without that file, and one instruction
-  diagnostic records the code and path. `content-truncated` records truncation
-  at 24,000 UTF-16 code units. A changed path that cannot be parsed keeps the
-  root chain and is counted under `path-unresolvable`; a rename between
-  different chains records `path-scope-changed`.
+- The root loader reports a symbolic link, a non-blob, an entry over 4 MiB,
+  invalid UTF-8, a case variant, or a truncated root file as one stderr warning
+  per entry and continues with the trusted text or without that file. The full
+  instruction-scope diagnostic set (`range-instruction-changed`,
+  `path-scope-changed`, `path-unresolvable`, and the nested-entry codes) is the
+  2.3.2 contract; until then the CLI emits only the root diagnostics.
 - The audit does not return a valid verdict for every candidate: the
   workflow fails closed with `stage: "audit"` so nothing is recorded.
 - The CLI's own append to review history fails: the result carries

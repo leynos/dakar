@@ -226,12 +226,10 @@ function compareIndexLists(left: readonly number[], right: readonly number[]): n
   }
   return left.length - right.length
 }
-
 /** Compare two index lists for exact equality. */
 function sameIndexList(left: readonly number[], right: readonly number[]): boolean {
   return compareIndexLists(left, right) === 0
 }
-
 /** Compare files by directory depth and then path. */
 function compareFiles(left: InstructionFile, right: InstructionFile): number {
   const difference = left.scope.segments.length - right.scope.segments.length
@@ -239,7 +237,6 @@ function compareFiles(left: InstructionFile, right: InstructionFile): number {
   if (left.path < right.path) return -1
   return left.path > right.path ? 1 : 0
 }
-
 /** Compare diagnostics by code, then path, then count, by code unit. */
 function compareDiagnostics(left: InstructionDiagnostic, right: InstructionDiagnostic): number {
   if (left.code !== right.code) return left.code < right.code ? -1 : 1
@@ -248,7 +245,6 @@ function compareDiagnostics(left: InstructionDiagnostic, right: InstructionDiagn
   if (leftPath !== rightPath) return leftPath < rightPath ? -1 : 1
   return (left.count ?? 0) - (right.count ?? 0)
 }
-
 /**
  * Compute the directories the adapter must list for these changes.
  *
@@ -277,7 +273,6 @@ export function instructionDirectories(changes: ChangeSet): InstructionDirectori
   }
   return { directories: Object.freeze([...directories].toSorted()), unresolvable: malformed.size }
 }
-
 /**
  * Classify listed tree entries into instruction files to read and diagnostics.
  *
@@ -303,7 +298,6 @@ export function classifyTreeEntries(entries: readonly TreeEntry[]): TreeEntryCla
   }
   return { accepted: Object.freeze(accepted), diagnostics: Object.freeze(diagnostics) }
 }
-
 /**
  * Decode a trusted instruction blob into retained text.
  *
@@ -331,7 +325,6 @@ export function decodeInstructionContent(bytes: Uint8Array): DecodedInstructionC
     invalidUtf8,
   }
 }
-
 /** Collect every distinct changed path mentioned by the change set. */
 function allChangedPaths(changes: ChangeSet): readonly string[] {
   const paths = new Set<string>(changes.paths)
@@ -341,7 +334,6 @@ function allChangedPaths(changes: ChangeSet): readonly string[] {
   }
   return [...paths]
 }
-
 /** Deduplicate diagnostics by code, path, and count, then sort them. */
 function finaliseDiagnostics(diagnostics: readonly InstructionDiagnostic[]): readonly InstructionDiagnostic[] {
   const seen = new Set<string>()
@@ -354,7 +346,6 @@ function finaliseDiagnostics(diagnostics: readonly InstructionDiagnostic[]): rea
   }
   return Object.freeze(unique.toSorted(compareDiagnostics))
 }
-
 /** Copy a file into a frozen value so callers cannot mutate the report. */
 function freezeFile(file: InstructionFile): InstructionFile {
   return Object.freeze({
@@ -365,27 +356,22 @@ function freezeFile(file: InstructionFile): InstructionFile {
     truncated: file.truncated,
   })
 }
-
 interface ChainGroup {
   readonly fileIndices: readonly number[]
   readonly paths: string[]
 }
-
 interface ChainGrouping {
   readonly chains: readonly InstructionChain[]
   readonly malformed: number
 }
-
 /** The root chain used for a path that cannot be parsed. */
 function rootOnlyChain(rootIndex: number): readonly number[] {
   return rootIndex === -1 ? [] : [rootIndex]
 }
-
 interface ChainAppend {
   readonly fileIndices: readonly number[]
   readonly path: string
 }
-
 /** Append one changed path to its chain group, creating the group when needed. */
 function addPathToChain(groups: Map<string, ChainGroup>, entry: ChainAppend): void {
   const key = entry.fileIndices.join(',')
@@ -393,7 +379,6 @@ function addPathToChain(groups: Map<string, ChainGroup>, entry: ChainAppend): vo
   if (group === undefined) groups.set(key, { fileIndices: entry.fileIndices, paths: [entry.path] })
   else group.paths.push(entry.path)
 }
-
 /** Freeze one chain group for the report. */
 function freezeChain(group: ChainGroup): InstructionChain {
   return Object.freeze({
@@ -401,7 +386,6 @@ function freezeChain(group: ChainGroup): InstructionChain {
     paths: Object.freeze(group.paths.toSorted()),
   })
 }
-
 /** Group every changed path by its applicable chain. */
 function groupChains(
   directories: readonly (readonly string[])[],

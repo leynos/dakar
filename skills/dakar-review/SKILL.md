@@ -45,7 +45,8 @@ dakar-review \
 ```
 
 - `--repo-root` must be the real git checkout, as an absolute path.
-- `--base` is only used when the branch has no review history; later runs
+- `--base` selects the trusted instruction commit on every run. When the
+  branch has no review history it also sets the first review range; later runs
   review from the last recorded head.
 - `--telemetry` streams ODW progress to stderr while keeping stdout
   machine-readable.

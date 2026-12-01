@@ -269,6 +269,35 @@ describe('discoverInstructionScope', () => {
       assert.ok(batches.length > 1, `expected multiple batches for ${objectFormat}`)
     }
   })
+  test('diff.relative does not change instruction changes or rename endpoints', () => {
+    const repo = makeRepo()
+    write(repo, 'AGENTS.md', '# Root\n')
+    write(repo, 'packages/api/AGENTS.md', '# API\n')
+    write(repo, 'packages/web/AGENTS.md', '# Web\n')
+    write(repo, 'packages/api/old.ts', 'export const old = 1\n')
+    git(repo, ['config', 'diff.relative', 'true'])
+    const base = commitAll(repo, 'trusted base')
+    write(repo, 'packages/api/AGENTS.md', '# API changed\n')
+    write(repo, 'packages/web/AGENTS.md', '# Web changed\n')
+    git(repo, ['mv', 'packages/api/old.ts', 'packages/web/old.ts'])
+    commitAll(repo, 'relative diff change')
+
+    const report = discoverInstructionScope(createGitReader(join(repo, 'packages/api')), {
+      baseRef: base,
+      headRef: 'HEAD',
+      changedPaths: ['packages/api/new.ts'],
+    })
+    assert.deepEqual(
+      report.diagnostics
+        .filter((diagnostic) => diagnostic.code === 'range-instruction-changed')
+        .map((diagnostic) => diagnostic.path),
+      ['packages/api/AGENTS.md', 'packages/web/AGENTS.md'],
+    )
+    const changed = report.diagnostics.filter((diagnostic) => diagnostic.code === 'path-scope-changed')
+    assert.equal(changed.length, 1)
+    assert.equal(changed[0].path, 'packages/web/old.ts')
+  })
+
   test('repeated and empty instruction blobs share one bounded read', () => {
     const repo = makeRepo()
     const depthNames = Array.from({ length: 30 }, (_, index) => `d${index}`)

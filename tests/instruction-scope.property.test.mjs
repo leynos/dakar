@@ -234,6 +234,10 @@ describe('instruction scope properties', () => {
     fc.assert(
       fc.property(policyScenario, ({ files, paths, renames, instructionChanges }) => {
         const report = resolveInstructionScope('base-sha', files, { paths, renames, instructionChanges }, [])
+        const expected = new Set([...paths, ...renames.flatMap((rename) => [rename.from, rename.to])])
+        const reported = report.chains.flatMap((chain) => chain.paths)
+        assert.equal(reported.length, expected.size)
+        assert.deepEqual(new Set(reported), expected)
         for (const chain of report.chains) {
           for (const path of chain.paths) {
             const actual = chain.fileIndices.map((index) => report.files[index].path)

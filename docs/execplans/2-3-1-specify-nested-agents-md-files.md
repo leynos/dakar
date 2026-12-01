@@ -49,8 +49,10 @@ This plan delivers:
    `docs/dakar-review-design.md` §§2, 3, 4, 6, 11, and 12.
 3. An executable specification: a pure resolver shared by the CLI now and the
    workflow in 2.3.2. Its kernel (segment-wise ancestry and budget selection)
-   is proved for all inputs with LemmaScript and Dafny; its policy layer is
-   covered by `bun:test` table tests and `fast-check` properties.
+   is proved with LemmaScript and Dafny for its stated domain: pairwise
+   distinct catalogue directories, arrays modelled as sequences, and numbers
+   modelled as mathematical integers. Its policy layer is covered by `bun:test`
+   table tests and `fast-check` properties.
 4. A Git adapter that discovers instruction files by ancestry from the trusted
    base commit, never from the working tree or the reviewed head.
 5. Two user-visible trust fixes that the design depends on: the root
@@ -239,7 +241,7 @@ file.
   review on 2026-12-01 measured 2,778 net code lines after the review-driven
   regressions; removing non-required private documentation and blank lines,
   without deleting a test or a required public doc block, brought the count to
-  2,480, inside this limit. The final head measures 2,470 net code lines
+  2,480, inside this limit. The final head measures 2,487 net code lines
   including the Makefile recipe lines, so the escalation condition is not met
   and no escalation is required; the earlier 2,778-line measurement was
   remediated, not waived.
@@ -1387,9 +1389,8 @@ Validation: `make fmt`, all gates, and `make proofs`; reconcile
 - `EP-M6`: documentation, roadmap, and CI match behaviour.
 - Compatibility decision for every milestone: none. The modules are new and
   internal and the CLI is pre-1.0 (`package.json` version 0.1.0); no
-  compatibility layer is introduced. Existing suites keep `node:test` imports
-  only because Bun runs them unchanged, not as a compatibility layer; their
-  conversion is a recorded follow-up (D12).
+  compatibility layer is introduced. `EP-M1` converted every suite to
+  `bun:test` in PR #33, so no suite retains `node:test` imports.
 
 ## Concrete steps
 

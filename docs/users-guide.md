@@ -258,15 +258,15 @@ evidence, and the prepare step passes the same path to the state helper.
 If the reviewed repository has a root `AGENTS.md`, `dakar-review` reads it from
 the trusted review base commit (the resolved `--base` revision, `origin/main`
 by default) and passes it to the workflow as repository-local review context.
-The working tree and the reviewed head never contribute instruction text, so a
-change cannot rewrite the instructions used to review it. Workflow schema
-rules, machine-readable output requirements, and Dakar safety rules still take
-precedence over repository instructions.
+The working tree and the reviewed head never supply the `agentInstructions`
+value, so a change cannot rewrite the instructions used to review it through
+that channel. Workflow schema rules, machine-readable output requirements, and
+Dakar safety rules still take precedence over repository instructions.
 
 A root `AGENTS.md` that is a symbolic link, a directory, a submodule, or a blob
 over 4 MiB is skipped with a one-line warning on stderr and the review
-continues; text over 24,000 characters is truncated with a warning. The pi
-agents run with `--no-context-files`, so they no longer load `AGENTS.md` or
+continues; text over 24,000 UTF-16 code units is truncated with a warning. The
+pi agents run with `--no-context-files`, so they no longer load `AGENTS.md` or
 `CLAUDE.md` from their own working copy. CodeGraph context warm-up can still
 retrieve changed Markdown, including `AGENTS.md`, until roadmap item 2.3.5
 lands.
