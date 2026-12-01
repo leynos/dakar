@@ -215,13 +215,22 @@ function blobBatches(readable, budget) {
  * plain object of functions so tests can substitute an in-memory equivalent.
  *
  * @param {string} repoRoot - absolute path to the repository root.
- * @param {{ timeoutMs?: number }} [options] - per-command timeout.
+ * @param {{ timeoutMs?: number, batchReadBudget?: number, onBatch?: (objectCount: number) => void }} [options]
+ *   per-command timeout, response budget for one blob batch, and an
+ *   observation hook called with each batch's object count.
  * @returns {object} reader functions `topLevel`, `resolveCommit`,
  *   `listDirectories`, `readBlobs`, `mergeBase`, `changedPaths`, and
  *   `renames`.
  */
 export function createGitReader(repoRoot, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  // A single accepted blob must still fit one batch, so the budget never drops
+  // below the per-file bound plus its header allowance.
+  const batchReadBudget = Math.max(
+    options.batchReadBudget ?? BATCH_READ_BUDGET,
+    MAX_INSTRUCTION_BLOB_BYTES + BATCH_OBJECT_OVERHEAD,
+  )
+  const onBatch = options.onBatch ?? (() => {})
 
   return {
     /** Resolve the repository top level. */
@@ -284,12 +293,13 @@ export function createGitReader(repoRoot, options = {}) {
       })
       const { decisions, readable } = classifyBlobSizes(checkOutput, maxBytes)
       const results = new Map(decisions)
-      for (const batch of blobBatches(readable, BATCH_READ_BUDGET)) {
+      for (const batch of blobBatches(readable, batchReadBudget)) {
+        onBatch(batch.length)
         const batchInput = `${batch.join('\n')}\n`
         const output = runGit(repoRoot, ['cat-file', '--batch'], failure, {
           input: batchInput,
           timeoutMs,
-          maxBuffer: BATCH_MAX_BUFFER,
+          maxBuffer: batchReadBudget + 1024 * 1024,
           binary: true,
         })
         for (const [objectId, value] of parseBatchOutput(output, batch, failure)) results.set(objectId, value)

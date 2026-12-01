@@ -368,9 +368,10 @@ receives the same clamped value in its arguments so adapter-level termination
 and retry budgeting cannot disagree. Every pi Flex adapter command must include
 `--no-context-files`; without it pi loads the working copy's `AGENTS.md` and
 `CLAUDE.md`, letting a change instruct its own reviewer through the agent
-runtime. `tests/adapter-config.test.mjs` guards the flag and the pinned
-provider, model, and thinking arguments. Direct ODW users remain responsible
-for supplying equivalent adapter timeouts in their own config.
+runtime. CodeGraph context warm-up remains a separate retrieval path until
+roadmap item 2.3.5. `tests/adapter-config.test.mjs` guards the flag and the
+pinned provider, model, and thinking arguments. Direct ODW users remain
+responsible for supplying equivalent adapter timeouts in their own config.
 
 When the reviewed repository has a root `AGENTS.md`, the CLI reads it from the
 trusted base commit through `scripts/instruction-discovery.mjs` and passes its

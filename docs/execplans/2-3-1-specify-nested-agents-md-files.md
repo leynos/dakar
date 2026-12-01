@@ -386,7 +386,12 @@ excluded from these budgets.
   trust boundary and the warm-up gap, the discovery trust test now leaves
   uncommitted working-tree edits after the head commit, batch headers are
   accounted per object, repeated object identifiers are read once, and the
-  determinism property permutes non-empty supplied diagnostics.
+  determinism property permutes non-empty supplied diagnostics. The
+  large-catalogue test now uses 17 distinct 4 MiB blobs and asserts multiple
+  batch reads through the reader's observation hook; a framing test covers many
+  small and one large blob in SHA-1 and SHA-256 repositories; and the ADR,
+  user's guide, and developer's guide qualify the retrieval path at the point
+  of use.
 - [x] (2026-12-01) Seeded fault D recorded: removing the diagnostic sort makes
   both the permutation-determinism property and the sorted-diagnostics property
   fail, and restoring the sort returns 10 passing properties.

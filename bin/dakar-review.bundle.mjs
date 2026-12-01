@@ -563,6 +563,12 @@ function blobBatches(readable, budget) {
 }
 function createGitReader(repoRoot, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const batchReadBudget = Math.max(
+    options.batchReadBudget ?? BATCH_READ_BUDGET,
+    MAX_INSTRUCTION_BLOB_BYTES + BATCH_OBJECT_OVERHEAD
+  );
+  const onBatch = options.onBatch ?? (() => {
+  });
   return {
     /** Resolve the repository top level. */
     topLevel() {
@@ -622,13 +628,14 @@ function createGitReader(repoRoot, options = {}) {
       });
       const { decisions, readable } = classifyBlobSizes(checkOutput, maxBytes);
       const results = new Map(decisions);
-      for (const batch of blobBatches(readable, BATCH_READ_BUDGET)) {
+      for (const batch of blobBatches(readable, batchReadBudget)) {
+        onBatch(batch.length);
         const batchInput = `${batch.join("\n")}
 `;
         const output = runGit(repoRoot, ["cat-file", "--batch"], failure2, {
           input: batchInput,
           timeoutMs,
-          maxBuffer: BATCH_MAX_BUFFER,
+          maxBuffer: batchReadBudget + 1024 * 1024,
           binary: true
         });
         for (const [objectId, value] of parseBatchOutput(output, batch, failure2)) results.set(objectId, value);

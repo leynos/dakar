@@ -231,8 +231,11 @@ review range preparation: the two commits usually coincide, and the exception
 is the attack.
 
 The agent runtime must not load instruction files of its own. The pi adapters
-run with `--no-context-files`, so agents see only the trusted text Dakar places
-in the prompt and never the working copy's `AGENTS.md` or `CLAUDE.md`.
+run with `--no-context-files`, so the runtime does not load the working copy's
+`AGENTS.md` or `CLAUDE.md`. CodeGraph context warm-up can still index and
+retrieve changed Markdown, including `AGENTS.md`, until roadmap item 2.3.5
+excludes instruction files from warm-up; retrieval does not establish that an
+agent follows the content.
 
 Git failures (cannot resolve the base, cannot list, cannot read, timeout,
 buffer overflow) fail the run closed with the existing error prefixes

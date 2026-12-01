@@ -255,26 +255,52 @@ describe('discoverInstructionScope', () => {
     expectFiles(report, ['AGENTS.md'])
   })
 
-  test('a catalogue larger than one read buffer loads in bounded batches', () => {
+  test('a catalogue larger than one read buffer loads in multiple batches', () => {
     const repo = makeRepo()
     const depthNames = Array.from({ length: 17 }, (_, index) => `d${index}`)
     for (let depth = 1; depth <= depthNames.length; depth += 1) {
       const directory = depthNames.slice(0, depth).join('/')
-      write(repo, `${directory}/AGENTS.md`, 'x'.repeat(4 * 1024 * 1024))
+      const prefix = `${depth}:`
+      write(repo, `${directory}/AGENTS.md`, `${prefix}${'x'.repeat(4 * 1024 * 1024 - prefix.length)}`)
     }
     const base = commitAll(repo, 'large trusted base')
-    const changedPath = `${depthNames.join('/')}/routes.ts`
-
-    const report = discoverInstructionScope(createGitReader(repo), {
+    const batches = []
+    const report = discoverInstructionScope(createGitReader(repo, { onBatch: (count) => batches.push(count) }), {
       baseRef: base,
       headRef: 'HEAD',
-      changedPaths: [changedPath],
+      changedPaths: [`${depthNames.join('/')}/routes.ts`],
     })
+    let loaded = 0
+    for (const count of batches) loaded += count
     assert.equal(report.files.length, 17)
+    assert.equal(new Set(report.files.map((file) => file.objectId)).size, 17)
+    assert.ok(batches.length > 1, `expected multiple batches, saw ${batches.length}`)
+    assert.equal(loaded, 17)
     assert.equal(
       report.files.every((file) => file.truncated && file.content.length === 24_000),
       true,
     )
+  })
+
+  test('the batch budget accounts for per-object headers in both object formats', () => {
+    for (const objectFormat of [undefined, 'sha256']) {
+      const repo = makeRepo({ objectFormat })
+      const depthNames = Array.from({ length: 40 }, (_, index) => `s${index}`)
+      for (let depth = 1; depth <= depthNames.length; depth += 1) {
+        write(repo, `${depthNames.slice(0, depth).join('/')}/AGENTS.md`, `${depth}: small\n`)
+      }
+      write(repo, `${depthNames.join('/')}/large/AGENTS.md`, 'x'.repeat(4 * 1024 * 1024))
+      const base = commitAll(repo, 'framing fixture')
+      const batches = []
+      const reader = createGitReader(repo, { batchReadBudget: 4 * 1024 * 1024 + 1024, onBatch: (count) => batches.push(count) })
+      const report = discoverInstructionScope(reader, {
+        baseRef: base,
+        headRef: 'HEAD',
+        changedPaths: [`${depthNames.join('/')}/large/routes.ts`],
+      })
+      assert.equal(report.files.length, 41)
+      assert.ok(batches.length > 1, `expected multiple batches for ${objectFormat ?? 'sha1'}`)
+    }
   })
 
   test('repeated and empty instruction blobs share one bounded read', () => {
