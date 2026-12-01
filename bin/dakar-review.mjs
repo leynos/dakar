@@ -492,15 +492,16 @@ function instructionWarningLines({ commit, diagnostics }) {
  *
  * @param {object} options - parsed CLI options from `parseArgs`.
  * @param {string} repoRoot - absolute path to the repository root.
+ * @param {object} reader - Git reader created by the caller for trusted discovery.
  * @returns {{ workflowArgs: object, warnings: string[] }} workflow arguments
  *   ready to be JSON-serialized and the stderr warnings the caller must print.
  */
-function buildWorkflowArgs(options, repoRoot) {
+function buildWorkflowArgs(options, repoRoot, reader) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot })
   if (resolvedConfig.ok === false) {
     throw new Error(resolvedConfig.error || `could not resolve review config: ${resolvedConfig.config}`)
   }
-  const loaded = loadRootInstructions(createGitReader(repoRoot), options.base || 'origin/main')
+  const loaded = loadRootInstructions(reader, options.base || 'origin/main')
   const agentInstructions = loaded.instructions
   const workflowArgs = {
     config: resolvedConfig.config,
@@ -1371,7 +1372,8 @@ async function run(argv) {
   const repoRoot = nodePath.resolve(options.repoRoot || process.cwd())
   const format = outputFormat(options)
 
-  const { workflowArgs, warnings } = buildWorkflowArgs(options, repoRoot)
+  const reader = createGitReader(repoRoot)
+  const { workflowArgs, warnings } = buildWorkflowArgs(options, repoRoot, reader)
   for (const warning of warnings) process.stderr.write(warning)
   if (!options.dryRun) {
     const preflightStatus = prepareLiveReview(options, repoRoot, workflowArgs, format)

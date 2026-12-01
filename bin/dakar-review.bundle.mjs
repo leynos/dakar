@@ -430,9 +430,6 @@ function makeDiagnostic(input) {
   if (input.count === void 0) return Object.freeze({ ...base, path: input.path });
   return Object.freeze({ ...base, count: input.count });
 }
-function instructionDiagnostic(input) {
-  return makeDiagnostic(input);
-}
 function finalSegment(path) {
   return path.slice(path.lastIndexOf("/") + 1);
 }
@@ -465,6 +462,28 @@ function decodeInstructionContent(bytes) {
     content: truncated ? content.slice(0, MAX_INSTRUCTION_CHARS) : content,
     truncated,
     invalidUtf8
+  };
+}
+function rootInstructionEntry(entries) {
+  return classifyTreeEntries(entries).accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME);
+}
+function resolveRootInstructions(commit, entries, blobs) {
+  const classified = classifyTreeEntries(entries);
+  const rootEntry = classified.accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME);
+  if (rootEntry === void 0) return { diagnostics: classified.diagnostics };
+  const blob = blobs.find((candidate) => candidate.objectId === rootEntry.objectId);
+  const diagnostics = [...classified.diagnostics];
+  if (blob?.tooLarge === true) {
+    diagnostics.push(makeDiagnostic({ code: "entry-too-large", path: rootEntry.path }));
+    return { diagnostics };
+  }
+  if (blob?.bytes === void 0) return { diagnostics };
+  const decoded = decodeInstructionContent(blob.bytes);
+  if (decoded.invalidUtf8) diagnostics.push(makeDiagnostic({ code: "content-invalid-utf8", path: rootEntry.path }));
+  if (decoded.truncated) diagnostics.push(makeDiagnostic({ code: "content-truncated", path: rootEntry.path }));
+  return {
+    instructions: { source: `${commit}:${INSTRUCTION_FILE_NAME}`, content: decoded.content, truncated: decoded.truncated },
+    diagnostics
   };
 }
 
@@ -650,26 +669,12 @@ function createGitReader(repoRoot, options = {}) {
 function loadRootInstructions(reader, baseRef) {
   const commit = reader.resolveCommit(baseRef);
   const entries = reader.listDirectories(commit, [""]);
-  const classified = classifyTreeEntries(entries);
-  const rootEntry = classified.accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME);
-  if (rootEntry === void 0) return { commit, instructions: void 0, diagnostics: classified.diagnostics };
-  const [blob] = reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES);
-  if (blob.tooLarge === true) {
-    const diagnostic = instructionDiagnostic({ code: "entry-too-large", path: rootEntry.path });
-    return { commit, instructions: void 0, diagnostics: [...classified.diagnostics, diagnostic] };
-  }
-  if (blob.bytes === void 0) {
+  const rootEntry = rootInstructionEntry(entries);
+  const blobs = rootEntry === void 0 ? [] : reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES);
+  if (blobs.length > 0 && blobs[0].bytes === void 0 && blobs[0].tooLarge !== true) {
     throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`);
   }
-  const decoded = decodeInstructionContent(blob.bytes);
-  const diagnostics = [...classified.diagnostics];
-  if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic({ code: "content-invalid-utf8", path: rootEntry.path }));
-  if (decoded.truncated) diagnostics.push(instructionDiagnostic({ code: "content-truncated", path: rootEntry.path }));
-  return {
-    commit,
-    instructions: { source: `${commit}:AGENTS.md`, content: decoded.content, truncated: decoded.truncated },
-    diagnostics
-  };
+  return { commit, ...resolveRootInstructions(commit, entries, blobs) };
 }
 
 // bin/dakar-review.mjs
@@ -7513,12 +7518,12 @@ function instructionWarningLines({ commit, diagnostics }) {
 `;
   });
 }
-function buildWorkflowArgs(options, repoRoot) {
+function buildWorkflowArgs(options, repoRoot, reader) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot });
   if (resolvedConfig.ok === false) {
     throw new Error(resolvedConfig.error || `could not resolve review config: ${resolvedConfig.config}`);
   }
-  const loaded = loadRootInstructions(createGitReader(repoRoot), options.base || "origin/main");
+  const loaded = loadRootInstructions(reader, options.base || "origin/main");
   const agentInstructions = loaded.instructions;
   const workflowArgs = {
     config: resolvedConfig.config,
@@ -8059,7 +8064,8 @@ async function run(argv) {
   if (metaExitCode !== void 0) return metaExitCode;
   const repoRoot = nodePath3.resolve(options.repoRoot || process.cwd());
   const format = outputFormat(options);
-  const { workflowArgs, warnings } = buildWorkflowArgs(options, repoRoot);
+  const reader = createGitReader(repoRoot);
+  const { workflowArgs, warnings } = buildWorkflowArgs(options, repoRoot, reader);
   for (const warning of warnings) process.stderr.write(warning);
   if (!options.dryRun) {
     const preflightStatus = prepareLiveReview(options, repoRoot, workflowArgs, format);

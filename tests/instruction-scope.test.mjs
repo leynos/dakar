@@ -50,51 +50,17 @@ describe('constants', () => {
 })
 describe('classifyTreeEntries', () => {
   const cases = [
-    {
-      name: 'a regular file is accepted',
-      entry: { path: 'AGENTS.md', kind: 'regular-file', objectId: 'a' },
-      accepted: true,
-      code: undefined,
-    },
-    {
-      name: 'an executable file is accepted',
-      entry: { path: 'packages/api/AGENTS.md', kind: 'regular-file', objectId: 'b' },
-      accepted: true,
-      code: undefined,
-    },
-    {
-      name: 'a symbolic link is reported',
-      entry: { path: 'packages/api/AGENTS.md', kind: 'symlink', objectId: 'c' },
-      accepted: false,
-      code: 'entry-symlink',
-    },
-    {
-      name: 'a directory is reported',
-      entry: { path: 'packages/api/AGENTS.md', kind: 'directory', objectId: 'd' },
-      accepted: false,
-      code: 'entry-not-blob',
-    },
-    {
-      name: 'a submodule is reported',
-      entry: { path: 'packages/api/AGENTS.md', kind: 'other', objectId: 'e' },
-      accepted: false,
-      code: 'entry-not-blob',
-    },
-    {
-      name: 'a lower-case variant is reported',
-      entry: { path: 'packages/web/agents.md', kind: 'regular-file', objectId: 'f' },
-      accepted: false,
-      code: 'name-case-variant',
-    },
-    {
-      name: 'an upper-case variant is reported',
-      entry: { path: 'packages/web/Agents.md', kind: 'regular-file', objectId: 'g' },
-      accepted: false,
-      code: 'name-case-variant',
-    },
+    ['a regular file is accepted', 'AGENTS.md', 'regular-file', true, undefined],
+    ['an executable file is accepted', 'packages/api/AGENTS.md', 'regular-file', true, undefined],
+    ['a symbolic link is reported', 'packages/api/AGENTS.md', 'symlink', false, 'entry-symlink'],
+    ['a directory is reported', 'packages/api/AGENTS.md', 'directory', false, 'entry-not-blob'],
+    ['a submodule is reported', 'packages/api/AGENTS.md', 'other', false, 'entry-not-blob'],
+    ['a lower-case variant is reported', 'packages/web/agents.md', 'regular-file', false, 'name-case-variant'],
+    ['an upper-case variant is reported', 'packages/web/Agents.md', 'regular-file', false, 'name-case-variant'],
   ]
-  for (const { name, entry, accepted, code } of cases) {
+  for (const [name, path, kind, accepted, code] of cases) {
     test(name, () => {
+      const entry = { path, kind, objectId: path }
       const result = classifyTreeEntries([entry])
       assert.equal(result.accepted.length, accepted ? 1 : 0)
       if (accepted) assert.deepEqual(result.accepted[0], entry)
@@ -151,16 +117,14 @@ describe('instructionDirectories', () => {
 })
 describe('decodeInstructionContent', () => {
   const encoder = new TextEncoder()
-  test('keeps text at the exact code-unit limit', () => {
-    const result = decodeInstructionContent(encoder.encode('a'.repeat(MAX_INSTRUCTION_CHARS)))
-    assert.equal(result.truncated, false)
-    assert.equal(result.content.length, MAX_INSTRUCTION_CHARS)
-    assert.equal(result.invalidUtf8, false)
-  })
-  test('truncates one code unit over the limit', () => {
-    const result = decodeInstructionContent(encoder.encode('a'.repeat(MAX_INSTRUCTION_CHARS + 1)))
-    assert.equal(result.truncated, true)
-    assert.equal(result.content.length, MAX_INSTRUCTION_CHARS)
+  test('enforces the exact code-unit limit', () => {
+    const atLimit = decodeInstructionContent(encoder.encode('a'.repeat(MAX_INSTRUCTION_CHARS)))
+    assert.equal(atLimit.truncated, false)
+    assert.equal(atLimit.content.length, MAX_INSTRUCTION_CHARS)
+    assert.equal(atLimit.invalidUtf8, false)
+    const overLimit = decodeInstructionContent(encoder.encode('a'.repeat(MAX_INSTRUCTION_CHARS + 1)))
+    assert.equal(overLimit.truncated, true)
+    assert.equal(overLimit.content.length, MAX_INSTRUCTION_CHARS)
   })
   test('counts UTF-16 code units rather than code points', () => {
     const emoji = '😀'.repeat(MAX_INSTRUCTION_CHARS / 2)
@@ -170,17 +134,14 @@ describe('decodeInstructionContent', () => {
     assert.equal(overLimit.truncated, true)
     assert.equal(overLimit.content.length, MAX_INSTRUCTION_CHARS)
   })
-  test('preserves a leading UTF-8 BOM', () => {
-    const result = decodeInstructionContent(encoder.encode('\uFEFF# Root\n'))
-    assert.equal(result.content, '\uFEFF# Root\n')
-    assert.equal(result.invalidUtf8, false)
-    assert.equal(result.truncated, false)
-  })
-  test('counts a BOM towards the truncation limit', () => {
-    const result = decodeInstructionContent(encoder.encode(`\uFEFF${'x'.repeat(MAX_INSTRUCTION_CHARS)}`))
-    assert.equal(result.truncated, true)
-    assert.equal(result.content.length, MAX_INSTRUCTION_CHARS)
-    assert.equal(result.content.charAt(0), '\uFEFF')
+  test('preserves a leading UTF-8 BOM and counts it towards the limit', () => {
+    const plain = decodeInstructionContent(encoder.encode('\uFEFF# Root\n'))
+    assert.equal(plain.content, '\uFEFF# Root\n')
+    assert.equal(plain.invalidUtf8, false)
+    const overLimit = decodeInstructionContent(encoder.encode(`\uFEFF${'x'.repeat(MAX_INSTRUCTION_CHARS)}`))
+    assert.equal(overLimit.truncated, true)
+    assert.equal(overLimit.content.length, MAX_INSTRUCTION_CHARS)
+    assert.equal(overLimit.content.charAt(0), '\uFEFF')
   })
   test('replaces invalid UTF-8 and reports it', () => {
     const result = decodeInstructionContent(new Uint8Array([0x61, 0xff, 0x62]))

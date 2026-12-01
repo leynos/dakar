@@ -24,6 +24,8 @@ import {
   INSTRUCTION_FILE_NAME,
   MAX_INSTRUCTION_BLOB_BYTES,
   resolveInstructionScope,
+  resolveRootInstructions,
+  rootInstructionEntry,
 } from '../src/workflows/dakar-review/instruction-scope.ts'
 /** Default Git command timeout, in milliseconds. */
 const DEFAULT_TIMEOUT_MS = 30_000
@@ -260,26 +262,12 @@ function isInstructionFileName(path) {
 export function loadRootInstructions(reader, baseRef) {
   const commit = reader.resolveCommit(baseRef)
   const entries = reader.listDirectories(commit, [''])
-  const classified = classifyTreeEntries(entries)
-  const rootEntry = classified.accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME)
-  if (rootEntry === undefined) return { commit, instructions: undefined, diagnostics: classified.diagnostics }
-  const [blob] = reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES)
-  if (blob.tooLarge === true) {
-    const diagnostic = instructionDiagnostic({ code: 'entry-too-large', path: rootEntry.path })
-    return { commit, instructions: undefined, diagnostics: [...classified.diagnostics, diagnostic] }
-  }
-  if (blob.bytes === undefined) {
+  const rootEntry = rootInstructionEntry(entries)
+  const blobs = rootEntry === undefined ? [] : reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES)
+  if (blobs.length > 0 && blobs[0].bytes === undefined && blobs[0].tooLarge !== true) {
     throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`)
   }
-  const decoded = decodeInstructionContent(blob.bytes)
-  const diagnostics = [...classified.diagnostics]
-  if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic({ code: 'content-invalid-utf8', path: rootEntry.path }))
-  if (decoded.truncated) diagnostics.push(instructionDiagnostic({ code: 'content-truncated', path: rootEntry.path }))
-  return {
-    commit,
-    instructions: { source: `${commit}:AGENTS.md`, content: decoded.content, truncated: decoded.truncated },
-    diagnostics,
-  }
+  return { commit, ...resolveRootInstructions(commit, entries, blobs) }
 }
 /**
  * Discover the full instruction scope for a reviewed change.

@@ -402,7 +402,6 @@ function changesScope(chainFor: (path: string) => readonly number[] | undefined,
   const toChain = chainFor(rename.to)
   return fromChain !== undefined && toChain !== undefined && !sameIndexList(fromChain, toChain)
 }
-
 interface DiagnosticsInput {
   readonly files: readonly InstructionFile[]
   readonly changes: ChangeSet
@@ -410,7 +409,6 @@ interface DiagnosticsInput {
   readonly chainFor: (path: string) => readonly number[] | undefined
   readonly malformed: number
 }
-
 /** Assemble policy diagnostics from the files, change facts, and supplied diagnostics. */
 function collectDiagnostics(input: DiagnosticsInput): readonly InstructionDiagnostic[] {
   const collected = [...input.supplied]
@@ -428,7 +426,59 @@ function collectDiagnostics(input: DiagnosticsInput): readonly InstructionDiagno
   if (input.malformed > 0) collected.push(makeDiagnostic({ code: 'path-unresolvable', count: input.malformed }))
   return collected
 }
-
+/** One blob read for a root instruction entry. */
+export interface RootInstructionBlob {
+  /** Git object identifier the bytes came from. */
+  readonly objectId: string
+  /** Raw bytes, or undefined when the blob was not read. */
+  readonly bytes?: Uint8Array
+  /** True when the blob exceeded the byte bound. */
+  readonly tooLarge?: boolean
+}
+/** Root instruction workflow arguments. */
+export interface RootInstructionArguments {
+  /** Source label, `<commit>:AGENTS.md`. */
+  readonly source: string
+  /** Retained instruction text. */
+  readonly content: string
+  /** True when the text exceeded the retention limit. */
+  readonly truncated: boolean
+}
+/** Root instruction resolution for the workflow arguments. */
+export interface RootInstructionReport {
+  /** Workflow arguments, or undefined when no usable root file exists. */
+  readonly instructions?: RootInstructionArguments
+  /** Diagnostics to report on stderr. */
+  readonly diagnostics: readonly InstructionDiagnostic[]
+}
+/** The accepted root instruction entry, or undefined when none exists. */
+export function rootInstructionEntry(entries: readonly TreeEntry[]): TreeEntry | undefined {
+  return classifyTreeEntries(entries).accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME)
+}
+/** Resolve the root instruction text and its diagnostics from listed entries and blobs. */
+export function resolveRootInstructions(
+  commit: string,
+  entries: readonly TreeEntry[],
+  blobs: readonly RootInstructionBlob[],
+): RootInstructionReport {
+  const classified = classifyTreeEntries(entries)
+  const rootEntry = classified.accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME)
+  if (rootEntry === undefined) return { diagnostics: classified.diagnostics }
+  const blob = blobs.find((candidate) => candidate.objectId === rootEntry.objectId)
+  const diagnostics = [...classified.diagnostics]
+  if (blob?.tooLarge === true) {
+    diagnostics.push(makeDiagnostic({ code: 'entry-too-large', path: rootEntry.path }))
+    return { diagnostics }
+  }
+  if (blob?.bytes === undefined) return { diagnostics }
+  const decoded = decodeInstructionContent(blob.bytes)
+  if (decoded.invalidUtf8) diagnostics.push(makeDiagnostic({ code: 'content-invalid-utf8', path: rootEntry.path }))
+  if (decoded.truncated) diagnostics.push(makeDiagnostic({ code: 'content-truncated', path: rootEntry.path }))
+  return {
+    instructions: { source: `${commit}:${INSTRUCTION_FILE_NAME}`, content: decoded.content, truncated: decoded.truncated },
+    diagnostics,
+  }
+}
 /**
  * Resolve chains for every changed path and finalise the diagnostics.
  *

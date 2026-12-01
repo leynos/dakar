@@ -281,7 +281,6 @@ describe('discoverInstructionScope', () => {
     write(repo, 'packages/web/AGENTS.md', '# Web changed\n')
     git(repo, ['mv', 'packages/api/old.ts', 'packages/web/old.ts'])
     commitAll(repo, 'relative diff change')
-
     const report = discoverInstructionScope(createGitReader(join(repo, 'packages/api')), {
       baseRef: base,
       headRef: 'HEAD',
@@ -297,7 +296,6 @@ describe('discoverInstructionScope', () => {
     assert.equal(changed.length, 1)
     assert.equal(changed[0].path, 'packages/web/old.ts')
   })
-
   test('repeated and empty instruction blobs share one bounded read', () => {
     const repo = makeRepo()
     const depthNames = Array.from({ length: 30 }, (_, index) => `d${index}`)
