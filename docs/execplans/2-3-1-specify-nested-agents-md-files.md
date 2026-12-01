@@ -5,10 +5,12 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (design review applied; test runner decided by the user; awaiting
-user approval; see "Approval questions")
+Status: DRAFT (design review applied; `EP-M1` delivered in the stacked base
+pull request; awaiting user approval; see "Approval questions")
 
-Branch: `2-3-1-specify-nested-agents-md-files`
+Branch: `2-3-1-specify-nested-agents-md-files`, stacked on
+`convert-tests-to-bun-test` (the base layer that delivers `EP-M1`), which
+targets `main`.
 
 Roadmap item: `2.3.1` in `docs/roadmap.md`.
 
@@ -39,7 +41,9 @@ diagnostics with stable codes.
 This plan delivers:
 
 1. A repository test gate run by `bun test`, the test runner the user has
-   chosen for this repository. New suites use the `bun:test` API.
+   chosen for this repository, with every suite written against the `bun:test`
+   API. This is delivered by the stacked base pull request on branch
+   `convert-tests-to-bun-test` (milestone `EP-M1`, complete).
 2. An accepted design: a new architecture decision record (ADR),
    `docs/adrs/adr-0004-scope-nested-agents-instructions.md`, and revisions to
    `docs/dakar-review-design.md` §§2, 3, 4, 6, 11, and 12.
@@ -81,8 +85,8 @@ and `packages/web/app.tsx`, the design says:
 
 After this change, a developer can observe that result directly with the new
 integration suite `tests/instruction-discovery.test.mjs`, run by
-`bun test tests/instruction-discovery.test.mjs`, which builds that repository
-and asserts the report returned by
+`bun test --timeout=120000 tests/instruction-discovery.test.mjs`, which builds
+that repository and asserts the report returned by
 `discoverInstructionScope(reader, { baseRef, headRef, changedPaths })`. A user
 observes the two trust fixes through the CLI. The design names the review
 result JSON (beside the existing `ignoredPolicyKeys`) and SARIF tool
@@ -100,57 +104,48 @@ changed behaviour: the symbolic-link, oversized-file, subdirectory
 ## Approval questions
 
 These need an explicit answer when approving the plan. The plan proceeds with
-the stated default if the user approves without comment. The test runner is no
-longer open: the user decided on 2026-11-30 that tests run with `bun test`
-(decision D2).
+the stated default if the user approves without comment. Two earlier questions
+are settled: the user decided on 2026-11-30 that tests run with `bun test`
+(decision D2), and on 2026-12-01 that all existing suites convert to `bun:test`
+now, in a stacked pull request beneath this one (decision D14).
 
-1. Existing suites (decision D14). The 44 existing suites import
-   `node:test`. Under `bun test` they run through Bun's `node:test`
-   compatibility layer, which the planning probe showed works once the six
-   runtime and timeout issues in `EP-M1` are fixed. Default: switch the runner
-   now, write every new suite against `bun:test`, and leave converting the
-   existing suites' imports to `bun:test` as a roadmap follow-up. Alternative:
-   convert all 44 suites to `bun:test` in `EP-M1` (an estimated 1,500 to 2,500
-   changed test lines, mostly rewriting `t.test` subtests and `t.after` hooks
-   into `describe`, `test`, and `afterEach`). If you choose this, the code
-   tolerance rises by 2,500 lines and `EP-M1` becomes its own stacked pull
-   request.
-2. Reporting surface (decision D1). The panel recommended deferring the stderr
+1. Reporting surface (decision D1). The panel recommended deferring the stderr
    scope report drafted earlier, because 2.3.2 will report in the result JSON
    and a stderr event would become a provisional contract. Default: no new
    stderr event in 2.3.1; the root diagnostics print one human-readable warning
    line each. Alternative: reinstate a provisional stderr `instruction_scope`
    event (adds about 250 code and 70 documentation lines).
-3. pi context files (decision D10). Default: add `--no-context-files` to every
+2. pi context files (decision D10). Default: add `--no-context-files` to every
    pi Flex adapter in `odw.config.json`. This changes live agent behaviour:
    agents stop seeing the working copy's `AGENTS.md`, `CLAUDE.md`, and global
    context files, and see only what Dakar puts in the prompt.
-4. Proof tooling location (decision D9). `lemmascript@0.6.10` transitively
+3. Proof tooling location (decision D9). `lemmascript@0.6.10` transitively
    installs cloud-provider SDKs (through `lemmascript-claimcheck` and
    `claimcheck`). Default: an isolated `proofs/` package with its own exact
    pins and lockfile, installed only by `make proofs` and the CI proof job,
    instead of a root `devDependency`.
-5. Roadmap follow-ups (decision D12). Default: add four follow-up tasks to
+4. Roadmap follow-ups (decision D12). Default: add three follow-up tasks to
    `docs/roadmap.md` (NUL-delimited changed paths, single resolution of the
-   trusted base, excluding instruction files from context warm-up, and
-   converting the remaining `node:test` suites to `bun:test`), and make the
-   warm-up task a prerequisite of 2.3.2.
+   trusted base, and excluding instruction files from context warm-up), and
+   make the warm-up task a prerequisite of 2.3.2.
 
 ## Constraints
 
 - Implementation begins only after the user explicitly approves this plan.
 - The repository test gate runs with `bun test`, never `node --test`
-  (user decision, D2). Every new suite imports from `bun:test` and is run with
-  `bun test <path>`; focused commands in this plan use that form.
+  (user decision, D2). Every suite imports from `bun:test` and is run with
+  `bun test --timeout=120000 <path>`; focused commands in this plan use that
+  form. `tests/test-runtime.test.mjs` (added in `EP-M1`) rejects `node:test`
+  imports and `process.execPath` launches.
 - The shipped CLI's runtime stays Node: `bin/dakar-review.mjs` and its bundle
   start with `#!/usr/bin/env node` and are installed for Node. Tests that spawn
   the CLI, a script, or the pi Flex extension as a child process must launch it
-  with Node through the shared helper added in `EP-M1`, not with
-  `process.execPath` (which is Bun under `bun test`).
+  with `NODE_BIN` from `tests/helpers/node-runtime.mjs` (added in `EP-M1`), not
+  with `process.execPath` (which is Bun under `bun test`).
 - `bun test` runs every test file in one process, unlike `node --test`, which
   isolates each file. New suites must not leave process-global state changed
-  (`process.env`, `process.cwd()`, timers, or module mocks); restore anything
-  they change in `afterEach` or `afterAll`.
+  (`process.env`, `process.cwd()`, timers, or module mocks); register cleanup
+  with `onTestFinished()`, `afterEach`, or `afterAll`.
 - Do not change prompt text, the `agentInstructions` argument shape,
   `workflowArgsSchema`, the workflow result shape, SARIF output, or
   `workflows/dakar-review.js`. Feeding nested instructions to agents and
@@ -192,7 +187,7 @@ longer open: the user decided on 2026-11-30 that tests run with `bun test`
   `typos.toml` is generated; exceptions go in `typos.local.toml`.
 - Pin every tool exactly (`AGENTS.md`). The shipped CLI and workflow gain no
   runtime dependency. The only new dependency is `lemmascript`, exact-pinned in
-  the isolated `proofs/package.json` (approval question 4). Bun is pinned to
+  the isolated `proofs/package.json` (approval question 3). Bun is pinned to
   1.4.4 in CI and named in the developers' guide; Dafny 4.11.0 is pinned by
   version and SHA-256 in CI.
 - Keep Biome cognitive complexity below 10 in `bin/dakar-review.mjs`, and keep
@@ -207,11 +202,13 @@ longer open: the user decided on 2026-11-30 that tests run with `bun test`
 
 ## Tolerances (exception triggers)
 
-Comparison base: `379128f` (the `main` commit this branch starts from).
-Counting command, run from the repository root:
+Comparison base: `convert-tests-to-bun-test` (the base layer, commit `abb2c4c`,
+on which this branch is stacked). The runner switch is reviewed and budgeted in
+its own pull request, so it is not counted here. Counting command, run from the
+repository root:
 
 ```bash
-git diff --numstat 379128f -- . \
+git diff --numstat convert-tests-to-bun-test -- . \
   ':(exclude)docs/execplans/2-3-1-specify-nested-agents-md-files.md' \
   ':(exclude)bin/dakar-review.bundle.mjs' \
   ':(exclude)proofs/package-lock.json' \
@@ -228,33 +225,25 @@ dependency tolerance.
 
 Classification by purpose: code is TypeScript and JavaScript under `src/`,
 `scripts/`, `bin/dakar-review.mjs`, and `tests/`, handwritten Dafny (`*.dfy`),
-and Makefile recipe lines; configuration is `package.json` files, `bunfig.toml`
-if added, `odw.config.json`, `.github/workflows/*.yml`, `typos.local.toml`,
-`.gitignore`, and Makefile variable and `.PHONY` lines; documentation is every
-other Markdown file.
+and Makefile recipe lines; configuration is `package.json` files,
+`odw.config.json`, `.github/workflows/*.yml`, `typos.local.toml`, `.gitignore`,
+and Makefile variable and `.PHONY` lines; documentation is every other Markdown
+file.
 
-- Files: if more than 50 non-ExecPlan files change (generated files
-  included), stop and escalate. Estimate: 15 new and 31 modified, of which the
-  runner switch in `EP-M1` accounts for one new helper and 16 modified files
-  (`package.json`, `Makefile`, `.github/workflows/ci.yml`,
-  `docs/developers-guide.md`, and the 12 to 14 suites and helpers that spawn
-  child processes with `process.execPath` or rely on unbounded test time).
-- Code: if code exceeds 2,700 net lines, stop and escalate. Estimate: runner
-  switch 150 (a Node-launcher helper and per-suite substitutions), kernel 150,
-  policy 320, adapter 300, CLI wiring 40, kernel tests 200, policy tests 300,
-  property tests 320, adapter integration tests 380, CLI and bundle test
-  changes 100, Dafny helper lemmas 180; total 2,440. The contingency covers the
-  proof, the main unknown, which also has its own probe (`EP-M0`). If the user
-  chooses to convert all existing suites (approval question 1), this limit
-  becomes 5,200.
-- Configuration: if configuration exceeds 120 net lines, stop and escalate.
-  Estimate: `package.json` 4, `proofs/package.json` 15, Makefile 16, CI changes
-  55 (Bun pin and proof job), `odw.config.json` 10, `typos.local.toml` 6,
-  `.gitignore` 2.
-- Documentation: if documentation exceeds 780 net lines, stop and escalate.
+- Files: if more than 32 non-ExecPlan files change (generated files
+  included), stop and escalate. Estimate: 14 new and 16 modified.
+- Code: if code exceeds 2,500 net lines, stop and escalate. Estimate: kernel
+  150, policy 320, adapter 300, CLI wiring 40, kernel tests 200, policy tests
+  300, property tests 320, adapter integration tests 380, CLI and bundle test
+  changes 100, Dafny helper lemmas 180; total 2,290. The contingency covers the
+  proof, the main unknown, which also has its own probe (`EP-M0`).
+- Configuration: if configuration exceeds 110 net lines, stop and escalate.
+  Estimate: `proofs/package.json` 15, Makefile 16, CI proof job 50,
+  `odw.config.json` 10, `typos.local.toml` 6, `.gitignore` 2.
+- Documentation: if documentation exceeds 750 net lines, stop and escalate.
   Estimate: ADR 0004 270, design document 170, users' guide 50, developers'
-  guide 160 (including the runner section), skill guide 6, contents index 8,
-  roadmap 35, repository layout 10, README 6.
+  guide 130, skill guide 6, contents index 8, roadmap 30, repository layout 10,
+  README 6.
 - Dependencies: if `proofs/package-lock.json` resolves more than 400
   packages, if the root `package-lock.json` changes at all, or if any other
   dependency is needed, stop and escalate. Bun is a host tool, not a package
@@ -264,9 +253,6 @@ other Markdown file.
   escalate.
 - Architecture: if the resolver cannot stay pure, or the trusted-commit rule
   must change, stop and escalate.
-- Runner: if, after the `EP-M1` fixes, any existing test still fails under
-  `bun test` for a reason that would require changing production code or
-  weakening an assertion, stop and escalate.
 - Proof: if the `EP-M0` probe shows that LemmaScript cannot model the kernel,
   or a proof obligation in `EP-M3` remains open after three focused attempts,
   stop and escalate. Never weaken a postcondition or add `//@ assume`.
@@ -284,34 +270,22 @@ comparable plan, `docs/execplans/api-key-support.md`, set "roughly 25 files or
 `docs/execplans/divide-and-conquer-workflow.md` set five files and 350
 production lines. Neither separated categories, so the estimates above are
 built bottom-up. The design review found that the first draft's 26-file limit
-was already below its own named scope; the runner switch added on 2026-11-30 is
-counted separately above so its cost stays visible.
+was already below its own named scope. The runner switch, first planned here as
+part of this branch, moved to its own stacked pull request on 2026-12-01 and is
+excluded from these budgets.
 
 ## Risks
 
-- Risk: `bun test` runs all files in one process and applies a 5,000 ms
-  default per-test timeout, whereas `node --test` isolates files and has no
-  default timeout. Suites that relied on isolation or unbounded time can fail
-  or interfere. Severity: medium. Likelihood: confirmed for three suites.
-  Mitigation: `EP-M1` sets an explicit timeout in the `test` script, fixes the
-  three timing-out suites, and keeps the new-suite isolation rule in
-  `Constraints`; the full suite is the regression net.
-- Risk: under `bun test`, `process.execPath` is Bun, so child processes that
-  tests start with it run under Bun rather than Node and can behave differently
-  (planning probe: three failures in `tests/cli-recording.test.mjs` and
-  `tests/live-harness.test.mjs`). Severity: high if unaddressed, because the
-  tests would no longer exercise the shipped Node runtime. Likelihood:
-  confirmed. Mitigation: `EP-M1` adds `tests/helpers/node-runtime.mjs` and
-  replaces every child-process use of `process.execPath`.
-- Risk: Bun's `node:test` compatibility layer may change between Bun
-  releases, and the existing suites depend on it until they are converted.
-  Severity: medium. Likelihood: low with an exact pin. Mitigation: pin Bun
-  1.4.4 in CI; the roadmap follow-up converts the suites (approval question 1).
-- Risk: raising the CI Bun pin from 1.2.21 to 1.4.4 also changes the Bun used
-  to install the Mermaid CLI and build ODW in the same job. Severity: low.
-  Likelihood: low. Mitigation: `EP-M1` runs CI on the draft pull request before
-  later milestones depend on it; if Mermaid or ODW breaks, escalate rather than
-  splitting Bun versions silently.
+- Risk: `bun test` runs all files in one process, so new suites in this plan
+  can interfere through shared process state. Severity: medium. Likelihood:
+  low. Mitigation: the isolation rule in `Constraints`; the full suite runs
+  after every milestone. (The base layer already resolved the timeout and
+  `process.execPath` failures found by the planning probe.)
+- Risk: raising the CI Bun pin from 1.2.21 to 1.4.4 in the base layer also
+  changes the Bun used to install the Mermaid CLI and build ODW in the same CI
+  job. Severity: low. Likelihood: low. Mitigation: the base pull request's CI
+  run is the check; if Mermaid or ODW breaks there, fix it in the base layer
+  before this plan's milestones depend on it.
 - Risk: LemmaScript is a technology preview. Version 0.6.10 is the latest at
   planning time, while the house skill documents 0.5.22. It may not translate
   the kernel, or a seeded fault may fail translation instead of verification,
@@ -337,7 +311,7 @@ counted separately above so its cost stays visible.
   Likelihood: medium for non-English repositories. Mitigation: the policy
   reports such paths as `path-unresolvable` and gives them the root chain only;
   the adapter's own range queries use `-z`; a follow-up roadmap task fixes
-  `changedFiles()` (approval question 5).
+  `changedFiles()` (approval question 4).
 - Risk: `--base` is resolved twice (here and in `review-state.mjs`), and a
   local branch or tag literally named `origin/main` shadows the remote-tracking
   ref. Severity: low. Likelihood: low. Mitigation: unchanged from today;
@@ -350,7 +324,7 @@ counted separately above so its cost stays visible.
 - Risk: adding `--no-context-files` to the pi adapters removes context the
   agents currently see, which could change review quality. Severity: low.
   Likelihood: low; the trusted root text is already in every prompt.
-  Mitigation: approval question 3; the users' guide explains the change.
+  Mitigation: approval question 2; the users' guide explains the change.
 
 ## Progress
 
@@ -365,7 +339,10 @@ counted separately above so its cost stays visible.
   runner switch as `EP-M1`.
 - [ ] Plan approved by the user (with answers to the approval questions).
 - [ ] `EP-M0` feasibility probes (prototype).
-- [ ] `EP-M1` test gate runs with `bun test`.
+- [x] (2026-12-01) `EP-M1` test gate runs with `bun test`: all 44 suites
+  converted to `bun:test` on branch `convert-tests-to-bun-test` (commit
+  `abb2c4c`), 503 tests passing, every commit gate green; this plan's branch
+  restacked on it.
 - [ ] `EP-M2` design recorded: ADR 0004 and design document.
 - [ ] `EP-M3` proved kernel, isolated proof package, CI proof job.
 - [ ] `EP-M4` pure instruction-scope policy.
@@ -378,19 +355,28 @@ counted separately above so its cost stays visible.
   `"test": "node --test"`, called by `make test`), and every one of the 44
   suites imports `node:test`; the user requires `bun test`. Evidence:
   2026-11-30 probe after `npm ci`: `node --test` passed 507 of 507 tests;
-  `bun test tests/` with Bun 1.4.4 ran the unmodified suites through Bun's
-  `node:test` compatibility layer and reported 459 pass and 6 fail across 465
-  tests (Bun counts nested subtests differently). Three failures were timeouts
-  at Bun's 5,000 ms default ("CLI build writes an executable bundle and
-  freshness rejects stale or missing output", "install script installs a
-  callable CLI from a clean checkout", "a failed grace fetch reports the result
-  error in the log envelope"); three were runtime differences from child
-  processes launched with `process.execPath`, which is Bun under `bun test`
-  ("CLI reports usage cleanup failure while retaining usage and recording the
-  review", and two "Flex extension …" tests in `tests/live-harness.test.mjs`).
-  Logs: `/tmp/node-test-baseline-dakar-<branch>.out` and
+  `bun test --timeout=120000 tests/` with Bun 1.4.4 ran the unmodified suites
+  through Bun's `node:test` compatibility layer and reported 459 pass and 6
+  fail across 465 tests (Bun counts nested subtests differently). Three
+  failures were timeouts at Bun's 5,000 ms default ("CLI build writes an
+  executable bundle and freshness rejects stale or missing output", "install
+  script installs a callable CLI from a clean checkout", "a failed grace fetch
+  reports the result error in the log envelope"); three were runtime
+  differences from child processes launched with `process.execPath`, which is
+  Bun under `bun test` ("CLI reports usage cleanup failure while retaining
+  usage and recording the review", and two "Flex extension …" tests in
+  `tests/live-harness.test.mjs`). Logs:
+  `/tmp/node-test-baseline-dakar-<branch>.out` and
   `/tmp/bun-test-probe-dakar-<branch>.out`. Impact: new milestone `EP-M1` and
   decision D14.
+- Observation: converting the suites (2026-12-01) showed that Bun ignores a
+  `timeout` key under `[test]` in `bunfig.toml`, while `--timeout=<ms>` on the
+  command line works; that `onTestFinished`, `describe` loops, and
+  `test.skipIf` cover every `node:test` feature the suites used; and that Bun
+  reports 497 converted tests where Node reported 507, because Node also
+  counted the ten parent tests that wrapped subtests. Evidence: a scratch
+  `bun:test` probe and the converted run. Impact: D14's timeout choice; test
+  counts in this plan use Bun's numbers.
 - Observation: root `AGENTS.md` is read from the resolved `--base` commit, not
   the working tree or reviewed head. Evidence:
   `bin/dakar-review.mjs::readAgentInstructions()` runs
@@ -445,7 +431,7 @@ counted separately above so its cost stays visible.
   is a design definition; the design review (Wafflecat, Dinolump) showed that a
   stderr report would become a provisional contract that 2.3.2 replaces, while
   the result JSON is where agents read. Rejected alternative: a stderr
-  `instruction_scope` event now (approval question 2). Date/Author: 2026-11-17,
+  `instruction_scope` event now (approval question 1). Date/Author: 2026-11-17,
   planning agent after design review.
 - D2. Decision: the repository's tests run with `bun test`; new suites use the
   `bun:test` API with `fast-check` 4.9.0; `node --test` is no longer used.
@@ -517,7 +503,7 @@ counted separately above so its cost stays visible.
 - D10. Decision: add `--no-context-files` to every pi Flex adapter command in
   `odw.config.json` and guard it in `tests/adapter-config.test.mjs`. Rationale:
   without it the trust rule is fiction, because pi loads the working copy's
-  `AGENTS.md` and `CLAUDE.md` (approval question 3). Date/Author: 2026-11-17,
+  `AGENTS.md` and `CLAUDE.md` (approval question 2). Date/Author: 2026-11-17,
   from design review finding F5 and host evidence.
 - D11. Decision: split applicability from budgeting. The 2.3.1 report carries
   files and per-path chains only; budget selection is a separate kernel function
@@ -532,29 +518,33 @@ counted separately above so its cost stays visible.
   2.3.2 to derive its budget from that limit or move the text to an arguments
   file. Rationale: findings F2, F3, F9; greedy skipping could revive a rule a
   nearer file had overridden. Date/Author: 2026-11-17.
-- D12. Decision: record four follow-ups in `docs/roadmap.md` with `mapsplice`
+- D12. Decision: record three follow-ups in `docs/roadmap.md` with `mapsplice`
   in `EP-M6`: NUL-delimited changed paths in `review-state.mjs`; resolve
-  `--base` once to a fully qualified ref and SHA shared with `prepare()`;
-  exclude instruction files from context warm-up (prerequisite of 2.3.2);
-  convert the remaining `node:test` suites to `bun:test` (unless approval
-  question 1 brings that into `EP-M1`). Rationale: each is a real gap found
-  here whose fix changes a shared contract outside this item (approval question
-  5). Date/Author: 2026-11-17, extended 2026-11-30.
+  `--base` once to a fully qualified ref and SHA shared with `prepare()`; and
+  exclude instruction files from context warm-up (prerequisite of 2.3.2).
+  Rationale: each is a real gap found here whose fix changes a shared contract
+  outside this item (approval question 4). Date/Author: 2026-11-17; the
+  suite-conversion follow-up added on 2026-11-30 was dropped on 2026-12-01 when
+  `EP-M1` converted every suite.
 - D13. Decision: ADR 0004 is written in `EP-M2`, after plan approval, with
   status `Accepted` and the approval date. Rationale: removes the draft's
   contradiction between "Proposed until approval" and approval preceding the
   design milestone. Date/Author: 2026-11-17.
-- D14. Decision: switch the gate to `bun test` as the first implementation
-  milestone (`EP-M1`), fixing the six probe failures without changing
-  production code: an explicit per-test timeout in the `test` script, and a
-  shared Node launcher for child processes so tests keep exercising the Node
-  runtime the CLI ships for. Existing suites keep their `node:test` imports
-  under Bun's compatibility layer unless the user chooses full conversion
-  (approval question 1). Rationale: every later red/green step must run under
-  the chosen runner; launching children with Bun would silently stop testing
-  the shipped runtime. Rejected alternative: running `bun test` for new suites
-  and `node --test` for old ones, which the user ruled out. Date/Author:
-  2026-11-30, planning agent.
+- D14. Decision: deliver `EP-M1` as its own pull request, stacked beneath
+  this plan's pull request and targeting `main`, converting all 44 suites to the
+  `bun:test` API now. Loop-generated `t.test` subtests become `describe`
+  blocks with tests declared at collection time; `t.after` cleanups become
+  `onTestFinished`, called by the fixture helpers themselves; dynamic `t.skip`
+  calls become `test.skipIf`; assertions stay on `node:assert/strict`. Child
+  processes launch with `NODE_BIN` so tests keep exercising the Node runtime
+  the CLI ships for, and the `test` scripts pass `--timeout=120000` because Bun
+  ignores a `bunfig.toml` timeout and its 5,000 ms default is too short for the
+  bundle, installer, and telemetry tests. Rationale: the user's direction on
+  2026-12-01 ("Now, in a stacked PR underneath this one"); reviewing the runner
+  change separately keeps this plan's diff focused. Rejected alternatives:
+  keeping `node:test` imports under Bun's compatibility layer, and running two
+  runners. Date/Author: 2026-12-01, user decision; implementation choices by
+  the planning agent.
 
 ## Outcomes & retrospective
 
@@ -565,30 +555,28 @@ design document, and both guides before marking the plan `COMPLETE`.
 
 Inspected base revision: `379128f` ("Adopt the documentation style guide and
 rename ADRs (#27)"). Line numbers below refer to it; relocate symbols with
-`grep -n '<symbol>' <file>`.
+`grep -n '<symbol>' <file>`. This branch now sits on `abb2c4c` (the base
+layer), which is `main` at `3d435a5` plus the runner switch. Neither `main`'s
+later commits (CI concurrency, the vendored `scripts/uv_gate.py`, Makefile and
+style-guide edits) nor the base layer touch `bin/`, `src/`, or the non-test
+`scripts/` modules this plan changes, so the code references below still hold.
 
-Test gate today: `make test` runs `npm test`, and `package.json` defines
-`"test": "node --test"`,
-`"test:state": "node --test tests/review-state.test.mjs"`, and
-`"test:cli": "node --test tests/cli.test.mjs …"`. `docs/developers-guide.md` §1
-(around lines 71 to 84) shows `node --test` commands for focused runs. The 44
-suites in `tests/` are `*.test.mjs` files that `import test from 'node:test'`
-and use `node:assert/strict`; 14 suites and helpers spawn child processes with
-`process.execPath` (`tests/cli-test-support.mjs` `runCli` and `spawnCli`,
-`tests/live-harness.test.mjs`, `tests/cli-bundle.test.mjs`,
-`tests/cli-telemetry.test.mjs`, `tests/cli-recording.test.mjs`,
-`tests/cli.test.mjs`, `tests/cli-preparation.test.mjs`,
-`tests/cli-context-warmup.test.mjs`,
-`tests/cli-context-warmup-boundaries.test.mjs`, `tests/docs-gate.test.mjs`,
-`tests/review-state.test.mjs`, `tests/review-state.robustness.test.mjs`,
-`tests/compile-time-contract.test.mjs`, `tests/workflow-build.test.mjs`). The
-Makefile's `typecheck` target runs `node --check` over `NODE_MODULES`, which
-includes every `tests/*.test.mjs` file; `node --check` only parses syntax, so a
-suite importing `bun:test` still passes it. CI (`.github/workflows/ci.yml`)
-installs Bun 1.2.21 with `oven-sh/setup-bun` in the same job that later runs
-`make check`. `bun test` (Bun 1.4.4 on the host) discovers `*.test.mjs` files,
-runs them in one process, supports `--timeout=<ms>` (default 5,000), and imports
-`.ts` modules natively.
+Test gate (after the base layer, `abb2c4c`): `make test` runs `npm test`, whose
+script is `bun test --timeout=120000 tests/`; `test:state` and `test:cli` use
+the same form. All 44 suites import `describe`, `test`, `onTestFinished`, or
+`test.skipIf` from `bun:test` and assert with `node:assert/strict`. Child
+processes that run the CLI, repository scripts, or Node-based tools launch with
+`NODE_BIN` from `tests/helpers/node-runtime.mjs` (`DAKAR_TEST_NODE` when set,
+otherwise the first `node` on `PATH`). `tests/test-runtime.test.mjs` rejects
+`node:test` imports, `process.execPath` launches, and non-Bun test scripts.
+Fixture helpers in `tests/cli-test-support.mjs` (for example
+`setUpAgentInstructionRepo(content)`) register their own cleanup with
+`onTestFinished()`, so they take no test-context argument. `bun test` (Bun
+1.4.4, pinned in CI) discovers `*.test.mjs` files, runs them in one process,
+and imports `.ts` modules natively. The Makefile's `typecheck` target still runs
+`node --check` over every `tests/*.test.mjs` file; that only parses syntax, so
+`bun:test` imports pass it. `docs/developers-guide.md` §1 documents the runner
+rules.
 
 The CLI entry point is `bin/dakar-review.mjs`. `run()` parses options, resolves
 the repository root, and calls `buildWorkflowArgs()`, which resolves CodeRabbit
@@ -799,11 +787,10 @@ receive the root chain only and are counted under `path-unresolvable`.
 
 ### Axioms (trusted, not verified here)
 
-- `AXIOM-bun-test`: `bun test` 1.4.4 discovers `*.test.mjs` files, runs the
-  `bun:test` API, and runs `node:test` suites through its compatibility layer
-  with the same pass and fail semantics as `node --test` for the API subset the
-  existing suites use (`test`, `t.test`, `t.after`, `t.skip`). Boundary: the
-  existing suites; evidence is the probe and the green full suite after `EP-M1`.
+- `AXIOM-bun-test`: `bun test` 1.4.4 discovers `*.test.mjs` files and runs the
+  `bun:test` API (`describe`, `test`, `onTestFinished`, `test.skipIf`,
+  `expect`) as documented, honouring `--timeout=<ms>` per test. Boundary: every
+  suite; evidence is the green 503-test run on the base layer.
 - `AXIOM-git-tree`: `git ls-tree -z` prints
   `<mode> SP <type> SP <oid> TAB <path> NUL` per entry with `/`-separated paths
   free of empty, `.`, and `..` segments, and a tree holds at most one entry per
@@ -829,18 +816,16 @@ receive the root chain only and are counted under `path-unresolvable`.
 
 ### Methods per obligation
 
-- Obligation: `INV-runner`.
-  Method: the full suite under `bun test`, plus one guard test. Artefact:
-  `tests/test-runtime.test.mjs` (new, `bun:test`) asserts that the `test`
-  script in `package.json` starts with `bun test`, that the Makefile's `test`
-  target does not mention `node --test`, and that no file under `tests/` passes
-  `process.execPath` to a child-process call (a text scan), and that
-  `nodeBinary()` from `tests/helpers/node-runtime.mjs` resolves an executable
-  whose `--version` output starts with `v`. Evidence: red before `EP-M1` (the
-  script is `node --test` and 14 files use `process.execPath`), green after.
-  Non-vacuity: the probe's six failures are the witnesses; each must pass after
-  `EP-M1` without assertion changes, and reintroducing `process.execPath` in
-  `tests/cli-test-support.mjs` must make the guard fail.
+- Obligation: `INV-runner`. Discharged by `EP-M1` in the base layer.
+  Artefact: `tests/test-runtime.test.mjs` asserts that the `test`,
+  `test:state`, and `test:cli` scripts start with `bun test`, that no module
+  under `tests/` imports `node:test` or launches with `process.execPath` (the
+  launcher helper and the guard itself excepted), and that `NODE_BIN` runs Node
+  rather than Bun. Non-vacuity, recorded on 2026-12-01: restoring a `node:test`
+  import in `tests/review-state.test.mjs` failed the guard, and restoring
+  `process.execPath` in `tests/cli-test-support.mjs` failed it; both edits were
+  reverted. The six planning-probe failures all pass without any assertion
+  change.
 - Obligation: `INV-sound`, `INV-complete`, `INV-order`, `INV-root`,
   `INV-segment`, `L-chain-filter`. Method: formal proof (LemmaScript to Dafny),
   a table test, and a `fast-check` property against an independent oracle.
@@ -989,49 +974,31 @@ updates is committed. The runner probe already ran during planning (see
 3. Dafny in CI. Record the release archive URL for Dafny 4.11.0 on
    `ubuntu-latest` (x64) and its SHA-256, computed after download.
 
-### `EP-M1` test gate runs with `bun test`
+### `EP-M1` test gate runs with `bun test` (complete)
 
-Assigned: `REQ-runner`, `GAP-runner`, `INV-runner`; D2, D14.
+Assigned: `REQ-runner`, `GAP-runner`, `INV-runner`; D2, D14. Delivered on branch
+`convert-tests-to-bun-test` (commit `abb2c4c`), whose pull request targets
+`main` and sits beneath this plan's pull request in the stack. What it changed:
 
-Red: add `tests/test-runtime.test.mjs` using `bun:test` with the guard
-assertions in the verification plan. Run
-`bun test tests/test-runtime.test.mjs`; it must fail because `package.json`
-still says `node --test` and test files still pass `process.execPath` to child
-processes.
+1. Converted every suite's runner API from `node:test` to `bun:test`, as
+   described in D14, without changing an assertion.
+2. Added `tests/helpers/node-runtime.mjs` exporting `NODE_BIN` and used it for
+   every child process that runs the CLI, a repository script, or a Node-based
+   tool.
+3. Changed the `test`, `test:state`, and `test:cli` scripts to
+   `bun test --timeout=120000 …`; `make test` still calls `npm test`.
+4. Added `tests/test-runtime.test.mjs` (the `INV-runner` guard).
+5. Raised the CI Bun pin from `'1.2.21'` to `'1.4.4'`.
+6. Updated `docs/developers-guide.md` §1 and `docs/repository-layout.md`, and
+   added a dated amendment to ADR 0001, which had recorded module tests as
+   ordinary Node tests.
 
-Green:
-
-1. Add `tests/helpers/node-runtime.mjs` exporting `nodeBinary()`, which returns
-   `process.env.DAKAR_TEST_NODE` when set and otherwise the `node` executable
-   found on `PATH` (resolved once with `Bun.which('node')` when running under
-   Bun, falling back to a `PATH` scan), and throws a clear error naming
-   `DAKAR_TEST_NODE` when no Node is found.
-2. Replace every child-process use of `process.execPath` in the 14 files
-   listed in `Context and orientation` with `nodeBinary()`. Do not change any
-   assertion.
-3. Change `package.json` scripts to
-   `"test": "bun test --timeout=120000 tests/"`,
-   `"test:state": "bun test --timeout=120000 tests/review-state.test.mjs"`, and
-   `"test:cli"` to the same `bun test` form over its existing file list. Keep
-   `make test` calling `npm test` (so the script is the single source of the
-   command) or change it to call `bun test` with the same arguments; either way
-   `make test` must run `bun test`. The 120,000 ms per-test timeout matches the
-   slowest existing CLI and install tests with headroom; any suite needing more
-   sets it locally with an explanatory comment.
-4. If the three timing-out tests still fail at the explicit timeout, give
-   each a per-test timeout argument with a comment explaining the cost (for
-   example, building the bundle or running the installer).
-5. In `.github/workflows/ci.yml`, change `bun-version` from `'1.2.21'` to
-   `'1.4.4'`.
-6. Update `docs/developers-guide.md` §1 so every focused-run example uses
-   `bun test <path>`, state that the CLI under test still runs on Node through
-   `tests/helpers/node-runtime.mjs`, state the single-process isolation rule
-   for new suites, and name Bun 1.4.4.
-
-Validation: `bun test tests/test-runtime.test.mjs` passes; `make test` runs
-`bun test` with zero failures (expect roughly 465 or more tests reported by
-Bun); all other gates pass; push and confirm CI's `make check` passes with Bun
-1.4.4 before starting `EP-M2`. Commit: "Run the test gate with bun test".
+Evidence: `make check-fmt`, `make lint`, `make typecheck`,
+`make workflow-check`, `make test` (503 pass, 0 fail), and `make spelling` all
+passed on 2026-12-01; logs in `/tmp/*-dakar-convert-tests-to-bun-test.out`.
+Before later milestones depend on the base layer, confirm that its pull
+request's CI passes with Bun 1.4.4, including the Mermaid and ODW installation
+steps that share the pin.
 
 ### `EP-M2` design recorded
 
@@ -1077,7 +1044,8 @@ Red: add `tests/instruction-scope-kernel.test.mjs` using `bun:test` (`describe`,
 `test`, `expect`) with table tests (root only; `packages` and `packages/api`;
 the near-miss `packages/api` against `packages/api-client`; equal-depth
 siblings; empty catalogue; a budget exactly equal to a length; zero budget; an
-empty ranking). Run `bun test tests/instruction-scope-kernel.test.mjs`; it must
+empty ranking). Run
+`bun test --timeout=120000 tests/instruction-scope-kernel.test.mjs`; it must
 fail with a module-not-found error for `instruction-scope-kernel.ts`.
 
 Green: add `src/workflows/dakar-review/instruction-scope-kernel.ts` with the
@@ -1132,8 +1100,9 @@ every diagnostic code, malformed paths, the `Purpose / big picture` example,
 renames across scopes, a deleted path, a changed instruction file, per-file
 truncation at exactly 24,000 and 24,001 code units, and invalid UTF-8
 replacement; extend the property suite with locality, determinism, and
-diagnostic properties. Run `bun test tests/instruction-scope.test.mjs`; expect
-a module-not-found error.
+diagnostic properties. Run
+`bun test --timeout=120000 tests/instruction-scope.test.mjs`; expect a
+module-not-found error.
 
 Green: add `src/workflows/dakar-review/instruction-scope.ts` exporting the
 types and functions in `Interfaces and dependencies`. Split and validate paths;
@@ -1224,9 +1193,10 @@ Validation: `make fmt`, all gates, and `make proofs`; reconcile
 
 - `EP-M0`: probe verdicts recorded; repository unchanged except this plan.
   Recovery: delete the scratch directories.
-- `EP-M1`: `make test` runs `bun test` with zero failures; child processes in
-  tests run on Node; CI uses Bun 1.4.4. Conformance: no production code
-  changed; no assertion weakened. Recovery: revert the commit and run `npm ci`.
+- `EP-M1` (complete, base layer): `make test` runs `bun test` with zero
+  failures; child processes in tests run on Node; CI uses Bun 1.4.4.
+  Conformance: no production code changed; no assertion weakened. Recovery:
+  handled in the base pull request.
 - `EP-M2`: the design is the accepted source of truth; no behaviour change.
   Recovery: revert the commit.
 - `EP-M3`: the kernel is proved, tested, and checked in CI, but nothing calls
@@ -1265,17 +1235,17 @@ make proofs 2>&1 | tee "/tmp/proofs-dakar-$BRANCH.out"        # from EP-M3
 Focused commands:
 
 ```plaintext
-EP-M1 red:   bun test tests/test-runtime.test.mjs -> fails: test script is node --test; process.execPath used
-EP-M1 green: bun test tests/test-runtime.test.mjs -> pass; make test -> bun test, 0 fail
-EP-M3 red:   bun test tests/instruction-scope-kernel.test.mjs -> fails: module not found
-EP-M3 green: bun test tests/instruction-scope-kernel.test.mjs -> pass
+EP-M1 (base layer, recorded): make test -> bun test v1.4.4, 503 pass, 0 fail
+EP-M3 red:   bun test --timeout=120000 tests/instruction-scope-kernel.test.mjs -> fails: module not found
+EP-M3 green: bun test --timeout=120000 tests/instruction-scope-kernel.test.mjs -> pass
 EP-M3 green: make proofs -> Dafny reports the kernel verified with 0 errors
-EP-M4 red:   bun test tests/instruction-scope.test.mjs -> fails: module not found
-EP-M4 green: bun test tests/instruction-scope.test.mjs tests/instruction-scope.property.test.mjs -> pass
-EP-M5 red:   bun test tests/instruction-discovery.test.mjs -> fails: module not found
-EP-M5 red:   bun test tests/cli.test.mjs -> symlink and oversized cases fail
-EP-M5 red:   bun test tests/adapter-config.test.mjs -> fails: --no-context-files missing
-EP-M5 green: bun test tests/instruction-discovery.test.mjs tests/cli.test.mjs tests/adapter-config.test.mjs -> pass
+EP-M4 red:   bun test --timeout=120000 tests/instruction-scope.test.mjs -> fails: module not found
+EP-M4 green: bun test --timeout=120000 tests/instruction-scope.test.mjs tests/instruction-scope.property.test.mjs -> pass
+EP-M5 red:   bun test --timeout=120000 tests/instruction-discovery.test.mjs -> fails: module not found
+EP-M5 red:   bun test --timeout=120000 tests/cli.test.mjs -> symlink and oversized cases fail
+EP-M5 red:   bun test --timeout=120000 tests/adapter-config.test.mjs -> fails: --no-context-files missing
+EP-M5 green: bun test --timeout=120000 tests/instruction-discovery.test.mjs tests/cli.test.mjs \
+               tests/adapter-config.test.mjs -> pass
 ```
 
 Known baseline needs: `make typecheck` requires `odw` on `PATH`;
@@ -1334,7 +1304,7 @@ $ node --test
 # tests 507  # pass 507  # fail 0
 $ bun --version
 1.4.4
-$ bun test tests/
+$ bun test --timeout=120000 tests/
 459 pass  6 fail  Ran 465 tests across 44 files.
 timeouts at 5000 ms: CLI build writes an executable bundle ...; install script installs a callable CLI ...;
   a failed grace fetch reports the result error in the log envelope
@@ -1384,9 +1354,12 @@ complete.
 Test helper, `tests/helpers/node-runtime.mjs`:
 
 ```javascript
-/** Absolute path of the Node executable that tests use to launch the CLI and scripts. */
-export function nodeBinary() // returns string; throws if no Node is found
+/** Absolute path of the Node executable that tests use for child processes. */
+export const NODE_BIN // string; module load throws if no Node is found
 ```
+
+This helper already exists in the base layer; new suites import it rather than
+reimplementing Node resolution.
 
 Kernel, `src/workflows/dakar-review/instruction-scope-kernel.ts` (pure, proved,
 no imports):
@@ -1535,3 +1508,12 @@ unchanged. Bun 1.4.4 (test runner), Node (CLI runtime), and Dafny 4.11.0
   tolerances to cover the switch; replaced the runner approval question with
   one on converting the existing suites, and extended the roadmap follow-ups.
   Remaining work is otherwise unchanged and still awaits approval.
+- 2026-12-01: the user chose to convert every existing suite to `bun:test` now,
+  in a stacked pull request beneath this one. Delivered `EP-M1` on branch
+  `convert-tests-to-bun-test` (commit `abb2c4c`, 503 tests passing, all gates
+  green) and restacked this branch on it. Marked `EP-M1` complete; rewrote D14
+  and the `EP-M1` section as a delivery record; resolved the suite-conversion
+  approval question and dropped its roadmap follow-up (D12 now lists three);
+  moved the tolerance comparison base to the base layer and removed the runner
+  budget from this plan; recorded the conversion findings. Remaining milestones
+  are unchanged and still await approval.
