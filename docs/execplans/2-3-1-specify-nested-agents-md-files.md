@@ -50,7 +50,9 @@ This plan delivers:
 3. An executable specification: a pure resolver shared by the CLI now and the
    workflow in 2.3.2. Its kernel (segment-wise ancestry and budget selection)
    is proved with LemmaScript and Dafny for its stated domain: pairwise
-   distinct catalogue directories, arrays modelled as sequences, and numbers
+   distinct catalogue directories; ranking indices that are valid indices into
+   `lengths`; non-negative ranked lengths and budget; a `prefixLengthSum` count
+   between zero and `ranking.length`; arrays modelled as sequences; and numbers
    modelled as mathematical integers. Its policy layer is covered by `bun:test`
    table tests and `fast-check` properties.
 4. A Git adapter that discovers instruction files by ancestry from the trusted
