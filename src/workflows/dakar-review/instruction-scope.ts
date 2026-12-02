@@ -426,8 +426,8 @@ function collectDiagnostics(input: DiagnosticsInput): readonly InstructionDiagno
   if (input.malformed > 0) collected.push(makeDiagnostic({ code: 'path-unresolvable', count: input.malformed }))
   return collected
 }
-/** One blob read for a root instruction entry. */
-export interface RootInstructionBlob {
+/** One blob read for an instruction entry. */
+export interface InstructionBlob {
   /** Git object identifier the bytes came from. */
   readonly objectId: string
   /** Raw bytes, or undefined when the blob was not read. */
@@ -455,27 +455,55 @@ export interface RootInstructionReport {
 export function rootInstructionEntry(entries: readonly TreeEntry[]): TreeEntry | undefined {
   return classifyTreeEntries(entries).accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME)
 }
+/** Accepted instruction files and the diagnostics for rejected or degraded entries. */
+export interface InstructionCatalogue {
+  /** Accepted instruction files, in listing order. */
+  readonly files: readonly InstructionFile[]
+  /** Diagnostics for rejected or degraded entries. */
+  readonly diagnostics: readonly InstructionDiagnostic[]
+}
+/** Build the instruction catalogue from listed entries and their blobs. */
+export function resolveInstructionCatalogue(
+  entries: readonly TreeEntry[],
+  blobs: readonly InstructionBlob[],
+): InstructionCatalogue {
+  const classified = classifyTreeEntries(entries)
+  const diagnostics = [...classified.diagnostics]
+  const files = []
+  for (const entry of classified.accepted) {
+    const blob = blobs.find((candidate) => candidate.objectId === entry.objectId)
+    if (blob?.tooLarge === true) {
+      diagnostics.push(makeDiagnostic({ code: 'entry-too-large', path: entry.path }))
+      continue
+    }
+    if (blob?.bytes === undefined) continue
+    const decoded = decodeInstructionContent(blob.bytes)
+    if (decoded.invalidUtf8) diagnostics.push(makeDiagnostic({ code: 'content-invalid-utf8', path: entry.path }))
+    const segments = parentSegments(entry.path) ?? []
+    const scope: InstructionScope = { kind: 'directory', segments }
+    files.push({
+      path: entry.path,
+      scope,
+      objectId: entry.objectId,
+      content: decoded.content,
+      truncated: decoded.truncated,
+    })
+  }
+  return { files, diagnostics }
+}
 /** Resolve the root instruction text and its diagnostics from listed entries and blobs. */
 export function resolveRootInstructions(
   commit: string,
   entries: readonly TreeEntry[],
-  blobs: readonly RootInstructionBlob[],
+  blobs: readonly InstructionBlob[],
 ): RootInstructionReport {
-  const classified = classifyTreeEntries(entries)
-  const rootEntry = classified.accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME)
-  if (rootEntry === undefined) return { diagnostics: classified.diagnostics }
-  const blob = blobs.find((candidate) => candidate.objectId === rootEntry.objectId)
-  const diagnostics = [...classified.diagnostics]
-  if (blob?.tooLarge === true) {
-    diagnostics.push(makeDiagnostic({ code: 'entry-too-large', path: rootEntry.path }))
-    return { diagnostics }
-  }
-  if (blob?.bytes === undefined) return { diagnostics }
-  const decoded = decodeInstructionContent(blob.bytes)
-  if (decoded.invalidUtf8) diagnostics.push(makeDiagnostic({ code: 'content-invalid-utf8', path: rootEntry.path }))
-  if (decoded.truncated) diagnostics.push(makeDiagnostic({ code: 'content-truncated', path: rootEntry.path }))
+  const catalogue = resolveInstructionCatalogue(entries, blobs)
+  const root = catalogue.files.find((file) => file.path === INSTRUCTION_FILE_NAME)
+  if (root === undefined) return { diagnostics: catalogue.diagnostics }
+  const diagnostics = [...catalogue.diagnostics]
+  if (root.truncated) diagnostics.push(makeDiagnostic({ code: 'content-truncated', path: root.path }))
   return {
-    instructions: { source: `${commit}:${INSTRUCTION_FILE_NAME}`, content: decoded.content, truncated: decoded.truncated },
+    instructions: { source: `${commit}:${root.path}`, content: root.content, truncated: root.truncated },
     diagnostics,
   }
 }

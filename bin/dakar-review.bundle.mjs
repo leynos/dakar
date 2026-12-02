@@ -430,6 +430,20 @@ function makeDiagnostic(input) {
   if (input.count === void 0) return Object.freeze({ ...base, path: input.path });
   return Object.freeze({ ...base, count: input.count });
 }
+var INVALID_PATH_SEGMENTS = /* @__PURE__ */ new Set(["", ".", ".."]);
+function isUnresolvablePath(path) {
+  return path === "" || path.startsWith("/") || path.startsWith('"') || path.endsWith('"') || path.includes("\\") || path.includes("\0");
+}
+function repositorySegments(path) {
+  if (isUnresolvablePath(path)) return void 0;
+  const segments = path.split("/");
+  return segments.every((segment) => !INVALID_PATH_SEGMENTS.has(segment)) ? segments : void 0;
+}
+function parentSegments(path) {
+  const segments = repositorySegments(path);
+  if (segments === void 0) return void 0;
+  return segments.slice(0, -1);
+}
 function finalSegment(path) {
   return path.slice(path.lastIndexOf("/") + 1);
 }
@@ -467,22 +481,39 @@ function decodeInstructionContent(bytes) {
 function rootInstructionEntry(entries) {
   return classifyTreeEntries(entries).accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME);
 }
-function resolveRootInstructions(commit, entries, blobs) {
+function resolveInstructionCatalogue(entries, blobs) {
   const classified = classifyTreeEntries(entries);
-  const rootEntry = classified.accepted.find((entry) => entry.path === INSTRUCTION_FILE_NAME);
-  if (rootEntry === void 0) return { diagnostics: classified.diagnostics };
-  const blob = blobs.find((candidate) => candidate.objectId === rootEntry.objectId);
   const diagnostics = [...classified.diagnostics];
-  if (blob?.tooLarge === true) {
-    diagnostics.push(makeDiagnostic({ code: "entry-too-large", path: rootEntry.path }));
-    return { diagnostics };
+  const files = [];
+  for (const entry of classified.accepted) {
+    const blob = blobs.find((candidate) => candidate.objectId === entry.objectId);
+    if (blob?.tooLarge === true) {
+      diagnostics.push(makeDiagnostic({ code: "entry-too-large", path: entry.path }));
+      continue;
+    }
+    if (blob?.bytes === void 0) continue;
+    const decoded = decodeInstructionContent(blob.bytes);
+    if (decoded.invalidUtf8) diagnostics.push(makeDiagnostic({ code: "content-invalid-utf8", path: entry.path }));
+    const segments = parentSegments(entry.path) ?? [];
+    const scope = { kind: "directory", segments };
+    files.push({
+      path: entry.path,
+      scope,
+      objectId: entry.objectId,
+      content: decoded.content,
+      truncated: decoded.truncated
+    });
   }
-  if (blob?.bytes === void 0) return { diagnostics };
-  const decoded = decodeInstructionContent(blob.bytes);
-  if (decoded.invalidUtf8) diagnostics.push(makeDiagnostic({ code: "content-invalid-utf8", path: rootEntry.path }));
-  if (decoded.truncated) diagnostics.push(makeDiagnostic({ code: "content-truncated", path: rootEntry.path }));
+  return { files, diagnostics };
+}
+function resolveRootInstructions(commit, entries, blobs) {
+  const catalogue = resolveInstructionCatalogue(entries, blobs);
+  const root = catalogue.files.find((file) => file.path === INSTRUCTION_FILE_NAME);
+  if (root === void 0) return { diagnostics: catalogue.diagnostics };
+  const diagnostics = [...catalogue.diagnostics];
+  if (root.truncated) diagnostics.push(makeDiagnostic({ code: "content-truncated", path: root.path }));
   return {
-    instructions: { source: `${commit}:${INSTRUCTION_FILE_NAME}`, content: decoded.content, truncated: decoded.truncated },
+    instructions: { source: `${commit}:${root.path}`, content: root.content, truncated: root.truncated },
     diagnostics
   };
 }
@@ -666,17 +697,18 @@ function createGitReader(repoRoot, options = {}) {
     }
   };
 }
-function assertRootBlobRead(commit, blob) {
-  if (blob === void 0) return;
-  if (blob.bytes !== void 0 || blob.tooLarge === true) return;
-  throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`);
+function assertBlobsRead(commit, blobs) {
+  for (const blob of blobs) {
+    if (blob.bytes !== void 0 || blob.tooLarge === true) continue;
+    throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`);
+  }
 }
 function loadRootInstructions(reader, baseRef) {
   const commit = reader.resolveCommit(baseRef);
   const entries = reader.listDirectories(commit, [""]);
   const rootEntry = rootInstructionEntry(entries);
   const blobs = rootEntry === void 0 ? [] : reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES);
-  assertRootBlobRead(commit, blobs[0]);
+  assertBlobsRead(commit, blobs);
   return { commit, ...resolveRootInstructions(commit, entries, blobs) };
 }
 

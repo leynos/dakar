@@ -18,11 +18,10 @@
 import { spawnSync } from 'node:child_process'
 import {
   classifyTreeEntries,
-  decodeInstructionContent,
-  instructionDiagnostic,
   instructionDirectories,
   INSTRUCTION_FILE_NAME,
   MAX_INSTRUCTION_BLOB_BYTES,
+  resolveInstructionCatalogue,
   resolveInstructionScope,
   resolveRootInstructions,
   rootInstructionEntry,
@@ -250,11 +249,12 @@ function isInstructionFileName(path) {
  * @property {InstructionArguments | undefined} instructions - Workflow arguments, or undefined when no usable file exists.
  * @property {readonly object[]} diagnostics - Diagnostics to report on stderr.
  */
-/** Fail closed when a requested root blob came back without bytes or a size refusal. */
-function assertRootBlobRead(commit, blob) {
-  if (blob === undefined) return
-  if (blob.bytes !== undefined || blob.tooLarge === true) return
-  throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`)
+/** Fail closed when a requested blob came back without bytes or a size refusal. */
+function assertBlobsRead(commit, blobs) {
+  for (const blob of blobs) {
+    if (blob.bytes !== undefined || blob.tooLarge === true) continue
+    throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`)
+  }
 }
 /**
  * Read the repository-root `AGENTS.md` from the trusted commit.
@@ -270,7 +270,7 @@ export function loadRootInstructions(reader, baseRef) {
   const entries = reader.listDirectories(commit, [''])
   const rootEntry = rootInstructionEntry(entries)
   const blobs = rootEntry === undefined ? [] : reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES)
-  assertRootBlobRead(commit, blobs[0])
+  assertBlobsRead(commit, blobs)
   return { commit, ...resolveRootInstructions(commit, entries, blobs) }
 }
 /**
@@ -299,26 +299,7 @@ export function discoverInstructionScope(reader, range) {
   const classified = classifyTreeEntries(entries)
   const objectIds = classified.accepted.map((entry) => entry.objectId)
   const blobs = reader.readBlobs(trustedCommit, objectIds, MAX_INSTRUCTION_BLOB_BYTES)
-  const diagnostics = [...classified.diagnostics]
-  const files = []
-  for (const [index, entry] of classified.accepted.entries()) {
-    const blob = blobs[index]
-    if (blob.tooLarge === true) {
-      diagnostics.push(instructionDiagnostic({ code: 'entry-too-large', path: entry.path }))
-      continue
-    }
-    if (blob.bytes === undefined) {
-      throw new Error(`cannot read ${trustedCommit}:AGENTS.md: git cat-file returned no content`)
-    }
-    const decoded = decodeInstructionContent(blob.bytes)
-    if (decoded.invalidUtf8) diagnostics.push(instructionDiagnostic({ code: 'content-invalid-utf8', path: entry.path }))
-    files.push({
-      path: entry.path,
-      scope: { kind: 'directory', segments: parentSegments(entry.path) },
-      objectId: entry.objectId,
-      content: decoded.content,
-      truncated: decoded.truncated,
-    })
-  }
-  return resolveInstructionScope(trustedCommit, files, changes, diagnostics)
+  assertBlobsRead(trustedCommit, blobs)
+  const catalogue = resolveInstructionCatalogue(entries, blobs)
+  return resolveInstructionScope(trustedCommit, catalogue.files, changes, catalogue.diagnostics)
 }

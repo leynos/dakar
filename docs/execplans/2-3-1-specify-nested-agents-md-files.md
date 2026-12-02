@@ -241,7 +241,7 @@ file.
   review on 2026-12-01 measured 2,778 net code lines after the review-driven
   regressions; removing non-required private documentation and blank lines,
   without deleting a test or a required public doc block, brought the count to
-  2,480, inside this limit. The final head measures 2,495 net code lines
+  2,480, inside this limit. The final head measures 2,491 net code lines
   including the Makefile recipe lines, so the escalation condition is not met
   and no escalation is required; the earlier 2,778-line measurement was
   remediated, not waived.
@@ -401,8 +401,9 @@ excluded from these budgets.
   user's guide, and developer's guide qualify the retrieval path at the point
   of use. The refreshed pre-merge rows then required one Git reader created at
   the composition root and root admission and diagnostics owned by the policy
-  (`rootInstructionEntry`, `resolveRootInstructions`), leaving the adapter to
-  read bytes and the CLI to consume the report. A tolerance review then
+  (`rootInstructionEntry`, `resolveRootInstructions`, and
+  `resolveInstructionCatalogue` for every accepted blob), leaving the adapter
+  to read bytes and the CLI to consume the report. A tolerance review then
   measured 2,778 net code lines against the 2,500 limit; non-required private
   documentation and blank lines were removed without deleting a test or a
   required public doc block, and the code is now 2,480 net lines, inside the
