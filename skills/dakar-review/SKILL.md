@@ -18,6 +18,11 @@ stdout with a SARIF evidence document, a Markdown report, and a full cost
 ledger. Dakar is not a linter: it spends budget on semantic correctness,
 security, behavioural regressions, and missing context, not formatting.
 
+Root `AGENTS.md` text is read from the trusted `--base` commit, and the pi
+agents run with `--no-context-files`, so a branch cannot supply instructions
+through the trusted text or the agent runtime. CodeGraph warm-up can still
+retrieve changed Markdown, including `AGENTS.md`, until roadmap item 2.3.5.
+
 ## Prerequisites
 
 - `node`, `npm`, `bun`, and `odw` on `PATH`, plus the `pi` coding agent
@@ -40,7 +45,8 @@ dakar-review \
 ```
 
 - `--repo-root` must be the real git checkout, as an absolute path.
-- `--base` is only used when the branch has no review history; later runs
+- `--base` selects the trusted instruction commit on every run. When the
+  branch has no review history it also sets the first review range; later runs
   review from the last recorded head.
 - `--telemetry` streams ODW progress to stderr while keeping stdout
   machine-readable.
@@ -135,7 +141,8 @@ repository (`.coderabbit.yaml` and variants), then
 sliced per finder pack by changed path; `pre_merge_checks.custom_checks`
 definitions are read from the trusted base commit, but their commands run
 host-side in the reviewed checkout before any model call. A root `AGENTS.md` is
-passed to the workflow as repository context.
+read from the trusted `--base` commit and passed to the workflow as repository
+context; nested files are specified in ADR 0004 but not yet applied to prompts.
 
 ## Replaying pinned evaluations
 

@@ -18,6 +18,9 @@ document for a task, then follow the inline links.
 
 ## Migration
 
+- [0.2.0 behaviour migration guide](v0-2-0-migration-guide.md) — trusted
+  instruction loading, instruction-file bounds and warnings, and the
+  `--no-context-files` agent change.
 - [0.1.0 behaviour migration guide](v0-1-0-migration-guide.md) — changes to
   optional context tools, reasoning defaults, token estimates, and result
   retrieval telemetry.
@@ -47,6 +50,9 @@ document for a task, then follow the inline links.
 - [ADR 0003: Add Oxlint application rules](adrs/adr-0003-linting-strategy.md) —
   the pinned Unicorn and deslop profiles, application lint scope, and their one
   documented rule conflict.
+- [ADR 0004: Scope nested AGENTS.md instructions by directory ancestry](adrs/adr-0004-scope-nested-agents-instructions.md)
+  — the applicability rule, precedence order, trust boundary, and diagnostic
+  codes for nested instruction files.
 
 ## Reference
 
@@ -72,3 +78,6 @@ document for a task, then follow the inline links.
   - [Implement the ADR 0002 deterministic-tiered review route](execplans/api-key-support.md)
     — completed plan for the deterministic-flex route, its live validation,
     and the df12-build gate enablement.
+  - [Specify nested `AGENTS.md` discovery and precedence](execplans/2-3-1-specify-nested-agents-md-files.md)
+    — plan for roadmap item 2.3.1: instruction scope, precedence, and
+    diagnostics for nested `AGENTS.md` files.

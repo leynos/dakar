@@ -54,6 +54,7 @@ test('pi Flex adapters pin print mode, provider, model, and thinking per lane', 
     assert.equal(command[0], 'pi', `${name} must invoke pi`)
     assert.ok(command.includes('-p'), `${name} must use pi print mode`)
     assert.ok(command.includes('--no-session'), `${name} must disable session persistence`)
+    assert.ok(command.includes('--no-context-files'), `${name} must not load working-copy context files`)
     const providerIndex = command.indexOf('--provider')
     assert.equal(command[providerIndex + 1], 'openai-flex', `${name} must pin the openai-flex provider`)
     // The extension auto-loads from PI_CODING_AGENT_DIR/extensions/ (set

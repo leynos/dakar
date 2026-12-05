@@ -114,6 +114,12 @@ outside the Oxlint application target. The generated bundles are checked
 through their source gates and freshness checks, while tests run under
 `make test`.
 
+`make check` also runs `make proofs` when Dafny 4.11.0 is on `PATH`, and prints
+`proofs skipped: Dafny 4.11.0 not found` otherwise. The LemmaScript toolchain
+installs on demand into the isolated `proofs/` package, so it never enters the
+root install or the shipped CLI. CI's `proofs` job downloads the pinned Dafny
+archive, verifies its SHA-256, and rejects a stale generated model.
+
 Do not use `node --check workflows/dakar-review.js` as a workflow syntax gate.
 ODW files permit top-level `return`, which ordinary Node syntax checking
 rejects. Use `odw run ... --args '{"dryRun":true}'` instead.
@@ -359,12 +365,52 @@ CLI calls `deriveOdwConfig()` from `scripts/odw-config.mjs`, clamps
 `--per-call-timeout` to the workflow's supported bounds, stamps that timeout
 onto every pi Flex adapter, and writes a temporary per-run config. The workflow
 receives the same clamped value in its arguments so adapter-level termination
-and retry budgeting cannot disagree. Direct ODW users remain responsible for
-supplying equivalent adapter timeouts in their own config.
+and retry budgeting cannot disagree. Every pi Flex adapter command must include
+`--no-context-files`; without it pi loads the working copy's `AGENTS.md` and
+`CLAUDE.md`, letting a change instruct its own reviewer through the agent
+runtime. CodeGraph context warm-up remains a separate retrieval path until
+roadmap item 2.3.5. `tests/adapter-config.test.mjs` guards the flag and the
+pinned provider, model, and thinking arguments. Direct ODW users remain
+responsible for supplying equivalent adapter timeouts in their own config.
 
-When the reviewed repository has a root `AGENTS.md`, the CLI should pass its
-content as `agentInstructions`. Keep this as context for review agents, not as
-an override for Dakar's schema, output, or safety rules.
+When the reviewed repository has a root `AGENTS.md`, the CLI reads it from the
+trusted base commit through `scripts/instruction-discovery.mjs` and passes its
+content as `agentInstructions`; the working tree and the reviewed head never
+contribute instruction text. Keep this as context for review agents, not as an
+override for Dakar's schema, output, or safety rules. Nested instruction files
+are resolved by the policy but are not yet fed to prompts; roadmap item 2.3.2
+owns that transport.
+
+### Instruction discovery modules
+
+Instruction scope is split across three owners:
+
+- `src/workflows/dakar-review/instruction-scope-kernel.ts` is the pure,
+  LemmaScript-proved kernel: the segment prefix test, applicable indices, and
+  budget selection. It imports nothing and performs no I/O.
+- `src/workflows/dakar-review/instruction-scope.ts` is the pure policy: path
+  validation, tree-entry classification, content decoding, chain resolution,
+  and the diagnostic table. It imports only the kernel.
+- `scripts/instruction-discovery.mjs` is the Git adapter: bounded `spawnSync`
+  calls using `-z`, `--literal-pathspecs`, and `--full-tree`, plus
+  `loadRootInstructions()` and `discoverInstructionScope()`. It translates each
+  `ls-tree` entry into a domain kind (`regular-file`, `symlink`, `directory`, or
+  `other`), so the policy classifies domain values rather than Git's
+  representation. It imports the policy and is bundled into
+  `bin/dakar-review.bundle.mjs`; do not add it to `EXTERNAL_MODULES`, because
+  the installed CLI cannot load TypeScript from `node_modules`.
+
+To add a diagnostic code, change the ADR 0004 table and the policy's severity
+table in the same commit, then extend `tests/instruction-scope.test.mjs` and,
+when the code becomes user-visible, the user's guide. Codes are a contract:
+keep the `dakar/instruction/<code>` rule identifier and never rename a
+published code.
+
+The proof workflow: annotate the kernel with `//@` specifications, run
+`make proofs`, and edit helper lemmas only in `instruction-scope-kernel.dfy`.
+`instruction-scope-kernel.dfy.gen` is generated and never edited; regenerating
+it must leave the committed file unchanged. Use `lsc regen`, never a fresh
+`lsc gen`, once a `.dfy` exists, so proof work is preserved.
 
 ### MCP context and repository identity
 
@@ -387,7 +433,9 @@ they inherit that environment. It links the ODW run ID to the trace on stderr.
 These diagnostics avoid repository paths and MCP payloads and do not change
 final result or review-history schemas. The ODW workflow does not own this
 warmup, so direct ODW invocations do not receive this host-side preflight
-automatically.
+automatically. Instruction files remain eligible for warm-up until roadmap item
+2.3.5 excludes them, so an added or changed `AGENTS.md` can still reach agents
+through CodeGraph retrieval in the meantime.
 
 The CLI resolves a GitHub `owner/name` from the reviewed checkout's `origin`
 and constructs optional context guidance at its host-side adapter boundary.

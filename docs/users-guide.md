@@ -255,10 +255,29 @@ repository's `.git` directory, so live review runs should pass `repoRoot` as an
 absolute path. Finder and verifier prompts use `git -C <repoRoot>` for diff
 evidence, and the prepare step passes the same path to the state helper.
 
-If the reviewed repository has a root `AGENTS.md`, `dakar-review` passes it to
-the workflow as repository-local review context. Workflow schema rules,
-machine-readable output requirements, and Dakar safety rules still take
-precedence over repository instructions.
+If the reviewed repository has a root `AGENTS.md`, `dakar-review` reads it from
+the trusted review base commit (the resolved `--base` revision, `origin/main`
+by default) and passes it to the workflow as repository-local review context.
+The working tree and the reviewed head never supply the `agentInstructions`
+value, so a change cannot rewrite the instructions used to review it through
+that channel. Workflow schema rules, machine-readable output requirements, and
+Dakar safety rules still take precedence over repository instructions.
+
+A root `AGENTS.md` that is a symbolic link, a directory, a submodule, or a blob
+over 4 MiB is skipped with a one-line warning on stderr and the review
+continues; text over 24,000 UTF-16 code units is truncated with a warning. The
+pi agents run with `--no-context-files`, so they no longer load `AGENTS.md` or
+`CLAUDE.md` from their own working copy. CodeGraph context warm-up can still
+retrieve changed Markdown, including `AGENTS.md`, until roadmap item 2.3.5
+lands.
+
+Nested instruction files are specified by
+[ADR 0004](adrs/adr-0004-scope-nested-agents-instructions.md): a file applies
+to a changed path when its directory is a segment-wise ancestor, the nearest
+file wins a disagreement, and structural anomalies get stable diagnostic codes.
+Applying that scope to finder and audit prompts, and reporting its diagnostics
+in the review result, is roadmap item 2.3.2; until then only the root file is
+passed to the workflow.
 
 ### Context tools: CodeGraph and DeepWiki
 
@@ -269,8 +288,10 @@ skips warmup with a warning on standard error. Warmup calls share an overall
 30-second deadline. When eligible, the CLI calls `codegraph_index_directory` on
 the reviewed checkout, then `codegraph_index_markdown` on the root `AGENTS.md`,
 `README.md`, and any markdown files in the review's changed set (bounded).
-Warmup is advisory — a missing `mcp` command or a failed call warns on standard
-error and never blocks the review — and can be disabled by setting
+Instruction files are excluded from warm-up once roadmap item 2.3.5 lands;
+until then an added or changed `AGENTS.md` may still be indexed. Warmup is
+advisory — a missing `mcp` command or a failed call warns on standard error and
+never blocks the review — and can be disabled by setting
 `DAKAR_SKIP_CONTEXT_WARMUP` in the environment. Finders are directed at the
 CodeGraph query tools (context, callers, impact, symbol, and documentation
 search) in preference to broad file reads.
