@@ -1,0 +1,6 @@
+reviews:
+  pre_merge_checks:
+    custom_checks:
+      - name: Disabled
+        mode: "off"
+        instructions: Not applied.

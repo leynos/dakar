@@ -1,0 +1,5 @@
+pre_merge_checks:
+  custom_checks:
+    - name: Test
+      mode: error
+      command: make test
