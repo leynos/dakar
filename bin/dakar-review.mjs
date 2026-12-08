@@ -489,6 +489,18 @@ function instructionWarningLines({ commit, diagnostics }) {
 }
 
 /**
+ * Format one stderr warning line for each review-policy warning, such as use
+ * of the deprecated top-level `pre_merge_checks` location.
+ *
+ * @param {object} resolvedConfig - successful result of `resolveReviewConfig`.
+ * @param {string[]} resolvedConfig.warnings - policy warnings to report.
+ * @returns {string[]} warning lines, each ending with a newline.
+ */
+function policyWarningLines({ warnings }) {
+  return warnings.map((warning) => `dakar-review: warning: ${warning}\n`)
+}
+
+/**
  * Resolve configuration and assemble the `--args` object passed to the ODW workflow.
  *
  * @param {object} options - parsed CLI options from `parseArgs`.
@@ -501,9 +513,6 @@ function buildWorkflowArgs(options, repoRoot, reader) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot })
   if (resolvedConfig.ok === false) {
     throw new Error(resolvedConfig.error || `could not resolve review config: ${resolvedConfig.config}`)
-  }
-  for (const warning of resolvedConfig.warnings) {
-    process.stderr.write(`dakar-review: warning: ${warning}\n`)
   }
   const loaded = loadRootInstructions(reader, options.base || 'origin/main')
   const agentInstructions = loaded.instructions
@@ -546,7 +555,7 @@ function buildWorkflowArgs(options, repoRoot, reader) {
   if (options.dryRun) {
     workflowArgs.dryRun = true
   }
-  return { workflowArgs, warnings: instructionWarningLines(loaded) }
+  return { workflowArgs, warnings: [...policyWarningLines(resolvedConfig), ...instructionWarningLines(loaded)] }
 }
 
 /**

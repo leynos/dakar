@@ -7554,14 +7554,14 @@ function instructionWarningLines({ commit, diagnostics }) {
 `;
   });
 }
+function policyWarningLines({ warnings }) {
+  return warnings.map((warning) => `dakar-review: warning: ${warning}
+`);
+}
 function buildWorkflowArgs(options, repoRoot, reader) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot });
   if (resolvedConfig.ok === false) {
     throw new Error(resolvedConfig.error || `could not resolve review config: ${resolvedConfig.config}`);
-  }
-  for (const warning of resolvedConfig.warnings) {
-    process.stderr.write(`dakar-review: warning: ${warning}
-`);
   }
   const loaded = loadRootInstructions(reader, options.base || "origin/main");
   const agentInstructions = loaded.instructions;
@@ -7604,7 +7604,7 @@ function buildWorkflowArgs(options, repoRoot, reader) {
   if (options.dryRun) {
     workflowArgs.dryRun = true;
   }
-  return { workflowArgs, warnings: instructionWarningLines(loaded) };
+  return { workflowArgs, warnings: [...policyWarningLines(resolvedConfig), ...instructionWarningLines(loaded)] };
 }
 function buildOdwRunArgs(options, workflowArgs, wait) {
   const odwArgs = [
