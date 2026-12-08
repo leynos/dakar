@@ -24,6 +24,7 @@ contributor must understand quickly and omits incidental files.
 ├── proofs/               Isolated LemmaScript toolchain for the kernel proof
 ├── tests/                bun:test suite for the CLI, scripts, and workflow
 ├── examples/             Illustrative configuration samples
+├── schemas/              JSON Schemas for Dakar input files
 ├── docs/                 Documentation set (see docs/contents.md)
 │   ├── adrs/              Architecture decision records
 │   ├── design/            Supplementary design notes
@@ -51,6 +52,7 @@ notable conventions.
 | `scripts/`                    | Build and support scripts: workflow build (`build-workflow.mjs`), docstring checks, CodeRabbit-style config and review-history state helpers, and the trusted instruction-discovery Git adapter.                                                                                                              |
 | `tests/`                      | `bun:test` suite, run with `bun test`, covering the CLI, scripts, and workflow orchestration, including property and robustness tests. `tests/helpers/node-runtime.mjs` resolves the Node used for child processes.                                                                                           |
 | `examples/`                   | Illustrative configuration samples, such as a CodeRabbit-style review configuration.                                                                                                                                                                                                                          |
+| `schemas/`                    | Review policy JSON Schema (`dakar-review-policy.schema.json`), specified by the [review policy schema](review-policy-schema.md).                                                                                                                                                                              |
 | `docs/`                       | Documentation set. The [contents file](contents.md) is the index; ADRs and RFCs use the canonical `adrs/adr-nnnn-title-slug.md` and `rfcs/rfc-nnnn-title-slug.md` paths.                                                                                                                                      |
 | `adapters/pi/`                | Dakar-owned pi provider catalogue and Flex extension: committed `models.json` (custom `openai-flex` provider) and `extensions/flex-tier.ts` (service-tier injection plus usage reporting, auto-loaded via `PI_CODING_AGENT_DIR` set by the CLI). pi's runtime state files written beside them are gitignored. |
 | `docs/design/`                | Supplementary design notes that expand on the primary design document.                                                                                                                                                                                                                                        |

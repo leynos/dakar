@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dakar review policy",
+  "description": "Validates a Dakar review policy file after YAML parsing. Dakar reads the supported CodeRabbit v2 fields and its own extensions. Root keys that are not listed here are allowed and reported by Dakar as ignored.",
+  "type": "object",
+  "properties": {
+    "language": {
+      "type": "string",
+      "enum": [
+        "de",
+        "de-DE",
+        "de-AT",
+        "de-CH",
+        "en",
+        "en-US",
+        "en-AU",
+        "en-GB",
+        "en-CA",
+        "en-NZ",
+        "en-ZA",
+        "es",
+        "es-AR",
+        "fr",
+        "fr-CA",
+        "fr-CH",
+        "fr-BE",
+        "nl",
+        "nl-BE",
+        "pt-AO",
+        "pt",
+        "pt-BR",
+        "pt-MZ",
+        "pt-PT",
+        "ar",
+        "ast-ES",
+        "ast",
+        "be-BY",
+        "be",
+        "br-FR",
+        "br",
+        "ca-ES",
+        "ca",
+        "ca-ES-valencia",
+        "ca-ES-balear",
+        "da-DK",
+        "da",
+        "de-DE-x-simple-language",
+        "el-GR",
+        "el",
+        "eo",
+        "fa",
+        "ga-IE",
+        "ga",
+        "gl-ES",
+        "gl",
+        "it",
+        "ja-JP",
+        "ja",
+        "km-KH",
+        "km",
+        "ko-KR",
+        "ko",
+        "pl-PL",
+        "pl",
+        "ro-RO",
+        "ro",
+        "ru-RU",
+        "ru",
+        "sk-SK",
+        "sk",
+        "sl-SI",
+        "sl",
+        "sv",
+        "ta-IN",
+        "ta",
+        "tl-PH",
+        "tl",
+        "tr",
+        "uk-UA",
+        "uk",
+        "zh-CN",
+        "zh",
+        "zh-TW",
+        "crh-UA",
+        "crh",
+        "cs-CZ",
+        "cs",
+        "nb",
+        "no",
+        "nl-NL",
+        "de-DE-x-simple-language-DE",
+        "es-ES",
+        "it-IT",
+        "fa-IR",
+        "sv-SE",
+        "de-LU",
+        "fr-FR",
+        "bg-BG",
+        "bg",
+        "he-IL",
+        "he",
+        "hi-IN",
+        "hi",
+        "vi-VN",
+        "vi",
+        "th-TH",
+        "th",
+        "bn-BD",
+        "bn"
+      ],
+      "description": "Language for review output, given as one of the codes in Appendix A. Dakar matches the code exactly and is case-sensitive. When the key is absent, Dakar gives no language guidance and applies no default."
+    },
+    "tone_instructions": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 250,
+      "description": "Free-text tone guidance for the review model. Dakar requires a non-blank string of at most 250 characters and keeps leading and trailing spaces as written. When the key is absent, Dakar gives no tone guidance."
+    },
+    "reviews": {
+      "type": "object",
+      "description": "Review shaping settings. Dakar reads profile, path_instructions, and pre_merge_checks.custom_checks from this mapping. Other keys here are allowed and reported by Dakar as ignored.",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "enum": [
+            "quiet",
+            "chill",
+            "assertive"
+          ],
+          "description": "Review strictness profile. Dakar accepts only quiet, chill, or assertive, matched exactly. When the key is absent, Dakar gives no profile guidance and does not apply CodeRabbit's default."
+        },
+        "path_instructions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pathInstruction"
+          },
+          "description": "Guidance that applies to changed files by path. Each item is a path instruction object. Dakar sets no limit on the number of items. When the key is absent, the list is empty."
+        },
+        "pre_merge_checks": {
+          "type": "object",
+          "description": "Pre-merge check settings. Dakar reads custom_checks from this mapping. Other keys here, such as title, are allowed and reported by Dakar as ignored.",
+          "properties": {
+            "custom_checks": {
+              "$ref": "#/$defs/customChecks",
+              "description": "Checks that Dakar applies before merge, in the v2 location. This is the primary form for new policy files. Dakar accepts at most 50 items, each shaped as a custom check. When the key is absent, the list is empty. A file must not also define custom_checks in the legacy root location."
+            }
+          }
+        }
+      }
+    },
+    "pre_merge_checks": {
+      "type": "object",
+      "description": "Deprecated legacy location for pre-merge checks, accepted so that existing files keep working. New files should use reviews.pre_merge_checks. Other keys here are allowed and reported by Dakar as ignored. A file must not define custom_checks in both this location and the reviews location.",
+      "properties": {
+        "custom_checks": {
+          "$ref": "#/$defs/customChecks",
+          "description": "Deprecated legacy list of custom checks. Each item has the same shape and limits as the custom checks in reviews.pre_merge_checks. The key must not appear in the reviews location as well, even when one of the lists is empty."
+        }
+      }
+    }
+  },
+  "not": {
+    "required": [
+      "reviews",
+      "pre_merge_checks"
+    ],
+    "properties": {
+      "pre_merge_checks": {
+        "type": "object",
+        "required": [
+          "custom_checks"
+        ]
+      },
+      "reviews": {
+        "type": "object",
+        "required": [
+          "pre_merge_checks"
+        ],
+        "properties": {
+          "pre_merge_checks": {
+            "type": "object",
+            "required": [
+              "custom_checks"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "pathInstruction": {
+      "type": "object",
+      "description": "A path instruction item. Both keys are required, and any other key is rejected with an error that names the field.",
+      "required": [
+        "path",
+        "instructions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Glob pattern that Dakar matches against normalized changed paths. Dakar requires a non-blank string and sets no length limit. The schema does not check glob syntax."
+        },
+        "instructions": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 20000,
+          "description": "Review guidance for files that match path. Dakar requires a non-blank string of at most 20000 characters."
+        }
+      }
+    },
+    "customCheck": {
+      "type": "object",
+      "description": "A custom check item, used in both the v2 and legacy locations. Any key other than name, mode, instructions, and command is rejected with an error that names the field. At least one of instructions or command must be present.",
+      "anyOf": [
+        {
+          "required": [
+            "instructions"
+          ]
+        },
+        {
+          "required": [
+            "command"
+          ]
+        }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 50,
+          "description": "Label for the check. Dakar requires a non-blank string of at most 50 characters. When the key is absent, Dakar names the check Gate N, where N is its 1-based position in the list. Duplicate names are allowed because gate identifiers include the position."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning"
+          ],
+          "description": "Whether a failing check blocks the merge (error) or only warns (warning). Dakar accepts only these two values, matched exactly. When the key is absent, Dakar treats the check as blocking, as it does for error."
+        },
+        "instructions": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 10000,
+          "description": "Natural-language guidance for the review model. Required unless command is present. Dakar requires a non-blank string of at most 10000 characters."
+        },
+        "command": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Shell command that Dakar runs as a deterministic gate in the reviewed repository, in list order before the workflow starts. Required unless instructions is present. Dakar requires a non-blank string and sets no length limit. This is a Dakar extension that CodeRabbit v2 does not define. Commands must not embed credentials, which the schema cannot check."
+        }
+      }
+    },
+    "customChecks": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/customCheck"
+      },
+      "description": "A list of custom check items. Dakar accepts at most 50 items. Both custom_checks locations use this shared definition, so they cannot drift apart."
+    }
+  }
+}
