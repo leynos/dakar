@@ -42,6 +42,15 @@ charges: actual token use may exceed the estimator's assumptions, so reported
 charges can exceed the estimate and configured budget. This clarification does
 not change the accepted default or admission rule.
 
+Amended (2026-12-08): custom checks, including executable `command` gates, are
+read from CodeRabbit's v2 location, `reviews.pre_merge_checks.custom_checks`
+(issue #37). The top-level `pre_merge_checks` read by the original
+implementation remains as a deprecated alias that warns on use, and a file may
+not define both. An omitted `mode` now means `warning`, matching CodeRabbit, so
+a gate blocks only with an explicit `mode: error`; `mode: off` disables a
+check. The trusted-base loading and short-circuit rules below are unchanged.
+The policy format is specified in `docs/review-policy-schema.md`.
+
 ## Date
 
 2026-07-18.

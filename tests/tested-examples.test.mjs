@@ -325,7 +325,7 @@ test('the published README dry-run command completes without a review', () => {
 })
 
 test('custom checks example is accepted by Dakar policy validation', async () => {
-  const { parseReviewPolicy } = await import('../scripts/review-config.mjs')
+  const { parseReviewPolicy } = await import('../scripts/review-policy.mjs')
   const example = loadTestedExamples(REPOSITORY_ROOT).get('users-guide-custom-checks')
   const policy = parseReviewPolicy(example.code, { configPath: 'users-guide-custom-checks.yaml' })
 

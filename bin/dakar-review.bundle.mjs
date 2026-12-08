@@ -736,7 +736,8 @@ async function pollOdwResult({ fetchResult, now, sleepFn, timeoutMs }) {
 }
 
 // bin/dakar-review.mjs
-import { parseReviewPolicy, resolveReviewConfig } from "../scripts/review-config.mjs";
+import { resolveReviewConfig } from "../scripts/review-config.mjs";
+import { parseReviewPolicy } from "../scripts/review-policy.mjs";
 
 // src/workflows/dakar-review/pricing.ts
 var DEFAULT_PRICING_TABLE = {
@@ -7557,6 +7558,10 @@ function buildWorkflowArgs(options, repoRoot, reader) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot });
   if (resolvedConfig.ok === false) {
     throw new Error(resolvedConfig.error || `could not resolve review config: ${resolvedConfig.config}`);
+  }
+  for (const warning of resolvedConfig.warnings) {
+    process.stderr.write(`dakar-review: warning: ${warning}
+`);
   }
   const loaded = loadRootInstructions(reader, options.base || "origin/main");
   const agentInstructions = loaded.instructions;

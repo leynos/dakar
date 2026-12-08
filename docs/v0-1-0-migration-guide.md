@@ -1,10 +1,10 @@
 # Migration guide: 0.1.0 review behaviour
 
-Dakar 0.1.0 changes the default review effort and adds optional repository
-context. Existing invocations and explicit token-limit overrides remain valid;
-no operator action is required to keep running reviews. As a pre-1.0.0 change,
-these defaults and optional tools require no operator configuration migration;
-installation changes remain covered by the
+Dakar 0.1.0 changes the default review effort, adds optional repository
+context, and reads review policy files in CodeRabbit's v2 format. Existing
+invocations and explicit token-limit overrides remain valid. Review effort and
+context tools need no operator action; some review policy files do, as
+described in "Review policy files". Installation changes remain covered by the
 [0.1 installation migration guide](migration-0.1.md).
 
 ## Optional context tools
@@ -51,3 +51,37 @@ poll metrics; a hung log stream whose recovery fetch also fails reports
 
 No invocation needs to change: standard output still carries only the final
 JSON or Markdown result, and the new events stay on standard error.
+
+## Review policy files
+
+Dakar now validates review policy files against
+`schemas/dakar-review-policy.schema.json`, a superset of CodeRabbit's v2 schema
+(see the [review policy schema](review-policy-schema.md)). A file that
+CodeRabbit accepts now works with Dakar unchanged. Check existing files for
+these changes:
+
+- **Custom checks under `reviews.pre_merge_checks` now apply.** Earlier
+  releases read custom checks only from a top-level `pre_merge_checks` and
+  ignored the CodeRabbit location, so checks written for CodeRabbit had no
+  effect. They are now applied, including any `command` gates, which can block
+  a review. Review them before upgrading.
+- **An omitted `mode` now means `warning`.** Earlier releases treated a check
+  without a `mode` as blocking. Add `mode: error` to every check that must
+  still block.
+- **`mode: off` is accepted** and disables the check. Checks with neither
+  `instructions` nor `command` are accepted and have no effect.
+- **The top-level `pre_merge_checks` is deprecated.** It still works and
+  prints a warning on standard error. Move its `custom_checks` under
+  `reviews.pre_merge_checks`. A file must not define `custom_checks` in both
+  places.
+- **Supported fields are validated strictly.** `language` must be one of
+  CodeRabbit's language codes and `reviews.profile` one of `quiet`, `chill`, or
+  `assertive`. Length and count limits apply, and a misspelt key inside a path
+  instruction or custom check is an error rather than an ignored key. The error
+  names the file and the field.
+- **Omitted `language` and `profile` take CodeRabbit's defaults**, `en-US`
+  and `chill`, and are passed to the review models.
+
+A file that uses `command` gates, or the top-level location, is valid for Dakar
+but not for CodeRabbit. While a file is still shared with CodeRabbit, keep
+`command` gates in a Dakar-only file passed with `--config`.

@@ -135,6 +135,9 @@ check-jsonschema tool caches the CodeRabbit schema but still contacts the
 server on each run to confirm the cached copy is current, so `make lint` fails
 offline even after a previous run succeeded.
 
+`make review-rules` also validates the file against Dakar's own schema, so the
+bundled rules stay usable by both CodeRabbit and Dakar.
+
 Validate another rules file with
 `make review-rules REVIEW_RULES=/path/to/rules.yaml`. The path reaches the
 validators through the environment, so it may contain spaces or quotes; a `$`
@@ -147,6 +150,14 @@ fixtures must validate against Dakar's schema, `reject/` fixtures must not, and
 keeps Dakar's schema a superset of it. When the policy format changes, add a
 fixture for the new case. `tests/makefile-review-rules-gate.test.mjs` pins the
 wiring of both targets with a fake `uv`.
+
+`make review-schema-fixtures`, also part of `make lint`, runs the shared policy
+fixtures in `tests/fixtures/review-policy/` through the JSON Schemas: `accept/`
+fixtures must validate, `reject/` fixtures must not, and `accept/coderabbit-*`
+fixtures must also satisfy CodeRabbit's schema, which keeps Dakar's schema a
+superset. `tests/review-policy-schema.test.mjs` runs the same fixtures through
+the Zod validator. When the policy format changes, add a fixture for the new
+case rather than a one-off assertion, so both validators are held to it.
 
 Do not use `node --check workflows/dakar-review.js` as a workflow syntax gate.
 ODW files permit top-level `return`, which ordinary Node syntax checking
@@ -238,16 +249,28 @@ The source tree has these responsibilities:
 - `policy.ts`: deterministic CodeRabbit path-glob matching and prompt guidance
   slicing over the normalized policy hand-off.
 
-`scripts/review-config.mjs` owns precedence, safe YAML parsing, supported-field
-validation, normalization, and the auditable ignored-key list. The CLI passes
-that serializable policy alongside its resolved path. It runs
-`scripts/deterministic-gates.mjs` after `prepare()` and before creating an ODW
-run. Blocking failures return canonical SARIF directly with no workflow, agent,
-reservation, ledger, or recording side effect. The workflow validates the
-normalized hand-off and repeats the gate guard before `phase("Plan")` for
-callers that invoke the artefact directly. Repository-local executable policy
-is read with `git show` from the prepared trusted base; never execute a gate
-command introduced by the head under review.
+`scripts/review-config.mjs` owns configuration discovery and precedence.
+`scripts/review-policy.mjs` owns safe YAML parsing, normalization, and the
+auditable ignored-key list, and `scripts/review-policy-schema.mjs` owns
+validation. The policy format is defined by
+`schemas/dakar-review-policy.schema.json`, specified in the
+[review policy schema](review-policy-schema.md) as a superset of CodeRabbit's
+v2 schema. The validator is built from that file at load time with Zod's
+`z.fromJSONSchema`, so the CLI enforces exactly what editors and
+`make review-rules` enforce. Zod cannot convert the schema's root `not`, the
+rule against defining custom checks in both locations, so that one rule is
+implemented by hand; a test pins the `not` so the two cannot diverge silently.
+Enumerations, limits, defaults, and the supported-key sets used for the
+ignored-key report are all read from the schema file rather than restated. The
+CLI passes the serializable policy alongside its resolved path, and prints any
+policy warnings, such as use of the deprecated top-level `pre_merge_checks`, on
+standard error. It runs `scripts/deterministic-gates.mjs` after `prepare()` and
+before creating an ODW run. Blocking failures return canonical SARIF directly
+with no workflow, agent, reservation, ledger, or recording side effect. The
+workflow validates the normalized hand-off and repeats the gate guard before
+`phase("Plan")` for callers that invoke the artefact directly. Repository-local
+executable policy is read with `git show` from the prepared trusted base; never
+execute a gate command introduced by the head under review.
 
 The internally facing interfaces follow the same ownership boundaries.
 `resolveWorkflowConfig()` returns the frozen `WorkflowConfig` passed into

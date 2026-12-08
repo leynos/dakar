@@ -21,7 +21,8 @@ import { createGitReader, loadRootInstructions } from '../scripts/instruction-di
 import { isRepositoryRelativePath } from '../scripts/repository-paths.mjs'
 import { runDeterministicGates } from '../scripts/deterministic-gates.mjs'
 import { pollOdwResult } from '../scripts/odw-result-poll.mjs'
-import { parseReviewPolicy, resolveReviewConfig } from '../scripts/review-config.mjs'
+import { resolveReviewConfig } from '../scripts/review-config.mjs'
+import { parseReviewPolicy } from '../scripts/review-policy.mjs'
 import { DEFAULT_PRICING_TABLE } from '../src/workflows/dakar-review/pricing.ts'
 import { worstCaseReviewSeconds } from '../src/workflows/dakar-review/retry.ts'
 import {
@@ -500,6 +501,9 @@ function buildWorkflowArgs(options, repoRoot, reader) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot })
   if (resolvedConfig.ok === false) {
     throw new Error(resolvedConfig.error || `could not resolve review config: ${resolvedConfig.config}`)
+  }
+  for (const warning of resolvedConfig.warnings) {
+    process.stderr.write(`dakar-review: warning: ${warning}\n`)
   }
   const loaded = loadRootInstructions(reader, options.base || 'origin/main')
   const agentInstructions = loaded.instructions

@@ -1,14 +1,13 @@
 # Dakar review policy schema
 
-Status: draft, tracked in GitHub issue #37.
+Status: implemented (GitHub issue #37).
 
 This specification defines the Dakar review policy file, the YAML document that
 Dakar reads to shape a review. It covers the subset of CodeRabbit's v2
 configuration format that Dakar honours, plus the Dakar-specific keys that v2
 does not define. The primary audience is the implementer of the JSON Schema
-that validates the file, and the authors of policy files. Differences between
-this contract and the current parser are listed in "Divergences from the
-current parser".
+that validates the file, and the authors of policy files. "Changes from the
+earlier parser" records how adopting this contract changed Dakar's behaviour.
 
 ## Scope
 
@@ -197,16 +196,19 @@ locations share one item definition, so a `mode` value outside `off`,
 - The bundled example, `examples/df12-code-review.yaml`, must validate under
   this contract and under CodeRabbit's v2 schema.
 
-## Divergences from the current parser
+## Changes from the earlier parser
 
-The current parser is `parseReviewPolicy` in `scripts/review-config.mjs`. The
-changes below belong to issue #37. This document does not change code.
+`scripts/review-policy.mjs` implements this contract, validating through
+`scripts/review-policy-schema.mjs`, which builds its validator from the JSON
+Schema. Before issue #37, `parseReviewPolicy` lived in
+`scripts/review-config.mjs` and diverged from the contract as Table 5 shows.
+The table is kept as a record of the behaviour change.
 
-_Table 5: Divergences between this contract and `parseReviewPolicy`._
+_Table 5: Behaviour of the earlier parser and of this contract._
 
-| Area                     | Current parser                                                      | Contract                                                                                                                        | Effect of the change                                               |
+| Area                     | Earlier parser                                                      | Contract                                                                                                                        | Effect of the change                                               |
 | ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| v2 custom-check location | Not read. `reviews.pre_merge_checks` is reported as an ignored key. | `reviews.pre_merge_checks.custom_checks` is read and is the primary form.                                                       | Checks in this location, including commands, do not run today.     |
+| v2 custom-check location | Not read. `reviews.pre_merge_checks` is reported as an ignored key. | `reviews.pre_merge_checks.custom_checks` is read and is the primary form.                                                       | Checks in this location, including commands, did not run before.   |
 | Both locations present   | Only the legacy location is read. No conflict is detected.          | Rejected.                                                                                                                       | Files that use both locations fail validation.                     |
 | `mode: off`              | Rejected as an invalid value.                                       | Accepted; the check is disabled.                                                                                                | CodeRabbit files that disable a check load.                        |
 | `mode` default           | `error`.                                                            | `warning`.                                                                                                                      | Checks without a mode stop blocking.                               |
