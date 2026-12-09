@@ -1,0 +1,5 @@
+reviews:
+  pre_merge_checks:
+    custom_checks:
+      - name: ""
+        instructions: Named nothing.

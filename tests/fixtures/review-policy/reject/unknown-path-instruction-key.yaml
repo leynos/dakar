@@ -1,0 +1,5 @@
+reviews:
+  path_instructions:
+    - path: "**/*.ts"
+      instructions: Keep modules small.
+      glob: "**/*.js"

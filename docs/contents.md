@@ -62,6 +62,11 @@ document for a task, then follow the inline links.
   the review design.
 - [Complexity antipatterns and refactoring strategies](complexity-antipatterns-and-refactoring-strategies.md)
   — reference guidance on recognizing and reducing code complexity.
+- [Review policy schema](review-policy-schema.md) — draft contract for the
+  CodeRabbit v2 subset and Dakar extensions in review policy files, as
+  implemented by `schemas/dakar-review-policy.schema.json`. The CLI's parser
+  does not follow it yet; see
+  [divergences from the current parser](review-policy-schema.md#divergences-from-the-current-parser).
 
 ## Execution plans
 

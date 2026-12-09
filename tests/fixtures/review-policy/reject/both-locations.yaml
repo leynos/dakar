@@ -1,0 +1,5 @@
+pre_merge_checks:
+  custom_checks: []
+reviews:
+  pre_merge_checks:
+    custom_checks: []

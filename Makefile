@@ -1,5 +1,8 @@
 .PHONY: check fmt check-fmt docs-check lint biome-lint oxlint-lint typecheck markdownlint nixie test spelling \
-	workflow-build workflow-freshness workflow-check proofs proofs-if-available
+	workflow-build workflow-freshness workflow-check proofs proofs-if-available review-rules review-schema-fixtures
+
+REVIEW_RULES ?= examples/df12-code-review.yaml
+POLICY_FIXTURES := tests/fixtures/review-policy
 
 MD_FILES := $(shell git ls-files '*.md')
 # Explicit bin/ and scripts/ entries, then every tracked test module via a glob
@@ -43,7 +46,31 @@ check-fmt:
 		xargs -0 -r sh -c 'for file do test "$$(tail -c 1 "$$file")" = "" || { printf "%s: missing final newline\n" "$$file"; exit 1; }; done' sh
 	$(MDTABLEFIX) --check $(MDTABLEFIX_SELECT) $(MDTABLEFIX_RULES)
 
-lint: biome-lint oxlint-lint markdownlint nixie docs-check
+lint: biome-lint oxlint-lint markdownlint nixie docs-check review-rules review-schema-fixtures
+
+# Recipes read these from the environment: the rules path is never spliced
+# into shell syntax, and the npm scripts run the uv selected above.
+export REVIEW_RULES UV
+
+# The rules file must stay valid for CodeRabbit (its published v2 schema) and
+# for Dakar (the superset schema in schemas/).
+review-rules:
+	@npm run lint:review-yaml -- "$$REVIEW_RULES"
+	@npm run lint:review-schema -- "$$REVIEW_RULES"
+	@npm run lint:policy-schema -- "$$REVIEW_RULES"
+
+# Hold the schemas to the shared policy fixtures: `accept/` fixtures must
+# validate against Dakar's schema, `reject/` fixtures must not, and
+# `accept/coderabbit-*` fixtures must also satisfy CodeRabbit's schema, which
+# keeps Dakar's schema a superset of it.
+review-schema-fixtures:
+	@npm run lint:review-schema -- $(POLICY_FIXTURES)/accept/coderabbit-*.yaml
+	@npm run lint:policy-schema -- $(POLICY_FIXTURES)/accept/*.yaml
+	@for fixture in $(POLICY_FIXTURES)/reject/*.yaml; do \
+		if npm run --silent lint:policy-schema -- "$$fixture" >/dev/null 2>&1; then \
+			printf '%s: expected a schema violation\n' "$$fixture" >&2; exit 1; \
+		fi; \
+	done
 
 # Enforce sub-10 cognitive complexity on the authored CLI and SARIF sources.
 biome-lint:

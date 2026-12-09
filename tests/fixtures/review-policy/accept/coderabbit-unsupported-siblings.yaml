@@ -1,0 +1,12 @@
+language: en-GB
+early_access: true
+chat:
+  auto_reply: true
+reviews:
+  profile: quiet
+  poem: false
+  pre_merge_checks:
+    title:
+      mode: error
+      requirements: Use the imperative mood.
+    custom_checks: []

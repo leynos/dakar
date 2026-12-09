@@ -120,6 +120,34 @@ installs on demand into the isolated `proofs/` package, so it never enters the
 root install or the shipped CLI. CI's `proofs` job downloads the pinned Dafny
 archive, verifies its SHA-256, and rejects a stale generated model.
 
+The `make lint` gate also runs `make review-rules` against
+`examples/df12-code-review.yaml`. Pinned yamllint checks YAML syntax, duplicate
+keys, indentation, and whitespace. Pinned check-jsonschema then validates the
+file twice: against the upstream
+[CodeRabbit schema](https://www.coderabbit.ai/integrations/schema.v2.json), so
+the file stays importable by CodeRabbit, and against Dakar's own
+`schemas/dakar-review-policy.schema.json`. Both tool versions are pinned in the
+`package.json` scripts, which run the `uv` that the Makefile selects. Long
+lines inside review prompts are allowed by `.yamllint.yaml`.
+
+Every run of these gates needs network access, not only the first. The
+check-jsonschema tool caches the CodeRabbit schema but still contacts the
+server on each run to confirm the cached copy is current, so `make lint` fails
+offline even after a previous run succeeded.
+
+Validate another rules file with
+`make review-rules REVIEW_RULES=/path/to/rules.yaml`. The path reaches the
+validators through the environment, so it may contain spaces or quotes; a `$`
+must be written as `$$`, because Make expands command-line variables.
+
+`make review-schema-fixtures`, also part of `make lint`, holds the schemas to
+the shared policy fixtures in `tests/fixtures/review-policy/`: `accept/`
+fixtures must validate against Dakar's schema, `reject/` fixtures must not, and
+`accept/coderabbit-*` fixtures must also satisfy CodeRabbit's schema, which
+keeps Dakar's schema a superset of it. When the policy format changes, add a
+fixture for the new case. `tests/makefile-review-rules-gate.test.mjs` pins the
+wiring of both targets with a fake `uv`.
+
 Do not use `node --check workflows/dakar-review.js` as a workflow syntax gate.
 ODW files permit top-level `return`, which ordinary Node syntax checking
 rejects. Use `odw run ... --args '{"dryRun":true}'` instead.
