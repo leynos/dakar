@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/chutoro",
+  "pr": 413,
+  "url": "https://github.com/leynos/chutoro/pull/413",
+  "title": "Install provers in CI through the shared install-prover-tools action",
+  "round": {
+    "number": 1,
+    "base": "14f1829b9220af7462c46dc1a55ecb53f67261c2",
+    "head": "f1b8fc20081fd3cfc19e6a1a95a4b774c3b1e9af",
+    "coderabbitRecordedBase": "14f1829b9220af7462c46dc1a55ecb53f67261c2",
+    "changedFiles": 8,
+    "shortstat": "8 files changed, 74 insertions(+), 41 deletions(-)",
+    "fileKinds": {
+      "config": 3,
+      "python": 5
+    },
+    "sizeTier": "medium",
+    "toolchain": "python",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-413-base",
+      "head": "refs/tags/dakar-eval/pr-413-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5886006055,
+      "url": "https://github.com/leynos/chutoro/pull/413#pullrequestreview-5886006055",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-13T04:20:58Z",
+      "commit": "f1b8fc20081fd3cfc19e6a1a95a4b774c3b1e9af"
+    },
+    "findings": [
+      {
+        "id": 4559611465,
+        "url": "https://github.com/leynos/chutoro/pull/413#discussion_r4559611465",
+        "path": "tests/workflow_contracts/tool_install_test.py",
+        "startLine": 66,
+        "line": 67,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Match prover installers by tool, not by action name"
+      }
+    ],
+    "summaryComment": {
+      "id": 6843729320,
+      "url": "https://github.com/leynos/chutoro/pull/413#issuecomment-6843729320",
+      "roundStartedAt": "2026-11-13T04:15:36Z",
+      "nextRoundStartedAt": null,
+      "revisionEditedAt": "2026-11-13T04:37:49Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "**Summary:** The updated contract tests are mostly substantive, but two behavioural changes in this PR have no guarding test. The check fails because a plausible incorrect edit would still pass the suite. **What the tests do well:** - `prover_setup_test.py` uses `installs_prover(step, install)`. It fails if the Kani or Verus job drops the SHA-pinned `install-prover-tools` step or names the wrong `tools` value. - `test_installers_run_before_the_tools_they_provide` in `tool_install_test.py` fails when a prover install moves after `make kani` or `make verus`. - `kani_pr_test.py` now asserts exactly one shared install step, with the disk reading between the install and the suite. - `cache_ownership_test.py` now keys the cache-before-install check on the tool, not on script text. **Gaps that matter:** 1. **Kani caching decision is unguarded.** Both Kani install steps (`kani-pr.yml` and `nightly-kani.yml`) now pass `cache: 'false'` to the shared action. The PR states this is a deliberate policy: a cold install is 16 s and the archives would use cache quota. No test asserts it. The only cache guard, `rejected_caches_test.py::test_the_rejected_caches_stay_rejected`, scans `actions/cache` steps only (`_cache_steps`, lines 34–40). It does not see the shared action's `cache` input. Removing `cache: 'false'` would therefore pass every test. I could not verify the shared action's default `cache` value, because the Deepwiki read failed. The gap exists either way, because the decision is now expressed only through that input. 2. **Verus Z3 wiring is unguarded.** The `verus-install` step output `z3-path` is passed as `VERUS_Z3_PATH` to `make verus`, and `VERUS_INSTALL_DIR` is removed. No test in `tests/workflow_contracts/` references `VERUS_Z3_PATH`, `verus-install`, or the `z3-path` output. Removing the env mapping or the step `id` would pass the suite. The author relies on the proof jobs as the real test. That does not guard the repository's own wiring, which the workflow contract suite normally covers. 3. **Installer ordering matches by action name only (CodeRabbit thread, valid but latent).** `tool_install_test.py` lines 66–67 map both Kani and Verus to the `install-prover-tools` action. `_provides_tool` (lines 96–102) checks only `/install-prover-tools@` in the `uses` reference and ignores `with.tools`. Each prover job currently has one install step, so the ordering test cannot mask a current defect. A future job with a Kani install before `make verus` would pass. The suggested prover-kind matching is the right fix. 4. **Helper not tested directly (minor).** `installs_prover` in `workflow_support.py` has no direct test. Several contracts depend on it. A mutant that ignores `tool` would not be caught by the Verus or Kani contracts, because each job has one install step. **Not a finding:** The `.verus` cache-state report change is low risk and was not required to be tested. **Verdict basis:** Gaps 1 and 2 are behavioural changes introduced by this PR. Plausible incorrect edits to them pass the suite, so the check requires stronger tests before merge.",
+        "resolution": "~~~ Add guards for the new behaviour before merge: 1. In tests/workflow_contracts/kani_pr_test.py and the nightly Kani contract, assert that the Install Kani step (kani-pr.yml and nightly-kani.yml) passes cache: 'false' to install-prover-tools. Use installs_prover-style matching so the step is found by its SHA-pinned action and tools: kani. 2. In tests/workflow_contracts/rejected_caches_test.py or a new contract, assert that no install-prover-tools step enables caching for Kani, so the rejected Kani paths cannot return through the shared action input. 3. In tests/workflow_contracts/prover_setup_test.py or a new contract, assert that ci.yml's Verus install step has id verus-install, that make verus runs with VERUS_Z3_PATH set from steps.verus-install.outputs.z3-path, and that VERUS_INSTALL_DIR is absent from the job env. 4. In tests/workflow_contracts/tool_install_test.py, change the Kani and Verus INSTALLER_ORDER entries to a prover kind that calls installs_prover(step, name). Keep the action-name match for install-whitaker. Apply the suggested diff from the CodeRabbit thread. 5. Add a direct test for installs_prover in workflow_support, covering a wrong tool, a non-SHA pin and a wrong action path. Run make test-workflow-contracts after each change. Confirm that each new assertion fails when its workflow line is removed or altered. ~~~"
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The PR changes CI wiring and updates four workflow contract tests. It adds one helper, `installs_prover` in `tests/workflow_contracts/workflow_support.py`, but adds no test that exercises it directly.…",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "**Summary:** The PR changes CI tooling for Kani and Verus, but it does not update `docs/developers-guide.md`. Parts of that guide now describe the old CI install path, which is no longer true. **What …",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title states the main change: CI provers (Kani and Verus) are now installed through the shared install-prover-tools action. The raw summary confirms the workflow edits and contract updates match this. The title does not use a roadmap or issue reference, and the objectives name the PR as `#413` with the same title, so no reference is required by the title requirements.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states that the Kani workflows now call the shared install-prover-tools action with cache set to false, that the Verus job uses the action for Verus and Z3 with VERUS_Z3_PATH passed to make verus, and that the prover contract tests now identify installs by the shared action. It also lists the local make targets left unchanged and the validation run. This matches the changeset, so the check passes.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. It changes no user-facing functionality or behaviour. Changed files (from `git diff --name-status` on the review range): - `.github/workflows/ci.yml`, `kani-pr.yml`, `nightly-kani.yml`: CI jobs now install Kani and Verus through the shared `install-prover-tools` action. - Four workflow contract tests and `workflow_support.py` under `tests/workflow_contracts/`. No file under `docs/`, no README, and no migration document changed. The local `make install-kani` and `make install-verus` targets remain unchanged, according to the PR description. The changes affect only CI installation, caching, and test contracts. They do not alter the behaviour of the tool for end users or API consumers. The `docs/users-guide.md` file exists. Its absence of changes is not a failure here, because the PR introduces no new or changed user-facing behaviour that requires documentation.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Summary: every Python module this PR changes has a module-level docstring that states its purpose and role. The check passes. Evidence: - The PR changes five Python modules: `cache_ownership_test.py`, `kani_pr_test.py`, `prover_setup_test.py`, `tool_install_test.py` and `workflow_support.py`. All five have module docstrings at the reviewed head revision. Each docstring states the module's purpose and its relationship to other parts of the suite. Examples: - `workflow_support.py` says the contract tests share its parsing and vocabulary, and that the module exists so that logic is not restated in each test module. - `kani_pr_test.py` names `action_pins_test` and `tools/kani/VERSION`. - `prover_setup_test.py` and `tool_install_test.py` state the contracts they enforce and how to run them. - The PR does not add any new Python module. Its edits to the five modules change code, not the module-level prose. The existing docstrings remain accurate. The new `installs_prover` helper and `INSTALL_PROVER_ACTION` constant sit inside `workflow_support.py`, whose docstring already covers the shared helpers. Pre-existing gap (not introduced by this PR): - An AST scan of the head tree found five Python modules without a module docstring. These are `tests/workflow_contracts/action_pins_test.py`, `dependabot_config_test.py`, `dev_fast_workflow_scan_test.py`, `pr_concurrency_triggers.py` and `rust_source_reading.py`. The PR does not touch any of them. Under the decision contract, unchanged code cannot cause a FAIL unless this PR activates, exposes or worsens it. It does none of these, so this gap does not affect the verdict. Unresolved review thread: the CodeRabbit comment on `tool_install_test.py` concerns matching logic, not module documentation. It does not bear on this check.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check is not triggered by this pull request. The changed files are CI workflow YAML (`ci.yml`, `kani-pr.yml`, `nightly-kani.yml`) and workflow contract tests under `tests/workflow_contracts/`. The diff introduces no lemma, proof assumption or axiom, so no Verus, LemmaScript or other proof is required. The only new logic is `installs_prover` in `workflow_support.py`. It checks one step for the action name, a 40-character lowercase hexadecimal SHA pin, and membership of the requested tool in `with.tools`. This is a small predicate over a single workflow step. It is not an invariant over a broad range of inputs, states, orderings or transitions. The contract tests remain fixed, small tables over the repository's own workflow files, which the check says to keep as parameterized tests. The open CodeRabbit thread (`tool_install_test.py`, lines 66-67) asks for tool-specific matching. It concerns the correctness of the Kani and Verus ordering assertions, not a missing property or proof test. That point is outside this check and does not change the verdict.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The changed-file inventory for refs/coderabbit/pre-merge-check/base..head lists eight files. Three are GitHub workflow YAML files (.github/workflows/ci.yml, kani-pr.yml, nightly-kani.yml). Five are Python workflow-contract tests under tests/workflow_contracts/. The diff contains no Rust or TypeScript source, no compile-time behaviour, no trybuild or UI tests, and no snapshot files or text-based or UI-adjacent output that would need snapshot coverage. The PR moves prover installation from make targets to the SHA-pinned install-prover-tools action and updates the contract assertions to match. The contract tests remain behavioural tests of workflow structure, and the check does not govern them. The review thread on tool_install_test.py concerns matching logic in a Python test, not compile-time or UI output, so it does not change this assessment.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "Summary: The check does not fail. The change does not alter production architecture. It changes three CI workflow files and four workflow-contract test modules. Evidence: - The changed-file inventory (`git diff --name-status`) lists only `.github/workflows/ci.yml`, `kani-pr.yml`, `nightly-kani.yml`, and files under `tests/workflow_contracts/`. No application code changes. - The only new function is `installs_prover(step, tool)` in `tests/workflow_contracts/workflow_support.py`. It is a pure function. It reads a parsed workflow step dictionary, checks the action reference, checks for a 40-character SHA pin, and checks that the requested tool appears in `with.tools`. It performs no I/O, has no hidden dependencies, and has one responsibility. - The `INSTALLER_ORDER` table in `tool_install_test.py` now uses the shared action name for Kani and Verus. This is a test-matching concern. It does not change query/command separation, fallibility, dependency injection, or component composition. - The workflow YAML changes replace `make install-*` calls with the shared action. The local Makefile targets are unchanged. The change does not add writes, network calls, or hidden state to any query path. Scope note: CodeRabbit thread (tool_install_test.py, lines 66–67) reports that Kani and Verus entries match by action name rather than by tool. That is a test-accuracy issue, not an architectural one under this check's criteria. The check does not assess it. It should be handled in the normal review of the test logic. Author: the provider-reported primary PR author is `leynos` (verified).",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. The reviewed range changes eight files. Three are GitHub Actions workflows (`.github/workflows/ci.yml`, `kani-pr.yml`, `nightly-kani.yml`). Five are workflow contract tests under `tests/workflow_contracts/`. The changes move prover installation from `make install-*` targets to the SHA-pinned shared `install-prover-tools` action. No domain model, command, repository, or adapter code is in the changed set. The check therefore has no domain logic to assess. The pull request does not introduce transport, persistence, ORM, or vendor concerns into a domain model. The review comment on `tests/workflow_contracts/tool_install_test.py` concerns test matching logic. It does not concern domain code. It is a separate correctness point and does not fall under this check's failure conditions.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check does not apply to this pull request. The changed-file inventory covers only CI workflow files and workflow contract tests: `.github/workflows/ci.yml`, `kani-pr.yml`, `nightly-kani.yml`, and four `tests/workflow_contracts/*.py` files. No production runtime code changes. The pull request does not add or alter logging, metrics, tracing, or alerts for a running service. The `ci.yml` diff shows the Verus install moves to the SHA-pinned `install-prover-tools` action. The cache-size report now measures `.verus` directly. This is a CI diagnostic that keeps reporting the same cache state at the new path. It does not remove or weaken a signal. The review thread concerns test-contract matching by tool name. It is a correctness issue, not an observability gap, so it does not bear on this check.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

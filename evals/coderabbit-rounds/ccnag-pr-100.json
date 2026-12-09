@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/ccnag",
+  "pr": 100,
+  "url": "https://github.com/leynos/ccnag/pull/100",
+  "title": "CV-005: keep CodeScene out of the PR path",
+  "round": {
+    "number": 1,
+    "base": "ad4dd5346b896285c4dca9b81d05f4d00f7b4ff7",
+    "head": "0cd6f8819069b1bf0ce0fe2404434061238508b7",
+    "coderabbitRecordedBase": "ad4dd5346b896285c4dca9b81d05f4d00f7b4ff7",
+    "changedFiles": 3,
+    "shortstat": "3 files changed, 4 insertions(+), 2 deletions(-)",
+    "fileKinds": {
+      "config": 2,
+      "python": 1
+    },
+    "sizeTier": "small",
+    "toolchain": "python",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-100-base",
+      "head": "refs/tags/dakar-eval/pr-100-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6095373199,
+      "url": "https://github.com/leynos/ccnag/pull/100#pullrequestreview-6095373199",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-28T03:15:35Z",
+      "commit": "0cd6f8819069b1bf0ce0fe2404434061238508b7"
+    },
+    "findings": [
+      {
+        "id": 4725208403,
+        "url": "https://github.com/leynos/ccnag/pull/100#discussion_r4725208403",
+        "path": "tests/workflow_contracts/suite_runs_once_test.py",
+        "startLine": null,
+        "line": 54,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Assert the publication value"
+      }
+    ],
+    "summaryComment": {
+      "id": 7232893199,
+      "url": "https://github.com/leynos/ccnag/pull/100#issuecomment-7232893199",
+      "roundStartedAt": "2026-11-28T03:13:14Z",
+      "nextRoundStartedAt": "2026-11-28T14:51:16Z",
+      "revisionEditedAt": "2026-11-28T14:49:00Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The pull request changes CI behaviour, and the change is not guarded by a test that would detect a wrong value. Changed behaviour (verified in the diff against refs/coderabbit/pre-merge-check/base): 1. `.github/workflows/ci.yml` line 108 adds `publish-artefact: 'false'` to the pull-request coverage step. This controls whether the report is published, so it is behavioural. 2. `.github/workflows/coverage-main.yml` removes `installer-checksum: ${{ vars.CODESCENE_CLI_SHA256 }}` from the CodeScene upload step. This changes how the CodeScene CLI is installed and verified. Test evidence: - The only test change is in `tests/workflow_contracts/suite_runs_once_test.py`. `COVERAGE_INPUTS` gains `publish-artefact`. `test_build_test_runs_coverage_on_every_event` (lines 289–301) compares only `set(coverage[0].get(\"with\"))` with that set. It never reads the value. The test still passes if the value becomes `'true'`, or if the key is kept with any other value. This is the vacuity case the check names: the test would survive the most plausible incorrect implementation. - No test covers `publish-artefact` as a value. The rationale in the PR (keep the report local on pull requests) is not asserted anywhere. - No test covers the removal of `installer-checksum`. A search of `tests/` finds no reference to `installer`, `CODESCENE_CLI_SHA256`, or the publisher's `with` inputs. The `codescene_publisher_test.py` checks cover the token location and the `if` guard only. Re-adding `installer-checksum` would pass the whole suite. The check does not ask for tests of the third-party action's behaviour. The requested tests cover this repository's own configuration choices. The existing `workflow_contracts` suite already asserts this repository's workflow settings, so the pattern is established. The PR's own evidence (`make test-workflow-contracts` at 247 passed, actionlint, and the Concordat re-measurement) does not show that any new assertion would fail if the behaviour were reverted or altered. Conclusion: the new behaviour is not guarded by substantive tests. The one test edit is a key-presence check, not a value check.",
+        "resolution": "Add tests that fail for the plausible wrong implementations: 1. In `tests/workflow_contracts/suite_runs_once_test.py`, assert the value of the coverage step's `publish-artefact` input. Require exactly `'false'`, so that a change to `'true'` or to any other value fails. Keep the key-set check, or replace it with a check on the full `with` mapping. 2. Add a test in `tests/workflow_contracts/codescene_publisher_test.py` (or a sibling module) that loads `.github/workflows/coverage-main.yml`. It must assert that the `upload-codescene-coverage` step's `with` mapping does not contain `installer-checksum`, and that no `CODESCENE_CLI_SHA256` reference remains in the publisher. Alternatively, assert the exact `with` key set (`format`, `access-token`), so that re-adding the input fails. Run `make test-workflow-contracts` and confirm that each new assertion fails when the YAML line is reverted or changed."
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title names CV-005 and the main change: keeping CodeScene out of the pull-request path. The changeset sets publish-artefact to 'false' for pull-request coverage, removes the CODESCENE_CLI_SHA256 installer-checksum reference from the main publisher, and updates the contract test. The title is related to the main change and summarises it. It does not name a roadmap item or issue number, and the title requirements do not require one for this kind of change.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the rule (CV-005), lists the workflow edits (publish-artefact set to 'false' for pull-request coverage, removal of installer-checksum and CODESCENE_CLI_SHA256 from the main publisher), notes the contract test gains publish-artefact, and reports verification results. It matches the changeset closely.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request. It requires user-facing functionality or behaviour changes to be documented in `docs/users-guide.md`. The changed-file inventory has three files only: `.github/workflows/ci.yml` (adds `publish-artefact: 'false'` to the coverage action), `.github/workflows/coverage-main.yml` (removes the `installer-checksum` input and its `CODESCENE_CLI_SHA256` reference), and `tests/workflow_contracts/suite_runs_once_test.py` (adds `publish-artefact` to the asserted coverage inputs). These edits change internal CI configuration and a contract test. They do not change end-user functionality of ccnag, and no README or migration-document content is affected. `docs/users-guide.md` exists, but this change gives no user-facing behaviour that needs documenting there.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "Verdict: PASS. The check does not require a developer's guide update for this pull request. Evidence: - The diff changes three files. `.github/workflows/ci.yml` adds `publish-artefact: 'false'` to the PR coverage step. `.github/workflows/coverage-main.yml` removes the `installer-checksum: ${{ vars.CODESCENE_CLI_SHA256 }}` input. `tests/workflow_contracts/suite_runs_once_test.py` adds `publish-artefact` to the `COVERAGE_INPUTS` set. - None of these edits adds a new internal API, architectural boundary, abstraction, or design decision. They adjust CI workflow inputs. - The edits remove one maintainer-side requirement, the `CODESCENE_CLI_SHA256` repository variable. The edits do not add a contributor-facing tooling or build requirement. - `docs/developers-guide.md` never documents the CodeScene upload or `CODESCENE_CLI_SHA256`. Its coverage section (lines 38–45) describes the test split and does not describe publishing. No developer-guide text becomes wrong because of this change. - No ADR, design document, roadmap, or execplan is affected. The only ADR is `docs/adrs/adr-0001-rust-build-standard.md`, and it covers `RUSTFLAGS` and the linker. The pull request does not touch those settings. Advisory, outside this check's scope: `docs/users-guide.md` (lines 177–196, \"CodeScene Coverage\") says the upload \"reads the `CODESCENE_CLI_SHA256` repository variable as its installer checksum\". After this pull request, that sentence is stale. Update that paragraph in the same change or in a follow-up. The developer guide does not need the change.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The pull request changes three files. Two are GitHub Actions workflow YAML files (`.github/workflows/ci.yml` and `.github/workflows/coverage-main.yml`), which are not modules. The only Python module changed is `tests/workflow_contracts/suite_runs_once_test.py`. Its head revision starts with a module docstring. The docstring states the module's purpose: a contract that each pull request runs the test suite once. It explains the ci.yml coverage step, the removed `act-validation.yml` workflow, and the `build-test` job. It also lists the invariants the tests enforce, which describe how the module relates to the workflows and to `suite_commands`. The AST check returns this docstring as non-empty. The check therefore passes for the changed module. The check does not cover modules the pull request leaves untouched, so the sibling modules in the directory are out of scope for this assessment.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The PR changes three workflow or test files: `ci.yml` adds `publish-artefact: 'false'` to the pull-request coverage step, `coverage-main.yml` removes `installer-checksum`, and `suite_runs_once_test.py` adds `publish-artefact` to `COVERAGE_INPUTS`. The check applies because the change affects workflow integration contracts, and the repository has a contract suite for them. `test_build_test_runs_coverage_on_every_event` asserts that the coverage step runs unconditionally and that its input set equals `COVERAGE_INPUTS` exactly (`assert inputs == COVERAGE_INPUTS`). The contract therefore covers the new input's presence on every event, so the updated expectation tests a real invariant and is not a bypass. The PR adds no new test functions. Two gaps remain. No test asserts that `publish-artefact` equals `'false'`, which is the behaviour that keeps the report local. No test covers the removal of `installer-checksum` from the main publisher; `codescene_publisher_test.py` checks token placement, not inputs. These gaps do not match an explicit failure condition in the check, so the verdict is PASS. The author should still add a value assertion for `publish-artefact` and an absence assertion for `installer-checksum`.",
+        "resolution": "Not applicable for a PASS. Optional follow-up: extend the workflow contract tests to assert `publish-artefact: 'false'` on the pull-request coverage step, and assert that `coverage-main.yml` no longer declares `installer-checksum`."
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request, so it passes. The diff changes three files (`git diff --name-status` against the review base): - `.github/workflows/ci.yml`: adds one input, `publish-artefact: 'false'`, to the coverage step. - `.github/workflows/coverage-main.yml`: removes the `installer-checksum` input and its `CODESCENE_CLI_SHA256` reference. - `tests/workflow_contracts/suite_runs_once_test.py`: adds `publish-artefact` to the `COVERAGE_INPUTS` set. These edits set one static input value, remove one static input, and update a fixed expected-input set. None of them introduces an invariant over a range of inputs, states, orderings or transitions. The check's trigger therefore does not apply. No proof assumption or lemma is introduced either. The existing contract test already asserts the exact input set with a fixed `frozenset`. That remains a complete, small table, so a property test is not needed.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The changed-file inventory is three files: `.github/workflows/ci.yml`, `.github/workflows/coverage-main.yml` and `tests/workflow_contracts/suite_runs_once_test.py`. The changes are workflow YAML input edits (`publish-artefact: 'false'` added, `installer-checksum` and its `CODESCENE_CLI_SHA256` reference removed) and a one-line extension of the `COVERAGE_INPUTS` set in an existing contract test. None of these changes adds or alters compile-time behaviour in Rust or TypeScript, so the trybuild requirement does not apply. None of them produces new text, structured or UI output that needs a snapshot test. The existing contract test already asserts the input set, and the change keeps that assertion in step with the workflow. The check's snapshot guidance is advisory (\"where appropriate\"), and it sets no explicit failure condition that these changes meet.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check does not apply to this pull request in any way that introduces a failure condition. The changed-file inventory (`git diff --name-status` over the review range) contains three files only: - `.github/workflows/ci.yml`: adds `publish-artefact: 'false'` to the coverage action step. This is declarative workflow configuration. - `.github/workflows/coverage-main.yml`: removes the `installer-checksum` input and its `CODESCENE_CLI_SHA256` reference. This is also declarative configuration. - `tests/workflow_contracts/suite_runs_once_test.py`: changes the `COVERAGE_INPUTS` frozenset from three to four entries, adding `publish-artefact`. The pull request adds or changes no functions, types, modules, services, or handlers. It introduces no new query or command paths, no new side effects in code, no new dependencies, and no new fallible operations. The test change only updates a constant set of expected input names. It does not change how any unit is structured or tested. The check's concerns (query/command separation, injectable dependencies, composability, single responsibility) concern application code design. None of them is touched by these changes. The pull request does not make fallibility, state mutation, dependencies, or responsibilities less visible. Pre-existing workflow structure is context only. It cannot cause a FAIL, because the pull request does not activate or worsen it.",
+        "resolution": "None required."
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. The changed-file inventory has three files only: `.github/workflows/ci.yml`, `.github/workflows/coverage-main.yml` and `tests/workflow_contracts/suite_runs_once_test.py`. The first two are GitHub Actions workflow YAML. The third is a contract test whose only change adds `publish-artefact` to the `COVERAGE_INPUTS` set. None of these files contains domain logic, a domain model, commands, repositories or adapters. The change therefore cannot move infrastructure concerns into the domain or weaken a command's invariant. The PR does not touch any business model, so the check's criteria are not engaged.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The check applies to changes that introduce or alter operational behaviour. The patch touches only CI configuration and its contract test: - `.github/workflows/ci.yml`: adds `publish-artefact: 'false'` to the pull-request coverage step (+1 line). - `.github/workflows/coverage-main.yml`: removes the `installer-checksum: ${{ vars.CODESCENE_CLI_SHA256 }}` input from the CodeScene upload (-1 line). - `tests/workflow_contracts/suite_runs_once_test.py`: adds `publish-artefact` to `COVERAGE_INPUTS`. No application code, runtime service, queue, retry logic, or production path changes. The diff adds no new failure mode that maintainers must diagnose in production. The coverage step still runs. The change only stops publishing the pull-request report to CodeScene, and the PR states that the report stays local. Removing an input that the action no longer uses does not reduce diagnosability. The Observability criteria on logging, metrics, tracing, and alerts do not apply to these changes. Nothing in the diff requires new logs, metrics, spans, or alerts. The check therefore has no explicit failure condition that this patch introduces.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

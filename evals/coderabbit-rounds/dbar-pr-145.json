@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/dbar",
+  "pr": 145,
+  "url": "https://github.com/leynos/dbar/pull/145",
+  "title": "Disable the Cranelift development default",
+  "round": {
+    "number": 1,
+    "base": "542d95135fc45727dfde3812ce2e312296907f59",
+    "head": "7eedd9c3b3aed694d6667abefa8c734d984a49ea",
+    "coderabbitRecordedBase": "542d95135fc45727dfde3812ce2e312296907f59",
+    "changedFiles": 4,
+    "shortstat": "4 files changed, 20 insertions(+), 19 deletions(-)",
+    "fileKinds": {
+      "config": 1,
+      "docs": 2,
+      "rust": 1
+    },
+    "sizeTier": "small",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-145-base",
+      "head": "refs/tags/dakar-eval/pr-145-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5904168751,
+      "url": "https://github.com/leynos/dbar/pull/145#pullrequestreview-5904168751",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-14T11:44:25Z",
+      "commit": "7eedd9c3b3aed694d6667abefa8c734d984a49ea"
+    },
+    "findings": [
+      {
+        "id": 4573366971,
+        "url": "https://github.com/leynos/dbar/pull/145#discussion_r4573366971",
+        "path": ".cargo/config.toml",
+        "startLine": 20,
+        "line": 21,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Put the opt-in setting in the development profile"
+      }
+    ],
+    "summaryComment": {
+      "id": 6876723148,
+      "url": "https://github.com/leynos/dbar/pull/145#issuecomment-6876723148",
+      "roundStartedAt": "2026-11-14T11:40:16Z",
+      "nextRoundStartedAt": "2026-11-14T12:45:46Z",
+      "revisionEditedAt": "2026-11-14T12:19:28Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Disable the Cranelift development default\" matches the main change. The PR removes Cranelift selection from the development profile in .cargo/config.toml, updates the docs, and flips the SELECTED constant to false. The title does not reference a roadmap item or issue number, and the requirements only call for those where a roadmap task or issue is referenced, which the description does not do. The title is specific and accurate, so it passes.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description explains the change: Cranelift selection is disabled estate-wide, LLVM becomes the default backend, the unstable key, component and opt-in route remain, and a review date of 14 May 2027 is set with links to the related PR and ADR-0004. It also states the verification gate. It is related to the changeset and passes the lenient check.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

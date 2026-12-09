@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/agent-template-typescript-mockup",
+  "pr": 10,
+  "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10",
+  "title": "Vendor the uv_gate helper so the uv-gate baseline reads compliant (DF12-90)",
+  "round": {
+    "number": 1,
+    "base": "e5bebab31bff8af5951457aea6621c5b11ad229d",
+    "head": "648022f4f9a1160a4ea709784350bb34d2dd6240",
+    "coderabbitRecordedBase": "e5bebab31bff8af5951457aea6621c5b11ad229d",
+    "changedFiles": 1,
+    "shortstat": "1 file changed, 958 insertions(+)",
+    "fileKinds": {
+      "python": 1
+    },
+    "sizeTier": "tiny",
+    "toolchain": "python",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-10-base",
+      "head": "refs/tags/dakar-eval/pr-10-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6095158785,
+      "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#pullrequestreview-6095158785",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-28T02:17:50Z",
+      "commit": "648022f4f9a1160a4ea709784350bb34d2dd6240"
+    },
+    "findings": [
+      {
+        "id": 4725032490,
+        "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032490",
+        "path": "scripts/uv_gate.py",
+        "startLine": null,
+        "line": 88,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject the equivalent uv option aliases"
+      },
+      {
+        "id": 4725032492,
+        "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032492",
+        "path": "scripts/uv_gate.py",
+        "startLine": null,
+        "line": 599,
+        "severity": "major",
+        "category": "Stability & Availability",
+        "effort": "Heavy lift",
+        "title": "Do not let inherited stderr writers block gate completion or cancellation"
+      },
+      {
+        "id": 4725032494,
+        "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032494",
+        "path": "scripts/uv_gate.py",
+        "startLine": 787,
+        "line": 789,
+        "severity": "minor",
+        "category": "Data Integrity & Integration",
+        "effort": "Quick win",
+        "title": "Reject query-string `@` characters when checking Git pins upstream"
+      },
+      {
+        "id": 4725032496,
+        "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032496",
+        "path": "scripts/uv_gate.py",
+        "startLine": null,
+        "line": 837,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Heavy lift",
+        "title": "Do not run an executed tool a second time because its stderr matches a cache-miss signature"
+      },
+      {
+        "id": 4725032499,
+        "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032499",
+        "path": "scripts/uv_gate.py",
+        "startLine": 843,
+        "line": 846,
+        "severity": "minor",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Document the new `prepare`, `run` and `tool` modes under `docs/`"
+      }
+    ],
+    "summaryComment": {
+      "id": 7232178376,
+      "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#issuecomment-7232178376",
+      "roundStartedAt": "2026-11-28T02:10:11Z",
+      "nextRoundStartedAt": null,
+      "revisionEditedAt": "2026-11-28T02:17:55Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The PR adds one file, scripts/uv_gate.py (+958 lines, no deletions), and no tests. The file is a CLI with prepare, run and tool modes. It has classification logic, a one-retry online policy, environment cleaning, copy-mode selection, a Git shim, and argument refusal paths that return 2. These are meaningful local behaviours, edge cases and error paths, and they affect command-line behaviour. No unit, behavioural or end-to-end test was added. No test file or test configuration exists in the head tree, the file has no embedded tests, and no other file references uv_gate. The cited verification (make check-fmt, make spelling and the concordat rule run) does not exercise the helper's runtime behaviour. The known is_pinned query-string edge case is also untested.",
+        "resolution": "Add tests for scripts/uv_gate.py in this repository before merge. Cover at least: - Unit tests for classify, clean_environment, is_pinned, tool_spec, validate_request and needs_copy_mode, including the error and refusal paths. - Behavioural tests for main, using a stubbed uv on PATH, that check the exit codes (0, 2 and uv's own status) and the one-retry rule for prepare and tool. - An end-to-end test that invokes scripts/uv_gate.py as a subprocess and checks its stderr forwarding and refusal messages. - A test for the is_pinned query-string edge case, or an explicit xfail that cites shared-actions issue 715. Keep the vendored file byte for byte canonical. Put the tests in a separate file, and state in the PR how to run them."
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title names the main change: vendoring the uv_gate helper so the uv-gate baseline reads compliant. The title does not follow the roadmap-number or issue-number conventions, but the configured requirements only apply where a roadmap task or GitHub issue is referenced in the description. The description cites DF12-90 and UV-001 and links shared-actions and concordat PRs, but no roadmap item number or GitHub issue for this repository. The title is therefore related to the changeset and meets the configured requirements.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose of the PR: vendoring scripts/uv_gate.py at version 0.2.3 with a given SHA-256 to bring uv-gate-baseline (UV-001) to compliant. It also gives coverage evidence, local gate results, and a known edge case in is_pinned. This directly describes the changeset.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "The pull request adds one file, `scripts/uv_gate.py` (+958 lines), and changes nothing else. The file is a byte-for-byte vendored copy of uv_gate 0.2.3, and its SHA-256 matches the value in the PR description (`a95b2094...9150`). The PR adds no tests. The check requires tests for new functionality. It also exempts third-party tools: tests for them belong only where the local configuration describes logical behaviour or where repository code depends heavily on the tool's behaviour. Neither condition applies here: - The repository has no local code that calls `uv_gate.py`. The Makefile, `.github/workflows/ci.yml` and the other non-template files do not reference it. - The file is a canonical upstream artefact. The PR states that the copy \"must stay canonical\", so local edits or local tests would fork it. - The file's own doctests (for example in `is_pinned`) run under no target in the Makefile or CI. This is a gap, but it does not add a local behaviour change that the check governs. This verdict depends on the exemption. If the reviewer treats `uv_gate.py` as first-party code, the absence of any test that exercises `classify`, the retry rules or the environment cleaning would fail the check.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check does not apply. The only committed change is `A scripts/uv_gate.py`, a byte-for-byte vendored developer helper. The pull request description says \"Nothing else changes.\" No README, Makefile or other recipe references `uv_gate` or `uv-gate`, so no project workflow invokes it and it changes no end-user behaviour. Its module docstring describes a stdlib-only maintainer tool for running `uv` reliably. The repository has no `docs/users-guide.md`; its developer documentation is in `docs/developers-guide.md`. The user's guide requirement is therefore not triggered. If the helper is later wired into workflows, a maintainer should document it in the developer guide, but that is outside this check's criteria.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check applies only where the change adds or alters internal APIs, architectural boundaries, or tooling or build requirements. This pull request adds one file, `scripts/uv_gate.py` (diff status `A`). It makes no other change. Evidence gathered: - The changed-file inventory lists only `scripts/uv_gate.py`. `docs/developers-guide.md` is unchanged. No ADR, design document or execplan changes. - No Makefile target, CI workflow or other repository file references `uv_gate`. The helper is therefore not wired into any build, test or developer workflow. The Makefile's `uv tool run` for `typos-config-builder` is unchanged. - The helper depends only on the Python standard library and is documented in its own module docstring. The PR description states that nothing else changes and that no recipe reaches uv through this helper. Assessment: the change adds no new developer-facing build requirement, workflow step or architectural boundary, so the developer's guide does not need a new entry for this PR. The existing guide documents the active `make spelling` path, which is unchanged. Caveat: the vendored file is a developer-visible script. If a later change wires `uv_gate.py` into a Makefile target, CI step or contributor workflow, that change must document the new tooling requirement in `docs/developers-guide.md`. This verdict does not cover that future change.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check applies to the one Python module added by this pull request, `scripts/uv_gate.py`. The diff lists a single added file. The module carries a module docstring. It is the first statement after the shebang, so it is the real module docstring. It covers: - **Purpose:** it runs `uv` reliably with a clean environment, the global cache and offline gates. - **Function:** it describes the `prepare`, `run` and `tool` modes, their online-retry rules, and the exit-status behaviour. - **Relationship to other components:** it is a stdlib-only file that repositories vendor byte-for-byte. It implements the procedure in `uv-robust-execution.md`. The docstring also notes the Python version requirement and the timeout policy. The check requires no more than this, so the module meets it.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "Summary: The check is advisory. It says property-based tests or proofs \"should be recommended\" when a change introduces an invariant over a range of inputs. It defines no explicit FAIL condition, so the check passes. The recommendation below is for the author to consider. Evidence: - The diff (refs/coderabbit/pre-merge-check/base...head) adds one file, scripts/uv_gate.py (A). No test, property or proof file is added. - The added file has input-range logic: classify (line 264), clean_environment (line 290), tool_spec (line 732) and is_pinned (line 763). These parse and classify arbitrary strings, so they fit the \"invariant over a range of inputs\" case. - The PR description says the file is a byte-for-byte vendored copy of uv_gate 0.2.3. The sha256 of the added file matches a95b20948a540d22fd685a22bc1fe6939e55fdee6285c9e154e9823373db9150. Upstream tests, if any, are not in this repository. - The description names a known edge case in is_pinned (query-string revisions), tracked upstream in shared-actions issue 715. Recommendation: Add property tests (Hypothesis, Python) for is_pinned and classify. Useful invariants include: a full 40-character commit SHA is always pinned; a query-string revision is never reported as pinned; and classify returns a stable Kind for any input text. Keep the copy canonical, so any such tests belong outside the vendored file or in an upstream change.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request, so it passes. Evidence: - The diff inventory (base to head) lists one change: `A scripts/uv_gate.py`. No Rust or TypeScript files change. - `scripts/uv_gate.py` is a stdlib-only Python CLI. The check's trybuild requirement covers compile-time behaviour in Rust or TypeScript. Neither applies here. - The check's snapshot guidance is a recommendation (\"should be recommended where appropriate\"). It does not define a FAIL condition. The check does not require snapshot tests for this change. Recommendation, not a failure: the helper emits structured stderr lines (`uv-gate: &lt;class&gt;: ...`) and classifies uv failures. Snapshot or focused output tests could cover these lines. The PR adds no such tests. The repository's existing Vitest and snapshot setup under `template/tests/` is unchanged. The PR description cites local `make check-fmt` and `make spelling` runs, not automated tests for the helper.",
+        "resolution": "None required for this check. Optional: add focused tests for the `uv-gate:` failure classification and its exit codes, and encode them with stable, redacted output assertions. The helper is vendored byte for byte, so changes to it must come upstream first."
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The pull request adds one file, `scripts/uv_gate.py` (+958 lines, stdlib only, vendored byte for byte from shared-actions 0.2.3). No other file changes. The file does not make fallibility, state mutation, dependencies or responsibilities less visible, so no explicit failure condition is met. Evidence from the file at the reviewed head: - **Query paths are side-effect free.** `classify`, `describe_spec`, `tool_spec`, `is_pinned`, `_is_forbidden` and `validate_request` do not touch the environment or filesystem. `validate_request` states this in its docstring. The read-only helpers stay separate from the command paths (`prepare`, `run_gate`, `tool`). - **Fallibility is explicit.** Failures raise `GateError`, which `_dispatch` maps to exit status 2. Fallible helpers (`device_of`, `probe_link_paths`, `copy_mode_required`, `_ensure_cache`, `_locate_uv`, `_query_cache_dir`) document their `Raises` sections and wrap `OSError` at the boundary. - **Dependencies are injectable where they matter.** `build_context` takes `environ`, `home` and `device`. `main` takes `argv` and `environ`. `needs_copy_mode` and `copy_mode_required` take a `device` callable. The file's own docstrings say tests inject these. - **Commands are visible in their names and return values.** `prepare`, `run_gate` and `tool` return uv's status. Their online retry is gated by the named `ONLINE_RECOVERABLE` set and `UV_GATE_ALLOW_ONLINE`. Advisory concerns (not blocking under this check): - **Concentrated responsibilities.** One module holds CLI parsing, environment sanitising, uv discovery, cache-directory query, process execution with stderr pumping, retry classification, advice text and metric emission. The single-file, stdlib-only constraint is documented and deliberate, so a split inside this copy would break the canonical-copy rule the PR sets. Any structural change belongs upstream in shared-actions, followed by re-vendoring. - **Hidden effects in `build_context`.** The function runs `uv cache dir`, creates the cache directory, creates a temporary Git shim directory and mutates the environment. Its name does not show these effects, although its docstring documents the `Raises` and asks the caller to call `Context.close`. - **Ambient process state.** `_discard_stderr` redirects file descriptor 2, `main` writes to `sys.stdout` and `sys.stderr` directly, and `Path.cwd()` and `shutil.which` read ambient state. `_run_streaming` hard-codes `subprocess.Popen`, so `prepare`, `run_gate` and `tool` have no seam for process execution in tests. - **Tests not in this change.** The PR adds no test files. The upstream test suite could not be inspected from this checkout, so the test boundaries are not verified here. Recommended follow-up: record the concentrated responsibilities and the process-execution seam as upstream feedback on shared-actions. Keep the vendored copy canonical, as the PR description requires.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The diff adds one file, `scripts/uv_gate.py` (A, no other paths changed). The file is a vendored, standard-library-only CLI helper that wraps `uv` invocations. Its docstring states it is copied byte-for-byte from the upstream shared-actions project. The repository has no domain model in this change. No business entities, invariants, or policies are added or modified. The filesystem, environment, and subprocess handling in the helper belong to tooling, which is the infrastructure layer by nature. The Domain Architecture criteria concern business logic leaking into the model. Nothing in this diff creates such a model or moves domain logic. No explicit failure condition of the check is met.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The pull request adds one file, `scripts/uv_gate.py` (+958 lines, no other files changed). It is a stdlib-only developer/CI wrapper around `uv`, not a service. Its operational behaviour is observable where it matters: - **Decision points and failure boundaries are logged.** `say()` writes one `uv-gate: &lt;class&gt;: ...` line on stderr. Lines cover each classified failure (`_report`, `run_gate`), the online retry decision (`prepare`: \"running one online `uv sync --locked`\", or \"the online retry is disabled by UV_GATE_ALLOW_ONLINE=0\"), and refusals of invalid requests (`GateError`, status 2). - **Stable error categories are included.** Each failure is tagged with a `Kind` value (for example `cache-miss`, `auth`, `stale-lock`, `unknown`), and `ADVICE` gives the remediation. - **Retry behaviour is explicit.** Only four proven miss classes earn the single online attempt. The helper never retries silently, and the decision appears in the log. - **Outcome is recorded.** `main()` emits `metric uv-gate.&lt;subcommand&gt;=ok|failed|refused`, which covers the outcome of each run. - **Sensitive data is excluded.** `describe_spec()` reduces Git URLs to a fixed label and removes version and credentials. `clean_environment()` strips token and Git-config variables. The helper does not add secret-bearing fields to its own logs. Gaps that do not fail this check: there is no elapsed-time field, no correlation ID and no real metrics backend. For a short-lived CLI run in CI, the job's own timing and exit status cover these needs, and the check does not require them. No alerts, spans or service-level metrics apply to this change.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

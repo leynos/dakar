@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/podbot",
+  "pr": 326,
+  "url": "https://github.com/leynos/podbot/pull/326",
+  "title": "ci: install Nixie and Merman with the shared install-nixie action",
+  "round": {
+    "number": 1,
+    "base": "2b87b4a74ecf921900891f6d1e7874e24eaa66be",
+    "head": "220846ce51a695b798741f005981f13c67869f7a",
+    "coderabbitRecordedBase": "2b87b4a74ecf921900891f6d1e7874e24eaa66be",
+    "changedFiles": 1,
+    "shortstat": "1 file changed, 4 insertions(+), 14 deletions(-)",
+    "fileKinds": {
+      "config": 1
+    },
+    "sizeTier": "tiny",
+    "toolchain": "config",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-326-base",
+      "head": "refs/tags/dakar-eval/pr-326-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6193895203,
+      "url": "https://github.com/leynos/podbot/pull/326#pullrequestreview-6193895203",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-12-04T17:48:37Z",
+      "commit": "220846ce51a695b798741f005981f13c67869f7a"
+    },
+    "findings": [
+      {
+        "id": 4803582612,
+        "url": "https://github.com/leynos/podbot/pull/326#discussion_r4803582612",
+        "path": ".github/workflows/ci.yml",
+        "startLine": 163,
+        "line": 173,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Heavy lift",
+        "title": "Align the `install-nixie` pin and register it in the shared-actions inventory"
+      }
+    ],
+    "summaryComment": {
+      "id": 7419415795,
+      "url": "https://github.com/leynos/podbot/pull/326#issuecomment-7419415795",
+      "roundStartedAt": "2026-12-04T17:45:42Z",
+      "nextRoundStartedAt": "2026-12-05T02:37:59Z",
+      "revisionEditedAt": "2026-12-04T18:12:27Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"ci: install Nixie and Merman with the shared install-nixie action\" matches the main change. The workflow now installs Nixie 1.1.0 and Merman 0.7.0 through the shared install-nixie action, replacing the source build of merman-cli and the hand-rolled Nixie install. The title does not follow the roadmap or issue reference rules, but none apply because the description references no roadmap item or GitHub issue for this change.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description explains the change. It states that the source build of merman-cli and the hand-rolled Nixie install are replaced by the shared install-nixie action, that the Merman and Nixie versions are kept, and that the change relates to the tool-acquisition rule. It also gives the audit and timing evidence, so it is related to the changeset.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request, so it passes. Evidence: The diff against the review base changes one file, `.github/workflows/ci.yml` (`M`). The hunk removes the separate \"Set up Rust for Merman\" step and the direct `uv tool install nixie-cli==1.1.0` and `cargo +1.95.0 install merman-cli` commands. It replaces them with one step that calls `leynos/shared-actions/.github/actions/install-nixie` at a pinned commit, passing `nixie-version: '1.1.0'` and `merman-version: '0.7.0'`. The `make nixie` validation step is unchanged. Why this is not a testable behavioural change: No product code, public API or application logic changes. The change swaps the install mechanism for two third-party CLI tools in CI. The custom check says not to require tests that establish whether a third-party tool works as advertised. Its test requirement only covers new functionality or behavioural changes, and the repository-specific content here is limited to pinned versions passed as inputs. A unit or integration test cannot meaningfully exercise a YAML workflow step. The pipeline run itself (the install step followed by `make nixie`) is the practical check. Residual note: The version pins and the Nixie and Merman install are verified only by the CI run, not by repository tests. This does not meet any explicit failure condition in the check.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable. The pull request changes one file, `.github/workflows/ci.yml` (confirmed by `git diff --name-status` against the review base and head). The change replaces the Mermaid validation tool installation in CI. It swaps the source build of `merman-cli` and the hand-rolled Nixie install for `leynos/shared-actions/.github/actions/install-nixie`, with Nixie 1.1.0 and Merman 0.7.0 pinned through inputs. This is internal CI tooling. It adds no new or changed user-facing functionality or behaviour for end users or API consumers, so the requirement to document in `docs/users-guide.md` is not triggered. The author's identity was not needed for this check. The file `docs/users-guide.md` exists, but no update to it is required for this change. No migration document is required, because there is no breaking change or new user-facing functionality.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check is applicable only if the PR adds or changes a developer-facing tooling or build requirement, an internal API, an architectural boundary, or a design decision. The PR changes one file, `.github/workflows/ci.yml`. The Mermaid validation step now uses `leynos/shared-actions/.github/actions/install-nixie` at a pinned commit, with `nixie-version: '1.1.0'` and `merman-version: '0.7.0'` (ci.yml lines 166-170). It removes the separate `dtolnay/rust-toolchain` 1.95.0 setup and the `cargo +1.95.0 install merman-cli` source build. No API, architecture, design document, ADR, roadmap item or execplan changes. The developer-facing requirement does not change. The pinned Nixie and Merman versions are the same as before. The developers' guide (`docs/developers-guide.md`, Table 1 at lines 17-35) lists `make nixie` as a quality gate. It does not document how Nixie or Merman are installed, or the Rust 1.95.0 toolchain used for Merman. A search of `docs/`, `AGENTS.md`, `README.md`, `Makefile` and `.github` found no mention of `merman`, `nixie-cli` or `cargo +1.95`, outside the `ci.yml` line that the PR changes. The CI install mechanism was undocumented before this PR, and the PR does not introduce a new undocumented requirement. Local contributors still run `make nixie` as before. The PR therefore introduces no new or changed requirement that the developers' guide, design documents or ADRs must record. The only residual gap is that the guide never described the Mermaid tool installation. That gap predates this PR and this check does not require it to be closed here.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request. The reviewed range changes one file: `.github/workflows/ci.yml` (4 insertions, 14 deletions). The diff stat and name-status both confirm this. The change replaces the Mermaid validation tools step with the shared `install-nixie` action. It adds no source modules, so no new module-level docstring is required. No module was added or modified, and the existing code is unchanged. Primary PR: leynos/podbot `#326`, author login `leynos`.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. The reviewed range changes one file, `.github/workflows/ci.yml` (M). The diff replaces the \"Set up Rust for Merman\" step and the inline `uv tool install` and `cargo install merman-cli` commands with a single step that uses `leynos/shared-actions/.github/actions/install-nixie`, pinned to commit 46fdc6895e463f3b4eb6f015cdb983ba4b4e705f, with `nixie-version: '1.1.0'` and `merman-version: '0.7.0'`. The change does not add or modify any unit test, behavioural test, or application code. It also does not change product behaviour, command-line behaviour, persistence, or network boundaries of the crate. It only changes how the CI job installs its Mermaid validation tools. The check's unit-test and behavioural-test requirements therefore have no code under test in this change. The end-to-end trigger (externally observable workflows or system-level behaviour) is not met by a CI tool-installation step. The PR description's claim of an audit result (`tool-acquisition: compliant`) was not verified and is not needed for this check.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "**Summary:** The Testing (Property / Proof) check does not apply to this pull request. PR `#326` (leynos/podbot, author leynos) changes one file, `.github/workflows/ci.yml`. The diff replaces the Rust toolchain setup and the `cargo install merman-cli` step with the shared `install-nixie` action, pinned to a commit, with `nixie-version: '1.1.0'` and `merman-version: '0.7.0'`. **Evidence:** The changed-file inventory shows a single modified file, `M .github/workflows/ci.yml`. The patch contains only CI workflow configuration. It adds no functions, parsers, state transitions, algorithms or other logic over a range of inputs. It introduces no lemma or proof assumption. **Assessment:** The check triggers only when a change introduces an invariant over many inputs, states, orderings or transitions, or introduces a proof assumption. This change does neither, so no property test, bounded model check or proof is recommended. The PR description's audit and waiver notes concern tool acquisition and test-pinning, not this check's criteria.",
+        "resolution": "None required."
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The changed-file inventory shows one modified file, `.github/workflows/ci.yml` (`git diff --name-status` between the review base and head). The diff replaces the Rust toolchain setup and the direct `uv tool install` and `cargo install merman-cli` commands in the \"Install Mermaid validation tools\" step with the `leynos/shared-actions/.github/actions/install-nixie` action, pinned to a commit and given `nixie-version: '1.1.0'` and `merman-version: '0.7.0'`. The change does not alter Rust or TypeScript compile-time behaviour, so no trybuild or equivalent compile-time test applies. It also does not add or change text-based, structured, multi-variant or UI-adjacent output, so no snapshot test is called for. The pull request description's note about the \"Testing\" restatement being waived is contributor text and does not alter the check. No failure condition in the custom check is triggered.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The committed range changes one file, `.github/workflows/ci.yml` (`M`, from `refs/coderabbit/pre-merge-check/base` to `refs/coderabbit/pre-merge-check/head`). The diff replaces the separate Rust toolchain setup and the direct `uv tool install nixie-cli==1.1.0` and `cargo install merman-cli` commands with one step that uses `leynos/shared-actions/.github/actions/install-nixie` pinned to a commit, with `nixie-version: '1.1.0'` and `merman-version: '0.7.0'`. The Unit Architecture criteria cover query and command separation, fallible reads, injectable dependencies, component composition, single responsibility and test boundaries in code units. A CI workflow declaration introduces no function, type, module, handler or service. The change does not alter any unit's responsibilities, fallibility, state mutation or dependencies in a way the check governs. No failure condition applies.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The check is inapplicable. PR `#326` (leynos/podbot, base `main`, head `nixie-install-nixie`, author `leynos`) changes one file: `.github/workflows/ci.yml`. The diff replaces the Rust toolchain setup and the direct `uv tool install` and `cargo install merman-cli` commands with the shared `install-nixie` action, pinned to a commit and given Nixie 1.1.0 and Merman 0.7.0 as inputs. No domain, adapter, persistence, transport or other application code changes. The \"Domain Architecture\" criteria concern how domain logic is separated from infrastructure and how command units express invariants. A CI tool installation step does not touch either concern, so there is nothing for the check to assess.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The only changed file is `.github/workflows/ci.yml` (one file, M status). The diff replaces the Mermaid validation tool install step. It removes the separate Rust toolchain setup and the direct `uv tool install nixie-cli==1.1.0` and `cargo install merman-cli` commands. It adds `leynos/shared-actions/.github/actions/install-nixie` pinned to a commit, with `nixie-version: '1.1.0'` and `merman-version: '0.7.0'`. This is CI build tooling. It does not change production runtime behaviour, services, request paths, queues, caches exposed to users, retries, or alerts. The observability criteria on logging, metrics, tracing and alerts therefore do not apply to this change. No application code was altered.",
+        "resolution": "None required."
+      }
+    ]
+  },
+  "adjudication": null
+}

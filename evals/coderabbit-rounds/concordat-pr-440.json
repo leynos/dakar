@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/concordat",
+  "pr": 440,
+  "url": "https://github.com/leynos/concordat/pull/440",
+  "title": "Add the nested-cargo-test-builds rule (NC-011, NC-012, NC-013)",
+  "round": {
+    "number": 1,
+    "base": "72a020398deb539a994ff27e42f26eacd5fc1854",
+    "head": "1ac038a74ca8b423b6488452f6490df0ab3631e4",
+    "coderabbitRecordedBase": "72a020398deb539a994ff27e42f26eacd5fc1854",
+    "changedFiles": 19,
+    "shortstat": "19 files changed, 2943 insertions(+), 28 deletions(-)",
+    "fileKinds": {
+      "config": 3,
+      "docs": 5,
+      "other": 2,
+      "python": 9
+    },
+    "sizeTier": "medium",
+    "toolchain": "python",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-440-base",
+      "head": "refs/tags/dakar-eval/pr-440-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6096253138,
+      "url": "https://github.com/leynos/concordat/pull/440#pullrequestreview-6096253138",
+      "state": "COMMENTED",
+      "submittedAt": "2026-11-28T06:21:44Z",
+      "commit": "1ac038a74ca8b423b6488452f6490df0ab3631e4"
+    },
+    "findings": [
+      {
+        "id": 4725821925,
+        "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821925",
+        "path": "concordat/rules/nested_cargo_builders.py",
+        "startLine": 192,
+        "line": 195,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Exclude function-local imports from metadata builders"
+      },
+      {
+        "id": 4725821927,
+        "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821927",
+        "path": "concordat/rules/nested_cargo_compiles.py",
+        "startLine": null,
+        "line": 186,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Recognize compiler paths as well as bare compiler names"
+      },
+      {
+        "id": 4725821930,
+        "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821930",
+        "path": "concordat/rules/nested_cargo_scratch.py",
+        "startLine": 164,
+        "line": 166,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Heavy lift",
+        "title": "Require the manifest destination and the build location to share a temporary root"
+      },
+      {
+        "id": 4725821933,
+        "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821933",
+        "path": "concordat/rules/nested_cargo_spawns.py",
+        "startLine": null,
+        "line": 440,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Keep compiling executions when deduplicating command runs"
+      },
+      {
+        "id": 4725821934,
+        "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821934",
+        "path": "concordat/rules/nested_cargo_warmups.py",
+        "startLine": null,
+        "line": 60,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Do not treat a conditional subshell as an unconditional warm-up"
+      },
+      {
+        "id": 4725821939,
+        "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821939",
+        "path": "concordat/rules/nested_cargo_warmups.py",
+        "startLine": 159,
+        "line": 162,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Heavy lift",
+        "title": "Preserve test ordering across recursive Make calls"
+      },
+      {
+        "id": 4725821941,
+        "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821941",
+        "path": "docs/users-guide.md",
+        "startLine": null,
+        "line": 1022,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Require the Make call to precede the tests"
+      },
+      {
+        "id": 4725821945,
+        "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821945",
+        "path": "platform-standards/canon/lint-rules/nested-cargo-test-builds/policy/nested_cargo_test_builds.rego",
+        "startLine": null,
+        "line": 253,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Validate each `harness_references` member"
+      },
+      {
+        "id": 4725821947,
+        "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821947",
+        "path": "platform-standards/canon/lint-rules/nested-cargo-test-builds/README.md",
+        "startLine": 109,
+        "line": 111,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Limit the indeterminate outcome to helpers that return a `Command`"
+      }
+    ],
+    "summaryComment": {
+      "id": 7234281013,
+      "url": "https://github.com/leynos/concordat/pull/440#issuecomment-7234281013",
+      "roundStartedAt": "2026-11-28T06:13:26Z",
+      "nextRoundStartedAt": "2026-11-28T06:33:44Z",
+      "revisionEditedAt": "2026-11-28T06:21:49Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Description Check",
+        "status": "passed",
+        "explanation": "Check skipped - CodeRabbit’s high-level summary is enabled.",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title names the nested-cargo-test-builds rule and its NC-011, NC-012, and NC-013 findings. The changeset adds that rule: a reader, a policy, fixtures, documentation, and the registry entry. The title is specific and matches the main change, so it passes.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

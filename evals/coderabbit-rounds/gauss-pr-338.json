@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/gauss",
+  "pr": 338,
+  "url": "https://github.com/leynos/gauss/pull/338",
+  "title": "Add localization catalogues and translator guides (6.4.2)",
+  "round": {
+    "number": 1,
+    "base": "41a7ff0d781bb814e4c22c780b901467a442187c",
+    "head": "91f4590e04a1f6d93923849a6a5b1dc5c074d228",
+    "coderabbitRecordedBase": "41a7ff0d781bb814e4c22c780b901467a442187c",
+    "changedFiles": 52,
+    "shortstat": "52 files changed, 5156 insertions(+), 123 deletions(-)",
+    "fileKinds": {
+      "config": 2,
+      "docs": 6,
+      "other": 1,
+      "python": 3,
+      "rust": 40
+    },
+    "sizeTier": "large",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-338-base",
+      "head": "refs/tags/dakar-eval/pr-338-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6231946567,
+      "url": "https://github.com/leynos/gauss/pull/338#pullrequestreview-6231946567",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-12-08T00:17:06Z",
+      "commit": "91f4590e04a1f6d93923849a6a5b1dc5c074d228"
+    },
+    "findings": [
+      {
+        "id": 4834021472,
+        "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021472",
+        "path": "docs/localization-glossary.md",
+        "startLine": 48,
+        "line": 50,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "The glossary contradicts itself on transliterating `Bezier`"
+      },
+      {
+        "id": 4834021484,
+        "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021484",
+        "path": "docs/translators-guide.md",
+        "startLine": 234,
+        "line": 238,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Add `many` to the French plural row, and name the CLDR version"
+      },
+      {
+        "id": 4834021526,
+        "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021526",
+        "path": "src/i18n/catalog/locales/de.rs",
+        "startLine": null,
+        "line": 20,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Translate “recent” without changing its meaning"
+      },
+      {
+        "id": 4834021534,
+        "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021534",
+        "path": "src/i18n/catalog/locales/ru.rs",
+        "startLine": null,
+        "line": 19,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Preserve Web as the export target"
+      },
+      {
+        "id": 4834021541,
+        "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021541",
+        "path": "src/i18n/catalog/locales/sv.rs",
+        "startLine": null,
+        "line": 39,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Correct the Swedish application-shell spelling"
+      },
+      {
+        "id": 4834021548,
+        "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021548",
+        "path": "src/i18n/catalog/locales/tests.rs",
+        "startLine": null,
+        "line": 30,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject incomplete placeholder syntax"
+      },
+      {
+        "id": 4834021563,
+        "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021563",
+        "path": "typos.local.toml",
+        "startLine": null,
+        "line": 23,
+        "severity": "minor",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Restrict the exception to exact API spellings"
+      }
+    ],
+    "summaryComment": {
+      "id": 7453251483,
+      "url": "https://github.com/leynos/gauss/pull/338#issuecomment-7453251483",
+      "roundStartedAt": "2026-12-08T00:02:27Z",
+      "nextRoundStartedAt": "2026-12-08T06:12:38Z",
+      "revisionEditedAt": "2026-12-08T03:25:47Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "User-Facing Documentation",
+        "status": "warning",
+        "explanation": "Summary: The user's guide now documents the new localization behaviour. The PR still lacks the n+1 migration document that the check requires for the behaviour change. Evidence gathered: - The current checkout is at commit 4859617. It is a shallow clone, so I could not compute a base diff against `main`. I assessed the current tree and the PR records. - `docs/users-guide.md` lines 304–316 contain a \"Localization\" section under \"Rust library consumers\". It states that `Localizer::new()` loads only `en-GB`. It states that `Localizer::default()` is now equivalent to `Localizer::with_shipped_catalogs()`. It explains exact-after-lowercase matching, the `fr-CA` fallback, and `Catalog::shipped_tags()` and `Catalog::for_locale()`. It also links to the translator guide. - `src/i18n/catalog/localizer.rs` line 207 confirms `impl Default for Localizer { fn default() -&gt; Self { Self::with_shipped_catalogs() } }`. The users' guide text matches the code. - `CHANGELOG.md` (Unreleased, Changed) labels the change as \"**Behaviour change:**\". It tells consumers that relied on source-only defaults to call `Localizer::new()`. It links to the users' guide section. - No migration document exists for this change. `docs/` contains only `rstest-bdd-v0-5-0-migration-guide.md` and `rstest-bdd-v0-6-0-migration-guide.md`. Neither concerns Gauss. The PR diff does not add one. - The check requires that breaking changes and new functionality be signposted in an n+1 migration document. The version is `0.1.0` in `Cargo.toml`, so the n+1 document for a pre-1.0 minor release is the next minor version. The repository's `docs/documentation-style-guide.md` (lines 93–101 and 186–191) also requires one migration guide per release that changes observable behaviour. `AGENTS.md` (lines 52–55) requires migration guidance for compatibility changes. - The `Localizer::default()` change alters observable behaviour for library consumers. The CHANGELOG and the users' guide both tell those consumers to take action. The migration guidance therefore belongs in a migration document, not only in the CHANGELOG or users' guide. Checks that passed: - User-facing library behaviour is documented in `docs/users-guide.md`. - The UI exposes no locale picker, so no end-user UI behaviour changed. The README does not need localization minutia. - The translated catalogues are UI strings, not documentation. The multi-language sync rule does not apply to them. Previous failure: the earlier FAIL has no recorded detail. The users' guide gap is resolved in the current tree. The migration document gap is not resolved, so the failure stands for this run.",
+        "resolution": "Add an n+1 migration document for the next minor release. Name it by the repository convention, for example `docs/v0-2-0-migration-guide.md`, following `docs/documentation-style-guide.md`. It must cover exactly one step, from the current release to the next one. The document must signpost these changes: - `Localizer::default()` now loads the shipped catalogues. It matches `Localizer::with_shipped_catalogs()`. - `Localizer::new()` remains source-only. Consumers that need source-only lookup must call it explicitly. - Locale lookup is exact after lowercasing. `fr-CA` falls back to `en-GB`. - The 34 new shipped catalogues, including `gd` and `cy`, are new functionality. Link the new document from `docs/users-guide.md` (Localization section) and from the `CHANGELOG.md` Unreleased entry. Then run the check again. ~~~text Add docs/v0-2-0-migration-guide.md (or the name the repository convention gives the next minor release). Cover the Localizer::default() behaviour change, Localizer::new() as the source-only path, exact-after-lowercase locale matching with the fr-CA fallback, and the new shipped catalogues. Link it from docs/users-guide.md and CHANGELOG.md. ~~~"
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Add localization catalogues and translator guides (6.4.2)\" matches the main change. The PR adds compile-time catalogues for 34 locales, a shipped-locale registry and lookup API, and style, glossary and translator guides. The title's roadmap reference (6.4.2) is a fitting number only if the PR description or execplan references that roadmap item, which the objectives do not confirm. No issue is closed by the PR, so no issue number is required. The title uses the en-GB spelling convention, but the requirements do not mandate a specific casing or prefix.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description matches the changeset. It explains the localisation documentation set, the 34 machine-drafted locale catalogues, the shipped-locale registry and lookup API, and the Markdown-only spelling masks. It also lists validation runs and review notes that relate to the files changed.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "## Testing (Overall): PASS The checkout is at PR head 4859617 for leynos/gauss PR `#338`, targeting `main`. Local history is shallow, so I compared the PR-touched files against their current contents rather than a diff. The new behaviour is covered by tests that would fail for the plausible wrong implementations. **Rust locale contract (`src/i18n/catalog/locales/tests.rs`, compiled via `#[cfg(test)] mod tests;`):** - `shipped_catalogues_match_the_expected_tags` and `public_shipped_tags_match_the_registry` compare the registry and `Catalog::shipped_tags()` against an independent oracle list. - `every_shipped_catalogue_matches_the_source_key_set` checks for duplicate keys and exact equality with the en-GB source keys across all 34 catalogues. - `every_shipped_catalogue_preserves_source_placeholders` compares placeholder sets for every key. The malformed-brace cases are tested directly in `placeholders_reject_incomplete_brace_syntax`, which covers `{tool`, `tool}`, `{}` and nested placeholders. This addresses the review concern that `{tool` would pass. - `default_localizer_includes_shipped_catalogues` and `shipped_localizer_resolves_a_translated_locale` check Welsh lookup. A `Localizer::default()` that stayed source-only would fail, as would a `fr-CA` lookup that did not fall back to en-GB. - Proptests check ASCII case-insensitive lookup and fallback for unshipped region and script variants (`fr-XX`, `zh-Hant-XX`). **Spelling-exception contract (`scripts/tests/test_localization_spelling_exceptions.py`):** - Each quoted literal and API span is checked against the exact `markdown_only` masks in `typos.local.toml`. - Each token is checked in English prose and beside a typo, and the real gate is run on those inputs. - `test_text_appended_inside_an_api_code_span_is_not_masked` and the Hypothesis boundary test would fail on the wildcard `[^`]+` suffix the review flagged. The current `typos.local.toml` uses exact spellings only. - `test_the_generated_configuration_confines_masks_to_markdown` checks that masks do not leak into the global ignore set. - The Makefile wires the new file into `spelling-exceptions-test`, which `make test` runs. **Prior FAIL disposition:** The standing failure text is unavailable. The review-raised gaps (malformed-brace acceptance, unbounded API-span masks) now have negative tests in the current tree, so the concern is addressed. **Non-blocking observations:** - `Catalog::for_locale` is checked for each tag only by `is_some()` (display-case resolution). Only the `gd` draw label checks content. A mis-mapping between two other tags would pass. This is a plausible but unlikely regression. - No test asserts that `Localizer::new()` stays source-only. The docs state this, but the PR does not change `new()`. - Translation wording is not tested beyond key and placeholder parity and the draw label. Review comments on wording (for example, `Интернет` and `Neueres`) show that semantic errors are not caught by tests. The check does not require semantic tests for catalogue data. - Gate tests call `pytest.skip` when `uv` or `git` is missing. CI provides both, so this does not weaken the gate there. Prior failure addressed: The prior failure details are unavailable. The current tree contains negative tests for the review-raised gaps: placeholders_reject_incomplete_brace_syntax (src/i18n/catalog/locales/tests.rs) rejects '{tool' and similar malformed braces. test_text_appended_inside_an_api_code_span_is_not_masked and the Hypothesis boundary test (scripts/tests/test_localization_spelling_exceptions.py) reject text...",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The Developer documentation check passes for PR `#338` (leynos/gauss, head 4859617, base main 41a7ff0). I compared the head against origin/main. Evidence: - docs/developers-guide.md now documents the new i18n boundary: the compile-time locale tables, the private SHIPPED registry, Catalog::shipped_tags, Localizer::with_shipped_catalogs, the test oracle in locales/tests.rs, and the steps for adding a locale (update the module, registry, oracle and glossary together, then see the translators guide). - The same guide documents the tooling change: make spelling-exceptions-test now runs the localization spelling module as well as the general one. It also documents the markdown_only masks in typos.local.toml and the network requirement for the builder gate. - docs/gauss-architecture-design.md §12 (+22 lines) describes the catalogue registry, Catalog::for_locale, Localizer::default using the shipped constructor, Localizer::new remaining source-only, and the exact-match locale policy with no aliases (fr-CA falls back to en-GB). - Roadmap items 2.5.3 and 6.4.2 are not ticked. The PR adds notes that the translations are machine-drafted and await native-speaker review, so no completed item is left unticked. - No new execplan is added. Existing execplans are historical and were not changed. - The docs are English only (no parallel locale copies), so the locale sync rule does not apply. Minor gaps (not failure conditions): developers-guide.md does not name Catalog::for_locale, and does not state that Localizer::default now includes the shipped catalogues. Both are covered in the architecture design document and the translators guide. The new scripts/spelling_exception_support.py helper and its skip behaviour are not described in the developer guide. These gaps do not breach the check's stated requirements. The previous FAIL had no recorded details. The current tree contains the documentation updates listed above, so I dispose of it as addressed. Prior failure addressed: The previous run's details are unavailable. The current head (4859617 vs main 41a7ff0) adds the developer-guide i18n section (registry, shipped_tags, with_shipped_catalogs, add-a-locale steps), the spelling-exceptions tooling and markdown_only documentation, and the architecture design section 12 update. Roadmap items 2.5.3 and 6.4.2 are annotated and left unticked. No new execplan is added.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check requires every module to carry a docstring that explains its purpose, utility and function, and to state its relationship to other components where that is not obvious. Evidence gathered: - All 34 locale catalogue modules in `src/i18n/catalog/locales/` open with a `//!` module doc. Each one names its locale and states that the catalogue is machine-drafted from the en-GB source and awaits native-speaker review. Each also points to `docs/localization-glossary.md` and `docs/translators-guide.md`. This covers purpose and relationship to the glossary and guide. - `src/i18n/catalog/locales/mod.rs` has a fuller `//!` block. It explains that the catalogues are compile-time Rust data, that they follow the keyed-catalogue decision, and that they store a complete translation of `Catalog::default_en_gb`. This states the relationship to the catalogue API. - `src/i18n/catalog/locales/tests.rs` opens with a `//!` doc. It names the contract the tests enforce and the document that defines it. - Every `.rs` file under `src/i18n/catalog` has a `//!` doc. - `scripts/spelling_exception_support.py` has a module docstring. It states the shared purpose (reading `typos.local.toml`, scanning Markdown, running the pinned gate) and why the code is shared. - `scripts/tests/test_localization_spelling_exceptions.py` and `scripts/tests/test_spelling_exceptions.py` have docstrings. They state what each module guards and how the two relate. - Every Python file under `scripts/` has a docstring or shebang line. Limitations: the repository history holds a single commit, so I could not diff against the base. I therefore assessed the current tree, which contains the files the summary lists as added. Two docs are brief. The per-locale files do not spell out their `SHIPPED` registry link in their own docstrings. The `mod.rs` doc covers that link, so this does not breach the check.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "**Summary:** The PR's tests meet the Testing (Unit and Behavioural) criterion. The unit tests check meaningful local behaviour, edge cases, a negative error path and invariants. The tests drive the public library boundary rather than private seams. The change does not alter any externally observable UI workflow, so no new end-to-end test is strictly required. **Evidence gathered (checkout at HEAD 4859617; the base diff was unavailable, so I relied on the files present at HEAD and the PR metadata):** - `src/i18n/catalog/locales/tests.rs` contains the new contract tests: - `shipped_catalogues_match_the_expected_tags` and `public_shipped_tags_match_the_registry` check tags against an independent oracle. - `every_shipped_catalogue_matches_the_source_key_set` and `every_shipped_catalogue_preserves_source_placeholders` check invariants across all shipped catalogues. - `placeholders_reject_incomplete_brace_syntax` (lines 122–148) is a negative test. It rejects `{tool`, `tool}`, `{}` and nested placeholders, and it keeps reordered valid placeholders accepted. This addresses the prior review finding on incomplete brace syntax. - `catalogue_for_locale_returns_none_for_the_source_locale`, `shipped_localizer_falls_back_for_a_region_variant` and `default_localizer_includes_shipped_catalogues` (lines 243–262) cover the `Localizer::default()` change and the `fr-CA` fallback through the public API. - Proptest cases cover ASCII case-insensitive lookup and fallback for unshipped region and script variants (lines 282–320). - `scripts/tests/test_localization_spelling_exceptions.py` contains parametrised tests, negative cases (unrelated prose and appended text must stay visible), Hypothesis property tests, and gate tests that run the spelling gate in a scratch repository. - `tests/features/gpui_i18n_status.feature` and `tests/gpui_i18n_module.rs` already cover Phase 0 shell locale behaviour, including fallback, through the behavioural boundary. - The PR reports passing `make test` (1,485 nextest tests) and `make spelling-exceptions-test` (116 tests). **Gaps (not explicit failure conditions):** - No behavioural test drives the shell through `Localizer::default()` with a shipped non-English catalogue. The shell defaults to `en-GB` and has no locale picker, so the user-visible impact is currently nil. - Most catalogue checks verify keys and placeholders, not translation quality. The PR states that review is pending, and this criterion does not require quality review. **Conclusion:** No explicit failure condition in the configured check applies. The unit tests cover meaningful behaviour, edge cases, error paths and invariants. The behavioural surface is exercised at the public API boundary, and the observable shell behaviour is covered by existing tests.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check asks for property-based tests when a change adds an invariant over many inputs, states, orderings or transitions. The PR adds several such invariants, and each has a property-based test in the current tree: - **Locale lookup ignores ASCII case** (`src/i18n/catalog/locales/tests.rs`, `proptest!` block, lines 279-298): generated case permutations of every shipped tag must resolve to the same catalogue. - **Unshipped region and script variants fall back to en-GB** (same block, lines 300-320): generated two-letter regions and script regions are checked against the en-GB fallback. - **Markdown mask covers only the quoted literal** (`scripts/tests/test_localization_spelling_exceptions.py`, lines 239-262): a Hypothesis `@given` over arbitrary prefix and suffix text checks that a mask covers the literal and does not extend left or right. - **Migration exceptions and near-misses** (`scripts/tests/test_spelling_exceptions.py`, lines 201-240): Hypothesis `st.data()` tests cover generated whitespace. The brace validator (`validate_braces` and `placeholders`, `tests.rs` lines 27-58) is the one invariant over arbitrary strings that uses only a parameterized table (`placeholders_reject_incomplete_brace_syntax`, lines 122-148). That table covers a reordered valid case and four malformed cases: an unclosed brace, an unopened brace, an empty name, and nesting. A reader can audit the table and the ten-line state machine. The check keeps parameterized tests in this situation. Adding a Hypothesis or proptest case for `validate_braces` would still strengthen the test, but the gap does not meet the explicit condition for FAIL. The previous FAIL explanation is unavailable. I cannot confirm its specific claims. The current tree contains the property tests above for the lookup, fallback and mask invariants. I therefore treat the earlier concern as addressed, with the caveat that I could not read its original claims. Prior failure addressed: The previous FAIL explanation is unavailable, so its exact claims are unknown. The current tree has property tests for the invariants this PR introduces: proptest for case-insensitive locale lookup and en-GB fallback (src/i18n/catalog/locales/tests.rs:279-320) and Hypothesis for mask span coverage (scripts/tests/test_localization_spelling_exceptions.py:239-262). Brace-validation negatives are c...",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check applies to compile-time behaviour and to text, structured, multi-variant or UI-adjacent output. The PR does not add compile-time behaviour that needs a trybuild test. Evidence: - The diff from base 41a7ff0 to HEAD 4859617 contains no changes to macros, build scripts, compile-fail fixtures, `.stderr` files, `tests/ui`, or trybuild harnesses. The existing trybuild tests (`tests/localizer_api.rs`, `crates/gauss-test-macros/tests/fixture_lint_attribute.rs`, `crates/test_support/tests/scenario_state_macro_ui.rs`) are unchanged. - The new Rust code is static data. `src/i18n/catalog/locales/mod.rs` declares `pub(super) const SHIPPED`, a slice of tag and message pairs. The 34 locale modules each hold a `MESSAGES` slice. No `const fn`, `static_assert`, `compile_error`, or `macro_rules` appears in the added source. Snapshot assessment: - The catalogues are UI-adjacent text. Snapshot tests are recommended only where appropriate. The PR does not use snapshots. It uses semantic assertions in `src/i18n/catalog/locales/tests.rs`: exact expected shipped tags, source key-set equality, placeholder preservation, brace-pair rejection, lookup and fallback behaviour, and proptest coverage of display-case tag resolution. - Snapshotting 34 machine-drafted translations would bless draft wording and churn on every edit. The chosen assertions are focused and reviewable. This is consistent with the check's preference for small semantic assertions. - No nondeterministic fields, timestamps, or secrets appear in the output under test. No redaction gap is introduced. No failure condition in the custom check is met.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "**Summary:** The changes keep the query, fallibility, dependency and responsibility boundaries that the Unit Architecture check requires. No explicit failure condition is introduced. Three advisory points remain. None of them meets a failure condition. **Evidence reviewed (checkout at PR head 4859617):** - **Query paths are pure.** `Localizer::lookup` (`src/i18n/catalog/localizer.rs`) reads an in-memory `HashMap`. `Catalog::get`, `Catalog::for_locale` and `Catalog::shipped_tags` read compile-time `&amp;'static` tables from `locales::SHIPPED`. A search of `src/i18n` found no clock, file system, environment, network or process access. - **Fallibility is explicit.** `lookup` returns `Result&lt;String, I18nError&gt;` and documents `MessageNotFound` and `UnsupportedLocale`. `for_locale` returns `Option`, and absence means no shipped catalogue. Only compile-time data is read, so no environmental failure mode exists. - **Dependencies are explicit.** `with_shipped_catalogs` and `Default` take no ambient input. The catalogue data is static. Callers that need a specific set of catalogues use `with_catalogs`. - **Responsibilities are separated.** The locale tables live in per-locale modules. `locales/mod.rs` holds the registry. `catalog/mod.rs` holds the lookup API. `localizer.rs` holds fallback. Tests live in `locales/tests.rs`. - **Spelling-gate test plumbing is isolated.** `scripts/spelling_exception_support.py` owns the overlay parsing, the Markdown discovery and `run_gate`. The test modules import these helpers. The old local copies were removed from `test_spelling_exceptions.py`. `run_gate` runs the pinned gate in a scratch repository, with a timeout and an explicit skip when `uv` or `git` is missing. **Advisory observations (not failures):** 1. `impl Default for Localizer` changed from `Self::new()` (source-only) to `Self::with_shipped_catalogs()`. `Phase0Shell` and two test fixtures call `Localizer::default()`. The behaviour change is documented in the module and method docs, and in the PR description. Its cost, however, is now implicit: every default construction builds 34 catalogues. Add a doc comment to the `Default` impl that states this. 2. Tag-to-catalogue matching exists in two places. `with_shipped_catalogs` keys entries with `Locale::from_language_tag`. `Catalog::for_locale` uses `eq_ignore_ascii_case`. Both reach the same result. Route both through one helper to keep a single matching rule. 3. The locale registry is kept in two places: one `pub(super) mod` line per locale and one `SHIPPED` entry per locale. The tests compare the registry against an independent expected tag list, so drift is caught. No change is needed. **Test coverage:** The locale tests cover the tag list, key sets, placeholder preservation, display-case lookup, the `en-GB` fallback for `fr-CA`, and `Localizer::default()` including the shipped catalogues. The data is pure, so read-only query tests do not apply in the usual sense.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check passes. The PR adds localization data and locale-resolution APIs. It introduces no adapter, transport, persistence, or infrastructure concern into the domain model. Evidence gathered: - The checkout is a shallow, squashed commit (4859617) with no reachable base. A PR-only diff was therefore unavailable. The assessment uses the current `src/i18n` tree and the PR summary. - `src/i18n` contains no filesystem, environment, process, network, serialization, database, HTTP, or async-runtime usage. A search for `std::fs`, `std::env`, `std::process`, `std::net`, `std::io`, `serde`, `sqlx`, `http`, `tokio`, and `Command::new` returned no matches. - The shipped catalogues are compile-time Rust tables (`src/i18n/catalog/locales/*.rs`). `SHIPPED` in `locales/mod.rs` is a static registry. The module docs state that this follows the keyed-catalogue decision in the architecture design. The data is embedded, so no file or environment lookup occurs at runtime. - `Catalog::from_entries` is `pub(crate)`. `Catalog::for_locale` and `Catalog::shipped_tags` use only the in-crate registry and `Locale`. - `Localizer::with_shipped_catalogs` builds the domain service from that registry. It returns the domain error `I18nError`, and the lookup policy stays in `Localizer::lookup`. - `impl Default for Localizer` now delegates to `with_shipped_catalogs`. This changes a default, but it stays within the domain service. The only consumers are UI-layer composition points (`src/ui/phase0_shell/mod.rs:311` and test helpers), which already construct the localizer. The domain code does not depend on those consumers. - The command, repository, and authorization criteria do not apply. The PR adds no command units, persistence, or uniqueness or authorization claims. Residual concern, not a failure condition: embedding translation data in `src/i18n` places bulk data in the domain module. The criteria do not forbid this. The data does not carry adapter mechanics, and the project records the decision.",
+        "resolution": "None required for this check."
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "Summary: the Observability check does not apply in a way that fails this pull request. The change adds compile-time, in-memory localisation catalogues, a locale registry, lookup APIs, documentation, tests and spelling-exception tooling. Evidence: - A search of `src/i18n` found no `tracing`, `log` macros, metrics, span or counter usage. The only hits came from the word \"catalog::\", which matched the pattern. There is no real logging or metrics code. - A search of `src/i18n` found no `std::fs`, `std::net`, `tokio`, `thread::` or `reqwest` usage. The new catalogues do not perform I/O, network calls, retries or queueing. - `src/i18n/catalog/localizer.rs` outline (HEAD `4859617`): `Localizer::with_shipped_catalogs` and `impl Default for Localizer` build in-memory `HashMap`s from the `SHIPPED` table. `Localizer::lookup` already returns `Result&lt;String, I18nError&gt;`, so the failure path is an existing return value, not a new failure mode. - The PR description and summaries describe no change to throughput, latency, error rates, queue depth, retry behaviour, cache behaviour or resource use in production. The only runtime-visible change is that `Localizer::default()` now loads 34 shipped catalogues in memory. - The Makefile, Python spelling-gate and test changes run only in development and CI. They are not production operations. Conclusion: the change adds no new operational failure mode, no external boundary and no state transition that needs logs, metrics, traces or alerts. No observability gap is introduced under the stated criteria. Limitation: I read the code through targeted searches and an outline. I did not inspect every generated catalogue file line by line. That does not affect this criterion, because the catalogues are static string tables.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

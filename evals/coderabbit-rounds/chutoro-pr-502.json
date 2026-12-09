@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/chutoro",
+  "pr": 502,
+  "url": "https://github.com/leynos/chutoro/pull/502",
+  "title": "Document Whitaker lint and install flow (#163)",
+  "round": {
+    "number": 1,
+    "base": "b73b35b6d2663c90b673355ea385ee5c8db55cfa",
+    "head": "c91e3b539ca4fec4fbe951adcf39ba9414a49a2a",
+    "coderabbitRecordedBase": "b73b35b6d2663c90b673355ea385ee5c8db55cfa",
+    "changedFiles": 2,
+    "shortstat": "2 files changed, 79 insertions(+), 38 deletions(-)",
+    "fileKinds": {
+      "docs": 2
+    },
+    "sizeTier": "small",
+    "toolchain": "docs",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-502-base",
+      "head": "refs/tags/dakar-eval/pr-502-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6205367321,
+      "url": "https://github.com/leynos/chutoro/pull/502#pullrequestreview-6205367321",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-12-05T19:06:23Z",
+      "commit": "c91e3b539ca4fec4fbe951adcf39ba9414a49a2a"
+    },
+    "findings": [
+      {
+        "id": 4812843234,
+        "url": "https://github.com/leynos/chutoro/pull/502#discussion_r4812843234",
+        "path": "docs/developers-guide.md",
+        "startLine": 1374,
+        "line": 1375,
+        "severity": "minor",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Qualify the installer-order contract"
+      }
+    ],
+    "summaryComment": {
+      "id": 7443014928,
+      "url": "https://github.com/leynos/chutoro/pull/502#issuecomment-7443014928",
+      "roundStartedAt": "2026-12-05T18:54:12Z",
+      "nextRoundStartedAt": "2026-12-06T00:08:08Z",
+      "revisionEditedAt": "2026-12-05T19:14:00Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title names the main change: documenting the Whitaker lint and install flow in the developers' guide. It also cites issue `#163`, which the description closes. The title does not meet the reference rules in full, because the PR is a fix for an issue but is already referenced as (`#163`), so the title satisfies the issue-reference requirement.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose of the change. It lists the guide updates, the CI and local install policy split, the pinned shared-action commit, the dylint.toml exclusions section and the AGENTS.md cross-reference. It also links issue `#163` and explains why no new contract tests were added.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Directly linked issue `#163` asks for documentation. Its acceptance criterion is that the developers guide documents the Whitaker lint and install workflow consistently with AGENTS.md. Its required items are non-coding: a guide section covering `make lint-clippy`, `make lint-whitaker`, the installation route, and the root `dylint.toml` exclusions, plus syncing design notes. The rescope asks the PR to decide whether contract tests are wanted. The PR decides not to add tests and cites the existing `tool_install_test.py` and `whitaker_isolation_test.py`. I did not read those test files, so I accept that decision on the PR's stated rationale. The `dylint.toml` at head matches the exclusion facts the PR describes. It lists `excluded_paths` including the Kani manifest reader, and it separates the gate binaries from their integration-test crates in `excluded_crates`. The developers guide was truncated at the Whitaker section, so I could not verify its wording directly. The PR summary and AGENTS.md cross-reference cover the rest of the requirement. No coding requirement remains unmet on the evidence available.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "The PR changes are documentation and cross-reference work: `docs/developers-guide.md`, a cross-reference in `AGENTS.md`, and the exclusion rationale for `dylint.toml`. The PR summary states that no code or test files are added. Each change serves the documentation objective of `#163`. The `dylint.toml` content at head is exclusion configuration with rationale comments, which the guide documents. The guide's Whitaker section was truncated, so I did not verify each sentence against the source. I found no unrelated change.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "The \"Testing (Overall)\" check applies to new functionality or behavioural changes. This pull request (`#502`, leynos/chutoro) changes only documentation. The committed range `refs/coderabbit/pre-merge-check/base..head` modifies two files: `AGENTS.md` (+4/-1 per the summary) and `docs/developers-guide.md` (about +75/-37). No source code, build configuration, workflow or test files change, so no runtime behaviour changes. The check is therefore inapplicable, and the absence of new tests does not breach it. The author's reason for adding no tests (existing `tool_install_test.py` and `whitaker_isolation_test.py` cover the workflow contracts) is not a policy requirement here. I did not verify those existing tests. This does not affect the verdict, because the check does not require tests for documentation edits. Provider-reported PR author: `leynos` (verified).",
+        "resolution": "None required."
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "Summary: The check does not apply to this pull request, so it passes. Evidence: - The changed-file inventory for the reviewed range (refs/coderabbit/pre-merge-check/base to head) lists only two modified files: `AGENTS.md` and `docs/developers-guide.md`. No code, workflow, configuration or other non-documentation file changes. - The provider-reported primary PR is leynos/chutoro `#502`, targeting `main`, authored by `leynos`. - The PR documents contributor and CI tooling: the Whitaker CI installation route, the optional local wrapper route for contributors, `make lint-clippy` and `make lint-whitaker`, and the `dylint.toml` exclusion policy. The PR describes these as the existing developer workflow, so it introduces no new or changed user-facing functionality or behaviour for end users or API consumers. - The PR changes no migration-relevant behaviour, so no `docs/migration-notes.md` entry is required by this check. - `docs/users-guide.md` exists. The check requires it only when user-facing functionality or behaviour changes, which this PR does not do. The developer guide is the correct audience for this material. The check does not require a users-guide entry for it.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check passes. The pull request changes only two files, `AGENTS.md` (+5/-2) and `docs/developers-guide.md`. It adds no code, build changes, new APIs or architectural changes, and no new execplan or ADR. The check requires that tooling and build requirements be documented in `docs/developers-guide.md`. This PR does that for the Whitaker lint and install flow: - The guide has a \"Whitaker lint suite\" section (line 1290) covering `make lint-clippy`, `make lint-whitaker`, the CI and local installation routes, and the commit-pinned shared action (`46fdc6895e463f3b4eb6f015cdb983ba4b4e705f`). - It adds a \"`dylint.toml` exclusions\" subsection (line 1388) that separates module-scoped `excluded_paths` from whole-crate `excluded_crates`, and lists the rationale-comment policy. - `AGENTS.md` now cross-references the guide, and the guide links back to `AGENTS.md`. The documented policy (agents and tooling must not install or modify Whitaker) predates this branch in `AGENTS.md`. The PR records that existing policy and does not introduce a new architectural decision. No ADR or design-document update is therefore required by this change. No roadmap item or execplan is touched by the PR, so those sub-criteria do not apply. The linked issue `#163` asks for the same developer-guide coverage, and the diff delivers it. Limitation: I did not verify the secondary anchor `#workspace-lint-and-check-cfg-policy`. It does not affect the check's criteria.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request. The changed-file inventory for the reviewed range (refs/coderabbit/pre-merge-check/base to refs/coderabbit/pre-merge-check/head) lists only two modified files: `AGENTS.md` and `docs/developers-guide.md`. Neither is a module. The pull request adds no Rust, Python or other source modules, so no module-level docstring requirement is triggered. The `dylint.toml` file named in the linked issue is not changed in this range. Evidence: the `git diff --name-status` output for the review range. Verdict: PASS, because the check is not applicable. Do not treat this as a review of the documentation content itself.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The check is not applicable. The reviewed range changes only two Markdown files: `AGENTS.md` (5 lines) and `docs/developers-guide.md` (112 lines). The diff touches no source code, tests, CI workflows, Makefile, `dylint.toml` or CLI behaviour, as shown by `git diff --name-status` on the review base and head refs. The change alters no executable or externally observable behaviour, so no new unit or behavioural tests are required by the check. The PR description states that no contract tests were added, because `tool_install_test.py` and `whitaker_isolation_test.py` already cover the install ordering, pin agreement and `RUSTFLAGS` boundary. I did not open those files, so that coverage claim is unverified. It does not affect this verdict, because the check does not require tests for a documentation-only change. Scope note for the reviewer: if a later change in this PR touches workflows, installer behaviour or lint configuration, re-run this check against that change.",
+        "resolution": "None required."
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check is not triggered by this pull request. The changed-file inventory for the reviewed range (refs/coderabbit/pre-merge-check/base..head) lists only two files, both Markdown: `AGENTS.md` (+3/-1, a cross-reference) and `docs/developers-guide.md` (documentation of the Whitaker CI and local install routes, the pinned shared-action commit `46fdc6895e463f3b4eb6f015cdb983ba4b4e705f`, and the `dylint.toml` `excluded_paths`/`excluded_crates` policy). No source, test, or configuration code changes are present. The check asks for property-based tests or bounded proofs when a change introduces an invariant over many inputs, states, orderings, or transitions, and for proofs when it introduces lemmas or proof assumptions. The documented workflow ordering (install Whitaker before `make lint`) and the single-pin agreement are existing invariants. The PR states that `tests/workflow_contracts/tool_install_test.py` and `tests/workflow_contracts/whitaker_isolation_test.py` already enforce them. Describing them does not add a new invariant or a new proof assumption. The PR's decision not to add contract tests therefore does not fall under this check's failure conditions. Primary PR identity: leynos/chutoro PR `#502`, author leynos. This does not affect the verdict.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. The changed-file inventory contains two Markdown files only: `AGENTS.md` and `docs/developers-guide.md` (79 insertions, 38 deletions). No Rust or TypeScript source, trybuild UI test, compile-time fixture, snapshot file, or structured output changed. The pull request therefore introduces no compile-time behaviour and no text-based or UI-adjacent output that needs a snapshot test. The contributor states that no contract tests were added. The existing `tool_install_test.py` and `whitaker_isolation_test.py` cover the workflow contracts. Those tests fall outside this check's scope, which concerns compile-time and UI output, so their absence does not cause a failure here.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The check is inapplicable. PR `#502` (leynos/chutoro, author leynos, head issue-163-document-whitaker-lint-install-flow-in-developers-guide) changes only two Markdown files: `AGENTS.md` (+4/-1, a cross-reference link to the developers' guide) and `docs/developers-guide.md` (about 112 lines changed). The changed-file inventory from `git diff --name-status refs/coderabbit/pre-merge-check/base refs/coderabbit/pre-merge-check/head` lists no Rust, Python, Makefile, workflow or `dylint.toml` changes. The check governs code units: queries, commands, fallible operations, dependency injection, responsibilities and tests. Documentation edits introduce no new units, dependencies, side-effects, or test boundaries, so none of the explicit failure conditions can be triggered.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. The changed-file inventory for the reviewed range (refs/coderabbit/pre-merge-check/base to head) lists only two modified files: `AGENTS.md` and `docs/developers-guide.md`. Both are Markdown documentation. The pull request adds no source code, domain model, adapter, repository, command, or persistence logic. It therefore introduces no domain-to-infrastructure coupling and no command that claims an invariant it does not enforce. The pull request documents the Whitaker lint and install flow. The contributor description states that no contract tests were added, and the objectives describe documentation-only changes. The check's criteria concern code structure and boundaries, so nothing in this documentation change can trigger a failure condition.",
+        "resolution": "None required. Re-run this check if the pull request later adds source code, such as the `dylint.toml` or Makefile changes that the summary mentions as contextual. Those files are not part of the current diff."
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check is not applicable to this pull request. The changed-file inventory for the reviewed range (refs/coderabbit/pre-merge-check/base to refs/coderabbit/pre-merge-check/head) lists two modified files: `AGENTS.md` and `docs/developers-guide.md`. Both are Markdown documentation. The pull request changes no executable code, workflow, Makefile target, lint configuration or runtime path, so it neither introduces nor alters operational behaviour. No logging, metrics, tracing or alerting changes exist to assess. The documentation does describe CI and local Whitaker installation routes, `make lint-clippy` and `make lint-whitaker`, and `dylint.toml` exclusions. Describing existing tooling does not add an operational failure mode, so the check's requirements do not apply.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

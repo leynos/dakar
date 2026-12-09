@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/ortho-config",
+  "pr": 673,
+  "url": "https://github.com/leynos/ortho-config/pull/673",
+  "title": "Repin install-whitaker to the 0.2.12 revision",
+  "round": {
+    "number": 1,
+    "base": "611e9355151b94bc43622b4097341e4777b52329",
+    "head": "c7d49f1ae164a5b5b64c68c67122c757b246d09c",
+    "coderabbitRecordedBase": "611e9355151b94bc43622b4097341e4777b52329",
+    "changedFiles": 1,
+    "shortstat": "1 file changed, 1 insertion(+), 1 deletion(-)",
+    "fileKinds": {
+      "config": 1
+    },
+    "sizeTier": "tiny",
+    "toolchain": "config",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-673-base",
+      "head": "refs/tags/dakar-eval/pr-673-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5875258926,
+      "url": "https://github.com/leynos/ortho-config/pull/673#pullrequestreview-5875258926",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-12T13:29:17Z",
+      "commit": "c7d49f1ae164a5b5b64c68c67122c757b246d09c"
+    },
+    "findings": [
+      {
+        "id": 4551055213,
+        "url": "https://github.com/leynos/ortho-config/pull/673#discussion_r4551055213",
+        "path": ".github/workflows/ci.yml",
+        "startLine": null,
+        "line": 221,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Resolve the install-whitaker pin mismatch in the shared-actions sweep"
+      }
+    ],
+    "summaryComment": {
+      "id": 6824878077,
+      "url": "https://github.com/leynos/ortho-config/pull/673#issuecomment-6824878077",
+      "roundStartedAt": "2026-11-12T13:26:09Z",
+      "nextRoundStartedAt": null,
+      "revisionEditedAt": "2026-11-12T15:29:37Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Repin install-whitaker to the 0.2.12 revision\" matches the changeset, which repins the install-whitaker action in the Linux-only Whitaker installation step of ci.yml to a new revision. It is specific and describes the main change. It does not follow the roadmap or issue referencing conventions, but neither applies here because the description cites shared-actions PRs rather than a roadmap item or a GitHub issue in this repository.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states that the workflow pin for leynos/shared-actions/.github/actions/install-whitaker moves to 0eabb6bc07148981de5da395e30cd78d83f5c7c2. It names the related shared-actions PRs `#672` and `#673` and notes that the change is pin-only. This matches the one-line change in ci.yml.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

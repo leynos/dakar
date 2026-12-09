@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/rentaneko",
+  "pr": 180,
+  "url": "https://github.com/leynos/rentaneko/pull/180",
+  "title": "Disable the Cranelift development default",
+  "round": {
+    "number": 1,
+    "base": "20697ed9dec032902bb10293e4b8416d020821aa",
+    "head": "ef515d2a202b2339db7a447b1259ec0fb8ae710d",
+    "coderabbitRecordedBase": "20697ed9dec032902bb10293e4b8416d020821aa",
+    "changedFiles": 4,
+    "shortstat": "4 files changed, 19 insertions(+), 12 deletions(-)",
+    "fileKinds": {
+      "config": 1,
+      "docs": 2,
+      "other": 1
+    },
+    "sizeTier": "small",
+    "toolchain": "docs",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-180-base",
+      "head": "refs/tags/dakar-eval/pr-180-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5904450248,
+      "url": "https://github.com/leynos/rentaneko/pull/180#pullrequestreview-5904450248",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-14T13:04:56Z",
+      "commit": "ef515d2a202b2339db7a447b1259ec0fb8ae710d"
+    },
+    "findings": [
+      {
+        "id": 4573597942,
+        "url": "https://github.com/leynos/rentaneko/pull/180#discussion_r4573597942",
+        "path": "docs/developers-guide.md",
+        "startLine": 193,
+        "line": 194,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Pin the test-profile backend in the coverage recipe"
+      }
+    ],
+    "summaryComment": {
+      "id": 6877622107,
+      "url": "https://github.com/leynos/rentaneko/pull/180#issuecomment-6877622107",
+      "roundStartedAt": "2026-11-14T13:00:40Z",
+      "nextRoundStartedAt": "2026-11-14T13:40:56Z",
+      "revisionEditedAt": "2026-11-14T13:35:54Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The pull request changes the default development codegen backend. In `.cargo/config.toml`, the `[profile.dev] codegen-backend = \"cranelift\"` setting is commented out (diff hunk at line 19 onwards). Every development build therefore selects LLVM by default. This is a behavioural change, so the Testing (Overall) criterion applies. The pull request adds no tests. The diff touches only `.cargo/config.toml`, `Makefile`, `docs/developers-guide.md` and `docs/users-guide.md`. The Makefile change is comment-only. The existing tests do not guard the new default: - `tests/build_standard/whitaker_footprint.rs` (lines 363–399) checks `profile.dev` `incremental` and `debug` in `Cargo.toml`, and `[unstable] embed-metadata` in `.cargo/config.toml`. It does not check `profile.dev.codegen-backend`. - The `CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm` assertions in `whitaker_footprint.rs` (around lines 153–154) and `workflow_steps.rs` (lines 69–82) cover the Whitaker and coverage command lines. Those lines were not changed by this pull request, and they do not check the config default. - A grep of `tests/` finds no reference to `codegen-backend` or to the Cranelift default. The most plausible incorrect change is to restore `[profile.dev] codegen-backend = \"cranelift\"`. No test would fail for that change. The reported `make` gate passes without such a test. The exemption for third-party tools does not apply here. The default backend is local repository configuration that describes repository-specific behaviour, which the exemption expressly covers.",
+        "resolution": "Add a substantive contract test that fails when the development default backend is not LLVM. Place it beside the existing configuration checks, for example in `tests/build_standard/whitaker_footprint.rs` or `tests/build_standard_contract.rs`. The test must: - Parse `.cargo/config.toml` with the existing `toml` and `cap_std` pattern. - Assert that `profile.dev.codegen-backend` is absent, or is not `\"cranelift\"`. - Assert that the uncommented opt-in route is not active by default. Do not use a test that only checks the comment text. Confirm the test fails when the `[profile.dev] codegen-backend = \"cranelift\"` lines are restored. ~~~ In the rentaneko repository, add a Rust contract test that reads `.cargo/config.toml` through the existing cap_std handle pattern used in `tests/build_standard/whitaker_footprint.rs`. Assert that `[profile.dev]` does not set `codegen-backend` to `\"cranelift\"`. Keep the test in the existing build-standard module. Then confirm, by reasoning about the assertion, that restoring the previous Cranelift lines would make it fail. ~~~"
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Disable the Cranelift development default\" matches the main change: the PR removes the estate-wide Cranelift selection from the development profile so LLVM becomes the default backend. It is specific and descriptive. The title requirements call for a roadmap item number or issue number only where the PR references one. The PR description and objectives cite no roadmap item and no GitHub issue, so neither reference is missing. It also does not describe an execplan, so no Plan prefix is needed.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose of the change: disabling the estate-wide Cranelift development-profile selection, making LLVM the default backend while keeping the opt-in route. It also gives the verification steps (full Make gate and cargo build output) and a review date. These details match the changes to .cargo/config.toml, the Makefile, and the developer and user guides.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check applies to new or changed user-facing functionality or behaviour. This PR changes the development profile's codegen backend. The change is in `.cargo/config.toml`, where `[profile.dev] codegen-backend = \"cranelift\"` is commented out (diff `.cargo/config.toml`, +3/-2). Its effect is on contributors who build the repository, not on end users of the tool. The PR still updates the user-facing guide. `docs/users-guide.md` line 20 now reads \"Development builds use LLVM, the default codegen backend.\" (diff `docs/users-guide.md`, +1/-1, under `## Generated Tooling`). The guide therefore reflects the changed default. The opt-in route, inheritance and coverage notes are in `docs/developers-guide.md`, which matches the developer audience. No README change is required, because the change does not alter core functionality. No migration document is required, because the change is not a breaking change or a new user-facing capability. The check passes.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The PR changes build tooling: it comments out the `[profile.dev] codegen-backend = \"cranelift\"` setting in `.cargo/config.toml` and changes the LLVM override in the Makefile's `lint-whitaker` target. The developer's guide is updated in the same PR. Evidence: - `docs/developers-guide.md`, \"Tooling\" section (hunk at line 153 onwards): states that LLVM is the default codegen backend. It gives the opt-in command (`--config 'profile.dev.codegen-backend=\"cranelift\"'`), the rule that Cranelift does not unwind, the inherited `CARGO_PROFILE_*_CODEGEN_BACKEND` route, and the coverage limitation. It also links the decision record (concordat ADR-0004) and the review date of 14 May 2027. - `docs/developers-guide.md`: the coverage and Whitaker paragraphs (around lines 182–207) are updated to match the new behaviour. - `docs/users-guide.md`: the \"Generated Tooling\" text now describes LLVM as the development backend. - `Makefile` (lines 126–134): the comments now describe inherited and opted-in Cranelift selection. Decision recording: the change is estate-wide. The decision is recorded in concordat ADR-0004, which the developer's guide links. The repository's own ADRs (`docs/adrs/adr-0001` and `adr-0002`) cover other topics and have no build-backend decision to amend. The design document and roadmap contain no Cranelift or codegen content that needs updating. The execplan in `docs/execplans/` is pre-existing and historical. I could not read concordat ADR-0004 directly, because that repository is not linked. The check passes on the local record and the link, not on the content of the external ADR. No internal API or architectural boundary changed. The check's requirements for documented tooling or build requirements are met in `docs/developers-guide.md`.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The changed-file inventory (`git diff --name-status refs/coderabbit/pre-merge-check/base refs/coderabbit/pre-merge-check/head`) lists four modified files only: `.cargo/config.toml`, `Makefile`, `docs/developers-guide.md` and `docs/users-guide.md`. The pull request adds, removes and renames no source modules, and it modifies no module source files. The changes concern Cargo profile configuration, Make comments and Markdown documentation, so no module-level docstring requirement is introduced or altered. The PR author is leynos, as reported by the provider record, but the check does not depend on author identity.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "Summary: The check applies to tests. This PR changes no code and adds or changes no test files. Evidence: - The changed-file inventory (`refs/coderabbit/pre-merge-check/base` to `head`) lists four modified files: `.cargo/config.toml`, `Makefile`, `docs/developers-guide.md` and `docs/users-guide.md`. - In `.cargo/config.toml`, the `[profile.dev] codegen-backend = \"cranelift\"` setting is commented out. The diff adds no new executable logic. - In `Makefile`, only comment text in the Whitaker target changes. No recipe changes. - The documentation changes describe LLVM as the default and Cranelift as an opt-in. - No `tests/`, `scripts/tests/` or other test files appear in the diff. - Existing Cranelift-related contract tests (`tests/build_standard/whitaker_footprint.rs`, `tests/build_standard/workflow_steps.rs`) are unchanged by this PR. They still document the LLVM override behaviour. Assessment: The check defines no explicit failure condition for a configuration or documentation-only change. The instruction to add end-to-end tests for externally observable behaviour is guidance. This change alters the default development codegen backend, but the PR does not add a command-line surface, network boundary, persistence or workflow that needs a new test. The author reports a passing full Make gate and a `cargo build -v` run that selects no Cranelift backend. That report is not independent test evidence, but the check does not require it. No unit or behavioural test is missing for a changed code path, because no code path changed. Non-blocking note: Reviewers may still want an explicit contract test that the development profile does not select Cranelift. The existing `tests/build_standard` suite covers the Whitaker and coverage routes, not the dev-profile default itself.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. It introduces no invariant over a range of inputs, states, orderings or transitions. The diff changes four files (`git diff --name-status` against the review base): - `.cargo/config.toml`: the active `[profile.dev] codegen-backend = \"cranelift\"` block is commented out. This is a configuration change. - `Makefile`: comments in the `lint-whitaker` target are reworded. No recipe changes. - `docs/developers-guide.md` and `docs/users-guide.md`: documentation changes that describe LLVM as the default development backend. No executable logic, parser, algorithm or data transformation is added or changed. There is nothing for a property test, bounded model checker or proof to exercise. The check requires a recommendation only when such an invariant is introduced, so no finding applies.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request. The PR changes four files: `.cargo/config.toml` (the `[profile.dev] codegen-backend = \"cranelift\"` setting is commented out), comments in `Makefile` (`lint-whitaker` target), and `docs/developers-guide.md` and `docs/users-guide.md`. The diff contains no Rust or TypeScript source changes, so it adds no new compile-time behaviour that needs a trybuild or equivalent test. It also adds no text-based, structured or UI-adjacent output that needs a snapshot test. The repository has no `trybuild`, `insta` or `compile_fail` usage in the changed files, and none in `*.rs` or `Cargo.toml` files. The codegen backend choice is build configuration. It does not change which programs compile or what compiler diagnostics they produce. The documentation prose changes are not snapshot-tested output. No failure condition in the check applies.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request. It assesses software unit architecture: query and command separation, dependency injection, composability, and single responsibility. The pull request changes no Rust or other source units. The reviewed range (refs/coderabbit/pre-merge-check/base to head) modifies four files only: - `.cargo/config.toml`: comments out the `[profile.dev]` block that set `codegen-backend = \"cranelift\"`. This is configuration, not code. - `Makefile`: updates comments in the `lint-whitaker` target to describe the LLVM selection. The recipe is unchanged. - `docs/developers-guide.md` and `docs/users-guide.md`: documentation only. No function, type, module, handler, or service changes. No query path, command path, dependency, side-effect, or test changes. The configuration change does not add a clock, client, file system access, or global state. No architectural boundary moves, so the check's fallibility, mutation, dependency, and responsibility visibility criteria do not apply. Nothing in the diff makes these concerns less visible. The check does not fail on this evidence. No explicit failure condition is met.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The reviewed range (refs/coderabbit/pre-merge-check/base to head) changes four files only: `.cargo/config.toml` (the `[profile.dev] codegen-backend = \"cranelift\"` setting is commented out), `Makefile` (comments on the Whitaker target's LLVM selection are reworded), `docs/developers-guide.md` and `docs/users-guide.md` (documentation of the default codegen backend). The diff contains no domain model, command, repository, adapter, transport, persistence or other application code. The Domain Architecture criteria, which concern domain logic and its boundaries, therefore have nothing to assess. No failure condition in the check is triggered.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check does not apply to this pull request. The changed-file inventory covers four files: `.cargo/config.toml`, `Makefile`, `docs/developers-guide.md` and `docs/users-guide.md`. The diff comments out the development-profile Cranelift selection, so LLVM becomes the default development codegen backend. It also updates comments and documentation to match. Nothing in the diff alters runtime operational behaviour. It adds or changes no logging, metrics, tracing, retry, cache, queue, or alerting code. The change affects only local build and developer tooling. No observability criterion is triggered, so the check passes.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

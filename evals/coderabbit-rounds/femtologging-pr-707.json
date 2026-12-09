@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/femtologging",
+  "pr": 707,
+  "url": "https://github.com/leynos/femtologging/pull/707",
+  "title": "Pack LICENSE into the source distribution",
+  "round": {
+    "number": 1,
+    "base": "72870631c8e8862e09624a723ca123bf7b2bdf60",
+    "head": "21a78ecf06b784fe98759999a6f27e3d55d82d6c",
+    "coderabbitRecordedBase": "70a2007f13ada6e9267725e72a6f721c4de870ee",
+    "changedFiles": 4,
+    "shortstat": "4 files changed, 147 insertions(+), 1 deletion(-)",
+    "fileKinds": {
+      "config": 2,
+      "python": 2
+    },
+    "sizeTier": "small",
+    "toolchain": "python",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-707-base",
+      "head": "refs/tags/dakar-eval/pr-707-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6100360148,
+      "url": "https://github.com/leynos/femtologging/pull/707#pullrequestreview-6100360148",
+      "state": "COMMENTED",
+      "submittedAt": "2026-11-28T22:31:27Z",
+      "commit": "21a78ecf06b784fe98759999a6f27e3d55d82d6c"
+    },
+    "findings": [],
+    "summaryComment": {
+      "id": 7246487710,
+      "url": "https://github.com/leynos/femtologging/pull/707#issuecomment-7246487710",
+      "roundStartedAt": "2026-11-28T22:05:23Z",
+      "nextRoundStartedAt": "2026-11-29T08:46:03Z",
+      "revisionEditedAt": "2026-11-29T02:49:42Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Pack LICENSE into the source distribution\" matches the main change: the PR adds LICENSE to the maturin sdist include list so the sdist carries the file that PKG-INFO declares. The title does not reference a roadmap item or an issue number. The title-requirements tag asks for a roadmap number only where a roadmap task is referenced, and an issue number only where a GitHub issue is referenced by the PR description. The PR description links a follow-up template issue (leynos/agent-template-python#136) but does not reference an issue that this PR fixes, so no issue number is required. No roadmap task is referenced, so no roadmap number is required.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose of the change: it restores the missing source distribution for 0.2.0b1 by adding LICENSE to the maturin sdist. It also explains the build-wheels member check for PKG-INFO and License-File, the release provenance bundle, the tests added, and the validation run. It describes the changeset in concrete terms, so it is related to the changes.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "Already submitted in full; see the verdict above. Summary: the sdist licence-file check, required PKG-INFO member, LICENSE packing, and separate sdist provenance are each guarded by tests that would fail under plausible incorrect implementations. The only gap is that the release.yml bundle copy/rename step is checked by string-level contract tests rather than executed, which is minor and does not change the verdict.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request, so it passes. The check covers new or changed user-facing functionality or behaviour in the library or tool. The changes in this PR are release packaging and CI controls: - `pyproject.toml` adds `LICENSE` to the maturin sdist include list next to `docs/users-guide.md`. This affects only the source distribution contents. It adds no runtime API, configuration option or logging behaviour. - `.github/workflows/build-wheels.yml` adds an sdist archive check. It requires `PKG-INFO` and each declared `License-File`. This is maintainer CI behaviour. - `.github/workflows/release.yml` attaches separate sdist provenance on reruns. This is maintainer release behaviour. - Tests cover the archive check, release verification, workflow contracts and asset reconciliation. These are maintainer-facing tests. I checked `docs/users-guide.md`. It describes the library's API and runtime behaviour. The PR does not change those, and the guide has no release-pipeline content that this PR would need to update. The contributor documented the change for maintainers in `docs/developers-guide.md` and in ADR 0008, which fits the audience of the change. No breaking change, rename or conceptual change for library users appears in the diff, so the n+1 migration guide rule is not triggered.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The pull request documents its changes in the developer's guide and in the relevant design record. Evidence (PR commits 4268b6e, 19dcac0, ed2f445, d193bc9 on top of main 8f0e332): - **Developer's guide (`docs/developers-guide.md`):** - A new paragraph near line 673 documents the sdist `LICENSE` requirement. It explains why `pyproject.toml` lists `LICENSE` under `[tool.maturin] include` and names the test that pins it. - The \"Publishing a release\" section, around lines 1534–1546, documents the new `build-wheels.yml` verification. It covers the required `PKG-INFO` member and the `License-File` check. - The same section documents the split attestation. The `attest` job now creates a wheel bundle and a separate sdist bundle. - Lines 1560–1581 describe rerun and provenance behaviour, including how a carried-over wheel and a new sdist are attested. - The tooling is covered by the same section. - **Design record (ADR 0008):** `docs/adrs/adr-0008-release-pipeline.md` gains a dated addendum, \"Source distribution licence and provenance\". The addendum is appended at the end and does not change earlier text, which matches the rule for accepted decisions. - **Workflow and config changes:** `.github/workflows/build-wheels.yml`, `.github/workflows/release.yml` and `pyproject.toml` match the documented behaviour. I checked the diffs directly. - **Roadmap, execplans and locales:** The PR adds no new execplan. It does not add or change roadmap items. The repository has no translated copy of the developer's guide, so no locale sync applies. Prior failure disposition: The previous run's details are unavailable. The developer documentation is present in the current commits. The earlier FAIL is therefore addressed by commits 19dcac0 and d193bc9. I did not confirm which gap the earlier run found. Prior failure addressed: The previous run's details are unavailable. The current HEAD (d193bc9) adds the developer documentation the check requires. Commit 19dcac0 documents the sdist LICENSE requirement in docs/developers-guide.md. Commit d193bc9 documents the PKG-INFO and License-File check and the separate sdist attestation in the Publishing a release section, and adds a dated addendum to docs/adrs/adr-0008-release-...",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The Module-level documentation check passes for the modules this pull request adds or changes. Scope: I compared the branch with the merge-base against origin/main (8f0e332). The Python files added or modified in that range are 48 files, covering `femtologging/`, `tests/` and their subpackages. Every one begins with a module docstring. I checked this by reading each file's first non-blank line. Three of them start with a raw docstring (`r\"\"\"`), which I counted as present. Key files: - `tests/test_ci_build_wheels_sdist_license.py` is new in this pull request. Its docstring states the purpose. It explains that PyPI rejects an sdist whose `PKG-INFO` names a missing `License-File`. It names the 0.2.0b1 failure, the wheel workflow check and the `pyproject.toml` setting it pins. This explains the module's relationship to other components. - `tests/test_release_workflow_contract.py` and `tests/test_release_assets.py` are changed by this pull request but already existed. Their one-line docstrings state the purpose. They do not set out relationships in detail. The check requires this only where the relationship is not obvious, so I do not fail on it. - `tests/test_release_verification_behaviour.py` is changed. Its docstring names the `scripts/release_wheel_probe.py` module it tests. Repository-wide, some untouched modules lack a docstring. Examples include `examples/basic_config.py`, `examples/multithreaded_file_logging.py`, `scripts/lint_rust_lanes.py` and `scripts/run_loom_models.py`. They start with `# /// script` headers. This pull request does not add or change them, so they fall outside this check. No new module lacks a docstring. The pull request therefore meets the check.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The PR adds behavioural and unit coverage for the sdist licence check. The check is applicable because the PR changes release packaging and the workflow member check. Evidence: - `tests/test_ci_build_wheels_sdist_license.py` extracts the checked-in workflow step and runs it as a subprocess against synthetic sdists. This exercises the real check at the workflow boundary, not a private helper. - `test_sdist_with_its_license_file_passes` covers the accept path. - `test_sdist_missing_a_declared_license_file_fails` covers the error path. It asserts the specific failure text and checks that a `License-File:` line in the description body is not reported. - `test_sdist_requires_every_declared_licence_path` is a Hypothesis property test. It checks that acceptance matches exactly \"declared is a subset of packed\" across `LICENSE`, `COPYING`, and nested `licences/...` paths. - `tests/test_release_verification_behaviour.py` adds a parametrized case that removes `PKG-INFO`. It runs the checked-in verification step and expects \"missing required members\". - `tests/test_release_assets.py::test_stage_github_stages_sdist_bundle_when_rebuilt_wheel_is_rejected` covers the new independent sdist provenance path for reruns. Gaps: - `test_maturin_packs_license_into_the_sdist` only parses `pyproject.toml` and checks for the include entry. It does not run `maturin sdist` and inspect the archive. The root cause is maturin's packaging output, and no automated test covers it end to end. The PR reports a manual local build, not a test. - The release workflow provenance change has no new behavioural test in the diff. The asset staging logic is covered at the function level. These gaps are recommendations. The check does not set an explicit failure condition for them. The new tests meet the unit and behavioural requirements for the changed check logic.",
+        "resolution": "Non-blocking follow-up: add an end-to-end test that builds the sdist with maturin (or inspects a built sdist) and asserts that the archive contains `LICENSE` when `PKG-INFO` declares `License-File: LICENSE`. Keep the `pyproject.toml` string check as a configuration guard."
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The PR adds one new invariant over a range of inputs: every `License-File` declared in `PKG-INFO` must exist in the sdist archive. The PR covers this with a Hypothesis property test. Evidence: - `tests/test_ci_build_wheels_sdist_license.py` lines 120-135 defines `test_sdist_requires_every_declared_licence_path`. It uses `@given(declared=st.sets(...), packed=st.sets(...))` with `max_examples=30`. It asserts that the member check passes exactly when `declared` is a subset of `packed`. This matches the invariant over many input combinations. - The same file keeps example-based tests for the accept case (lines 93-100), the missing-licence case (lines 103-117), and the `pyproject.toml` setting (lines 138-145). These are small, complete cases, so a table is appropriate for them. - The workflow check in `.github/workflows/build-wheels.yml` (lines 38-55 of the step) implements the invariant that the property test exercises. - The rerun provenance change in `release.yml` splits sdist and wheel attestation. The `stage_github` behaviour in `tests/test_release_assets.py` is covered by one new example-based case. The PR does not change `scripts/`, so the reconciliation logic is pre-existing. The added case does not introduce a new invariant of its own. Disposition of the prior failure: the prior run gave no details. The current tree contains the property test that covers the introduced invariant, so the concern is addressed. Optional improvement: the declared and packed domains each hold 16 subsets. The 30 sampled examples do not cover all 256 pairs. An exhaustive loop over the pairs would give complete coverage at low cost. This does not change the verdict. Prior failure addressed: The introduced invariant (every declared License-File exists in the sdist) is now covered by the Hypothesis property test test_sdist_requires_every_declared_licence_path in tests/test_ci_build_wheels_sdist_license.py (`@given` over st.sets of licence paths, asserting pass iff declared is a subset of packed). Prior details were unavailable, so this disposition rests on the current tree.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "Verdict: PASS. The check does not apply to this pull request. Scope of the pull request: - The PR's own commits are 4268b6e (Pack LICENSE into the source distribution), ed2f445, 19dcac0 and d193bc9. - Together they change `.github/workflows/build-wheels.yml`, `.github/workflows/release.yml`, `pyproject.toml`, Python tests and documentation. - The merge-base diff lists many Rust files. Those come from earlier merged commits (3b38eee, ecadf8b, for `#634` and `#656`), not from this PR. Trybuild requirement: - The PR adds no Rust or TypeScript compile-time behaviour. - The PR adds no trybuild or UI test. The existing `rust_extension/tests/ui` cases predate this PR. - The trybuild requirement is therefore not triggered. Snapshot guidance: - The new archive-check output is text. The new tests in `tests/test_ci_build_wheels_sdist_license.py` assert focused substrings. For example, line 115 asserts `\"License-File entries it does not contain: LICENSE\\n\" in result.stderr`. Line 133 asserts the exit status against the declared and packed sets. - These are small semantic assertions. They are not brittle snapshots, and they do not bless generic output. - The output names only a licence filename. It contains no PII, secrets or timestamps, so no redaction is needed. - The check recommends snapshots only where appropriate. No failure condition for the missing snapshot is stated, so no FAIL applies.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The check applies to this change, but the change does not make fallibility, state mutation, dependencies, or responsibilities less visible. Evidence from the PR commits (4268b6e..HEAD, 9 files): - **Fallibility is explicit.** In `.github/workflows/build-wheels.yml`, the new `License-File` check raises `SystemExit` with named errors when `PKG-INFO` is not a file or when declared licence files are absent. The `PKG-INFO` read is a query, and its failure modes are handled at the step boundary. - **Side-effects are visible.** In `.github/workflows/release.yml`, the single attestation step is split into `wheel-provenance` and `sdist-provenance`. Each step has its own `subject-path` (`dist/publish/*.whl` and `dist/publish/*.tar.gz`). The staged bundle names also reflect the split. Publication and attestation remain in named steps, and the contract test pins both subject paths. - **Inputs are injected.** The member check reads the archive path from the `SDIST_PATH` environment variable. The test harness supplies that variable, so the check can run against synthetic sdists. - **Tests exercise the real boundary.** `tests/test_ci_build_wheels_sdist_license.py` extracts the workflow's own checked-in program and runs it as a subprocess against synthetic archives. It covers acceptance, rejection of a missing declared licence file, and a Hypothesis property over declared and packed paths. It also checks that only the `License-File` header is read. These tests verify the behaviour at the functional seam, not an implementation detail. - **Config change is narrow.** `pyproject.toml` adds one explicit `include` entry for `LICENSE` in the sdist format, with a comment that gives the reason. Residual observations, which do not trigger a FAIL: - The archive check is an inline Python program inside a YAML heredoc. It is a single unit with several concerns: archive reading, header parsing, and policy. Its testability depends on extracting it from the workflow text. The check does not require a refactor, because the change is small, the errors are explicit, and the existing test covers the behaviour. - The diff stat shows no change to the implementation of `stage_github`. The `tests/test_release_assets.py` change therefore changes the expected behaviour test without changing code. This pre-existing behaviour is outside the scope of this PR's architectural changes. No change in this PR reduces the visibility of fallible work, state mutation, dependencies, or responsibilities.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. The PR's own commits (4268b6e, 19dcac0, ed2f445, d193bc9) change only packaging, CI and release files: `pyproject.toml` (adds `LICENSE` to the maturin sdist include list), `.github/workflows/build-wheels.yml` (an inline archive check for `PKG-INFO` and `License-File` entries), `.github/workflows/release.yml` (separate sdist and wheel attestation steps), tests that check those files, and documentation. None of these files contains domain logic, and the PR does not change the logging model, its commands, repositories or adapters. The inline archive check in `build-wheels.yml` reads a tarball and raises `SystemExit` on failure. It is build tooling, not business policy. The release-provenance change is a workflow step that copies attestation bundles. It does not claim a domain invariant such as uniqueness, idempotency or state transition. The check's command-honesty criterion does not reach this YAML. No Rust or Python domain module changed in the PR's commits. The broader `main...HEAD` diff includes many unrelated files, but those are not part of this PR's commits. Therefore no domain-to-adapter leak is introduced by this PR.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check applies in part. The PR changes release tooling, not a runtime service, so metrics, tracing and alerts do not apply to these changes. Evidence from the PR's own commits (19dcac0, ed2f445, d193bc9): - `.github/workflows/build-wheels.yml`: the new sdist check fails at specific boundaries with named errors. It raises \"Source distribution PKG-INFO is not a file\" when `PKG-INFO` is not a file. It raises \"Source distribution names License-File entries it does not contain: &lt;sorted missing paths&gt;\" when a declared licence file is absent. A maintainer can see the offending entries in the failed step log without reading the source. - `.github/workflows/release.yml`: sdist provenance is split into its own named step, \"Attest the source distribution\". The wheel and sdist bundles use distinct output names and destination files (`&lt;prefix&gt;.sigstore.json` and `&lt;prefix&gt;-sdist.sigstore.json`). A failure or missing bundle can therefore be attributed to one artefact. - `pyproject.toml`: the change adds `LICENSE` to the sdist include list. It adds no runtime behaviour. - The tests cover the missing-`PKG-INFO` and missing-licence-file failure paths, so the diagnostic paths are exercised. Gaps observed, not required by the check: - The check logs nothing on success, so it does not record which `License-File` entries it verified. - The failure messages do not repeat the sdist filename. The surrounding step output usually provides it. - The reconciliation of carried-over PyPI wheels with the new sdist has no explicit log line in this PR. The reconciliation logic is not changed by these commits. None of these gaps matches an explicit failure condition in the custom check. The changes provide enough diagnostic output for maintainers to identify an expected failure, which is the check's core requirement.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

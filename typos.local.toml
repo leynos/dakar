@@ -21,4 +21,7 @@ ignore = [
 ]
 
 [files]
-exclude = []
+exclude = [
+  # Verbatim third-party CodeRabbit review data in American English.
+  "evals/coderabbit-rounds/*.json",
+]

@@ -84,6 +84,26 @@ Full commit identifiers:
   `7f6ec929e3bf068130c81d26346060d04d94aeec`, head
   `a87b3a83a85c8a1081af994f320823fc0041c436`.
 
+### 2.1 CodeRabbit review rounds
+
+The four finding-oriented fixtures support only a directional comparison with
+CodeRabbit (§4.4). A larger corpus of 50 CodeRabbit review rounds was added on
+2026-12-09 to support controlled comparisons, including the pre-merge check
+dispatch benchmark proposed in RFC 0001. Each round is the first CodeRabbit
+review on a merged pull request from one of 40 public `leynos/*` repositories,
+and is listed in `scripts/live-corpus.json` under a `cr-round-tiny`,
+`cr-round-small`, `cr-round-medium` or `cr-round-large` tier. Both commits are
+tagged with the same `refs/tags/dakar-eval/` convention.
+
+For every round, `evals/coderabbit-rounds/` records CodeRabbit's 119 inline
+findings and its pre-merge check results. The check results come from the edit
+history of CodeRabbit's summary comment, because the comment's current text
+shows only the latest round. That directory's `README.md` describes the
+recovery method, the selection, the record format, and the caveats. The records
+carry an `adjudication` field that stays `null` until each finding and check
+result is classified, which roadmap task 3.3.1 needs before scoring can be
+automated.
+
 ## 3. Recorded evaluation runs
 
 The initial clean-corpus runs were executed on 2026-08-13 through

@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/wildside-engine",
+  "pr": 277,
+  "url": "https://github.com/leynos/wildside-engine/pull/277",
+  "title": "Migrate from ortho_config v0.6.0 to v0.12.0 (#267)",
+  "round": {
+    "number": 1,
+    "base": "1fdc55e2c804b04b19046992db8096765e7f7128",
+    "head": "30afe701516d44af9bb58bbe55e21e06572cb965",
+    "coderabbitRecordedBase": "ff9fb4da0cd9a351785cb2426d66d6192cf4abb8",
+    "changedFiles": 23,
+    "shortstat": "23 files changed, 8099 insertions(+), 775 deletions(-)",
+    "fileKinds": {
+      "config": 1,
+      "docs": 13,
+      "other": 1,
+      "rust": 8
+    },
+    "sizeTier": "large",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-277-base",
+      "head": "refs/tags/dakar-eval/pr-277-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6215390056,
+      "url": "https://github.com/leynos/wildside-engine/pull/277#pullrequestreview-6215390056",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-12-07T03:50:33Z",
+      "commit": "30afe701516d44af9bb58bbe55e21e06572cb965"
+    },
+    "findings": [
+      {
+        "id": 4820677783,
+        "url": "https://github.com/leynos/wildside-engine/pull/277#discussion_r4820677783",
+        "path": "docs/ortho-config-users-guide.md",
+        "startLine": null,
+        "line": 13,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Heavy lift",
+        "title": "Make the imported guide's references navigable"
+      },
+      {
+        "id": 4820677788,
+        "url": "https://github.com/leynos/wildside-engine/pull/277#discussion_r4820677788",
+        "path": "docs/users-guide.md",
+        "startLine": 22,
+        "line": 23,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Document all selected configuration files"
+      }
+    ],
+    "summaryComment": {
+      "id": 7448149298,
+      "url": "https://github.com/leynos/wildside-engine/pull/277#issuecomment-7448149298",
+      "roundStartedAt": "2026-12-07T03:37:57Z",
+      "nextRoundStartedAt": null,
+      "revisionEditedAt": "2026-12-07T04:11:31Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The PR adds substantive tests for most of the new behaviour, and they would catch the main plausible regressions. Two gaps remain against the Testing (Overall) criteria. **Strong coverage (no action needed):** - The `#[command(name = ...)]` fix in `wildside-cli/src/lib.rs` and `wildside-cli/src/solve.rs` is pinned. `subcommands_read_documented_environment_names` in `wildside-cli/src/tests/config_layering/layers.rs` uses a package-name negative control. Removing the `name` attribute would break the documented `WILDSIDE_CMDS_SOLVE_*` and `WILDSIDE_CMDS_INGEST_OSM_PBF` cases. - Precedence (file &lt; env &lt; CLI) is tested through the real derive loader for both subcommands, with an `expected()` oracle (`layers.rs`, `mod.rs`). - Section isolation (`subcommand_reads_only_its_own_file_section`) and discovery order (`discovery.rs`) would fail if the loader merged the wrong sections or candidates. - The binary tests in `wildside-cli/tests/config_cli.rs` assert exit status 1, empty stdout, and specific stderr content. `ingest_succeeds_with_valid_inputs` checks that `pois.db` and `pois.rstar` are created. **Gap 1: `WILDSIDE_CMDS_INGEST_WIKIDATA_DUMP` is not verified.** - `ingest_reads_documented_environment_variables` in `wildside-cli/tests/config_cli.rs` (around lines 240–270) sets both `WILDSIDE_CMDS_INGEST_OSM_PBF` and `WILDSIDE_CMDS_INGEST_WIKIDATA_DUMP` to missing files. - `IngestConfig::validate_sources` in `wildside-cli/src/lib.rs` (lines 224–225) checks `osm_pbf` before `wikidata_dump`. - The assertion only matches the OSM path. If the Wikidata variable were not read, the test would still pass. - No other test references `WILDSIDE_CMDS_INGEST_WIKIDATA_DUMP` as a read path. The test name claims more than it checks. **Gap 2: `unreadable_regular_configuration_file_fails` can pass without testing anything.** - The test sets mode `0o000`. If `config_dir.open(...)` succeeds, it returns early and reports a pass. - When the process bypasses file permissions (for example, as root), the test passes whatever the implementation does. - The directory-as-config case (`unreadable_configuration_file_fails_without_stdout`) covers the configuration error path. The permission-specific assertions are therefore not guarded. Under the check's rule that a test must fail for the most plausible incorrect implementation, Gap 1 is not guarded. Gap 2 can pass vacuously.",
+        "resolution": "Add or fix these tests before merge: 1. Cover `WILDSIDE_CMDS_INGEST_WIKIDATA_DUMP` with an assertion that fails when the variable is not read. Either: - Add a loader-boundary case in `wildside-cli/src/tests/config_layering/layers.rs` that uses `assert_environment_name_contract::&lt;IngestArgs&gt;` with `wikidata_dump`, or - Split `ingest_reads_documented_environment_variables` in `wildside-cli/tests/config_cli.rs`. Supply a valid OSM fixture (for example, the `decode_pbf_fixture` output) and assert that the error names the Wikidata path. Rename the test so its name matches what it asserts. 2. Remove the silent early return in `unreadable_regular_configuration_file_fails`. Either: - Skip the test explicitly, using the repository's existing skip mechanism, when the process can read a mode-`0o000` file, or - Remove the permission-specific test and keep the directory-as-config test as the configuration error coverage. Do not leave a path that reports success without running the assertions."
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "warning",
+        "explanation": "Partly met. The PR changes user-facing configuration behaviour, and `docs/users-guide.md` now documents it. The new \"Command-line configuration\" section covers precedence, the `WILDSIDE_CMDS_&lt;COMMAND&gt;_&lt;FIELD&gt;` names, the `[cmds.&lt;command&gt;]` sections, and the `extends` and relative `HOME` behaviour. The documented names match the code: `wildside-cli/src/lib.rs:45-54` defines `WILDSIDE_CMDS_INGEST_*` and `WILDSIDE_CMDS_SOLVE_REQUEST_PATH`, and `name = \"ingest\"` and `name = \"solve\"` were added at `lib.rs:183` and `solve.rs:70`. The check also requires breaking changes to be signposted in an n+1 migration document. The PR does not add one. The diff touches no migration document. The only migration-style text is a paragraph inside `docs/users-guide.md` (lines 29-33), plus the PR description. `wildside-cli` and the root crate are at version `0.1.0` (`wildside-cli/Cargo.toml:3`, `Cargo.toml:3`), so the next minor release is the n+1 target. The PR itself lists these as compatibility changes. Configuration that the 0.6.0 loader read, `WILDSIDE_CMDS_WILDSIDE_CLI_*` and `[cmds.wildside-cli]`, is no longer read. Relative `HOME`/`USERPROFILE` is now treated as unset, and `extends` chains are capped at 64 files. These changes can affect existing users, and none has a migration document in the diff. The repository has no existing migration document for `wildside-engine`. The `docs/ortho-config-v0-*-migration-guide.md` files are upstream copies, not this project's n+1 guide. The users-guide text is clear, but it does not meet the migration-document requirement. The prior failure is not disposed of by these changes, so this FAIL stands.",
+        "resolution": "~~~ Add an n+1 migration document for the next minor release of wildside-cli (0.2.0 under the current 0.1.0 version). Create the document at a stable path, for example docs/migration-guide.md or docs/wildside-cli-0-2-0-migration.md. Cover these changes: 1. Configuration keys that used the package-name namespace, WILDSIDE_CMDS_WILDSIDE_CLI_* and [cmds.wildside-cli], are no longer read. Give the replacements WILDSIDE_CMDS_INGEST_* / [cmds.ingest] and WILDSIDE_CMDS_SOLVE_* / [cmds.solve]. 2. A relative HOME or USERPROFILE is treated as unset during discovery. 3. An extends chain is limited to 64 files, and a deeper chain fails with an extends depth error. Link the migration document from docs/users-guide.md (the \"Command-line configuration\" section) and from the README. Keep the current migration paragraph in docs/users-guide.md, and point it at the new document. ~~~"
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "inconclusive",
+        "explanation": "[`#267`] Reviewable evidence shows the core migration. wildside-cli/Cargo.toml changes ortho_config from 0.6.0 to 0.12.0 and keeps the serde_json and toml features. IngestArgs and SolveArgs gain explici…",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Migrate from ortho_config v0.6.0 to v0.12.0 (`#267`)\" names the main change: upgrading the wildside-cli OrthoConfig dependency from 0.6.0 to 0.12.0. It also references the linked issue `#267` as the title requirements expect for issue fixes. No new ExecPlan prefix is needed here because the PR adds an existing execplan for issue 267 that is already accepted in the description; the title matches the execplan's subject, and the PR does not describe its purpose as planning.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description summarises the OrthoConfig 0.12.0 upgrade, the explicit Clap command names, the new loader-boundary and binary tests, the imported documentation with provenance, the migration guidance, and the evidence. It is closely related to the changeset and includes the issue reference.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "All changed areas connect to `#267`. The Cargo.toml dependency bump, the Clap command names, and the loader and binary tests implement the migration and its behavioural contract. The docs/ortho-config-* files implement the required byte-for-byte release-document import and provenance. docs/users-guide.md, docs/developers-guide.md, and docs/wildside-engine-design/04-library-architecture.md record the documented configuration contract and the migration guidance. docs/execplans/issue-267-*.md is the repository ExecPlan process that the issue requires. No unrelated feature, refactor, or behaviour change appears in the summary. The excluded Cargo.lock is a direct consequence of the dependency bump and does not add separate scope.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The PR meets the Developer documentation check. Evidence: - **Developer's guide (`docs/developers-guide.md`, +22 lines).** A new \"Configuration dependency\" section covers the changed configuration tooling. It names OrthoConfig 0.12.0 and the `WILDSIDE` prefix, which matches `#[ortho_config(prefix = \"WILDSIDE\")]` in `wildside-cli/src/lib.rs:189` and `wildside-cli/src/solve.rs:77`. It describes the four precedence tiers and the `[cmds.&lt;command&gt;]` and `WILDSIDE_CMDS_&lt;COMMAND&gt;_&lt;FIELD&gt;` names. It records why each argument struct needs an explicit `#[command(name = ...)]`, and it points to the test seams (`MapEnv`, child-process binary tests). - **Design document (`docs/wildside-engine-design/04-library-architecture.md`, +10/-4).** The `wildside-cli ingest` section now describes the file and environment sources and the precedence order. It also cites the loader-boundary tests. This reflects the configuration behaviour change. - **ExecPlan (`docs/execplans/issue-267-...md`, new).** The status is COMPLETE. The plan records its decisions and validation. I found no unchecked `[ ]` items. The roadmap entry it cites was already complete and needs no change. - **Tooling and build requirements.** The only build-level change is `ortho_config` 0.6.0 → 0.12.0 in `wildside-cli/Cargo.toml`. The guide already names the OrthoConfig version. The compiler pin and Rust floor are unchanged, so no toolchain documentation needed updating. - **Decisions.** The namespace decision is recorded in the developer's guide and the ExecPlan decision log. The user-facing consequences (relative `HOME`, 64-file `extends` bound, migration names) are recorded in `docs/users-guide.md`. No ADR directory exists in the repository, so a design-document or guide entry is the applicable record for a decision of this size. Residual gap: the developer's guide does not link `docs/ortho-config-doc-provenance.md` or describe the documentation refresh procedure. The provenance file contains its own refresh instructions, and the imported upstream documents are reference material rather than internal APIs, so the check does not require this link.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Summary: every Rust module added or modified by this PR begins with a `//!` module docstring. I read the first lines of each file in the reviewed range (`refs/coderabbit/pre-merge-check/base` to `head`). Checked files: - `wildside-cli/src/lib.rs` (M): \"Command-line interface for Wildside's offline tooling.\" - `wildside-cli/src/solve.rs` (M): \"Solve command implementation for the Wildside CLI.\" - `wildside-cli/src/tests/mod.rs` (M): \"Shared test harness modules for the Wildside CLI.\" - `wildside-cli/src/tests/config_layering/mod.rs` (A): states the purpose, the injected `MapEnv` and temporary-directory approach, and the relationship to the `layers` and `discovery` submodules. - `wildside-cli/src/tests/config_layering/discovery.rs` (A): states the covered discovery, `extends` and error-path cases. - `wildside-cli/src/tests/config_layering/layers.rs` (A): states the layer precedence, environment-name and section-selection coverage. - `wildside-cli/tests/config_cli.rs` (A): states the binary end-to-end scope, the cleared child environment and the assertions made. - `wildside-cli/tests/config_cli_support/mod.rs` (A): states the helper purpose and the diagnostics checked. Each docstring explains purpose and function. The submodule docstrings also state their relationship to other components. The check passes because the changed modules meet the stated requirement. Modules outside this PR were not assessed.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The PR adds tests at the functional boundaries that this change affects, and the tests check externally observable behaviour. **Changed-code evidence (diff range base..head):** - Loader-boundary tests were added in `wildside-cli/src/tests/config_layering/` (`layers.rs`, `discovery.rs`, `mod.rs`). They call the real derive-generated `load_and_merge_with_env` with an injected environment and an isolated temporary workspace. - `layers.rs` covers the file &lt; environment &lt; CLI precedence matrix for both `solve` and `ingest`. It also checks the documented `WILDSIDE_CMDS_&lt;COMMAND&gt;_*` names against a package-name negative control, and checks that each subcommand reads only its own `[cmds.&lt;command&gt;]` section. - `discovery.rs` covers multi-file candidate override, first-existing XDG base selection, `extends` parent-before-child merging, the 64-file depth error (65-file chain), empty-layer validation, and malformed-file errors. These are error paths and edge cases, not only happy paths. - End-to-end child-process tests were added in `wildside-cli/tests/config_cli.rs` with helpers in `config_cli_support/mod.rs`. They check stdout and stderr separation and exit status for `solve` and `ingest`. They cover the missing-setting hint, documented environment variable resolution, positional-argument precedence over environment, malformed, invalid-value and unreadable configuration files, relative versus absolute `HOME`, unknown subcommands, and (under `store-sqlite`) successful ingest with a valid-file control. - The `#[command(name = ...)]` change in `lib.rs` and `solve.rs` is pinned by these tests. The namespace regression is therefore tested at both the loader and the binary boundary. **Assessment against the custom check:** - Unit-level and behavioural coverage is present and targets the configuration contract, not private helpers or mocks. The loader tests exercise the public `SubcmdConfigMerge` boundary. The binary tests exercise the public CLI. - End-to-end coverage is present where the change affects command-line behaviour, which the check requires. - Error paths and invariants are covered (precedence, section isolation, depth limit, malformed input, exit status and stream separation). **Minor caveats (not failure conditions):** - `unreadable_regular_configuration_file_fails` returns early and passes when the process can bypass file permissions (for example, as root). On such hosts this case asserts nothing. It does not undermine the other coverage. - The depth test checks the 65-file rejection but does not add an explicit 64-file success case at the boundary. - The `store-sqlite` ingest tests run only under that feature. The no-default-features matrix therefore does not exercise them, which is consistent with the feature gating. No check failure condition is met.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "Summary: The check is inapplicable to the changed tests. The PR adds no property-based tests, and none are needed for the invariants it introduces. Evidence: - The diff (refs/coderabbit/pre-merge-check/base..head) adds no proptest, quickcheck, Hypothesis, fast-check, Kani or Verus code. The only `proptest` hit is a dependency name in Cargo.lock. The wildside-cli dev-dependencies are unchanged apart from the ortho_config bump. - Precedence (file &lt; environment &lt; CLI) in wildside-cli/src/tests/config_layering/layers.rs (lines 15-88) is tested over the complete presence matrix: 2 subcommands × {environment present, CLI present}, giving 8 cases. The input space is finite and fully enumerated, so the parameterised table is complete and small. The check keeps parameterised tests in this case. - Environment-name and section-isolation tests (layers.rs lines 90-191) use fixed, enumerated cases: documented names versus package-name controls, and own versus foreign `[cmds.*]` sections. These are also finite tables. - The `extends` depth bound (discovery.rs, `extends_depth_limit_is_reported`, around lines 98-125) is the only range-style invariant. It builds chains up to the 64-file limit and checks that a 65-file chain fails with `maximum depth of 64 files`. This is a single threshold, and a parameterised boundary table (63, 64, 65) would state it clearly. It does not require a property test. - The binary tests in wildside-cli/tests/config_cli.rs use fixed scenarios and assert exit status and streams. They do not span a range of inputs. Conclusion: The new tests cover finite, enumerable invariants with parameterised tables. The check does not require a property test or a proof for this change. Optional follow-up: If the depth bound must be pinned more tightly, add the 63 and 64 boundary cases to the existing depth test. A property test is not required.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "Verdict: PASS. The check does not require a trybuild test here, because this PR adds no new compile-time behaviour that a trybuild test would cover. Evidence: - The changed-file inventory (refs/coderabbit/pre-merge-check/base..head) touches no proc-macro crate and adds no `compile_fail` or `ui/` test files. - No `trybuild` dependency exists in any `Cargo.toml` or `.rs` file in the checkout. The check's compile-time rule therefore does not apply to a pre-existing harness that this PR fails to extend. - The only Rust source changes are one-line `#[command(name = \"ingest\")]` and `#[command(name = \"solve\")]` attributes in `wildside-cli/src/lib.rs` and `wildside-cli/src/solve.rs`. Their effect is observed at runtime: the namespace read by the subcommand loader and the `WILDSIDE_CMDS_*` and `[cmds.*]` names. The PR covers this with runtime tests in `wildside-cli/src/tests/config_layering/` and `wildside-cli/tests/config_cli.rs`. - The `ortho_config` upgrade from 0.6.0 to 0.12.0 changes upstream derive output. The PR describes the `RequiredConfigSchema` bound as \"applied by compilation\". That is an upstream change, and the PR does not add a compile-time diagnostic contract of its own that a trybuild test would pin. Snapshot guidance: - The new tests assert with focused substring checks, for example `message.contains(\"WILDSIDE_CMDS_SOLVE_REQUEST_PATH\")`, and exit-status checks. They produce no snapshot files, so no redaction question arises. - The check recommends snapshots only \"where appropriate\". Its wording does not make them mandatory, so the absence of snapshots is not a failure. Limits: I did not compile or run the tests. The assessment rests on the diff, the manifests and the test source.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check passes. The production change is small: `ortho_config` moves from 0.6.0 to 0.12.0 in `wildside-cli/Cargo.toml`, and `#[command(name = \"ingest\")]` and `#[command(name = \"solve\")]` are added in `wildside-cli/src/lib.rs` and `wildside-cli/src/solve.rs`. These attributes change the configuration namespace only. They add no new unit, query, command, or side-effect path, so no architectural separation is weakened. Evidence from the reviewed range (`refs/coderabbit/pre-merge-check/base..head`): - **Dependency injection in the new loader tests.** `wildside-cli/src/tests/config_layering/mod.rs` builds an isolated `MapEnv` with the working directory, `HOME` and XDG bases pointed at a temporary workspace. `layers.rs` and `discovery.rs` drive `load_and_merge_with_env(Arc::new(environment))`. Environment and file discovery are therefore injected at the seam, not read from ambient process state. - **Explicit fallibility.** Loader and validation errors return `Result&lt;_, CliError&gt;`. Tests assert them with `expect_err` and `matches!`. The malformed-file case is checked as `CliError::Configuration`, and the empty-layer case checks `MissingArgument` through `SolveConfig::try_from`. - **Boundary tests.** `wildside-cli/tests/config_cli.rs` and `config_cli_support/mod.rs` run the real `wildside` binary as a child process. Each child uses `env_clear()`, an isolated `HOME`/XDG setup and `current_dir`. The tests assert exit status, stdout empty on failure, and stderr content. The parent process environment is not mutated. - **No new global or ambient state.** A grep of the added `wildside-cli` lines found no `set_var`, `remove_var`, `static mut`, `OnceLock`, `thread_local`, clock reads, or environment writes. The only process-related hit is `Command::new(BIN)` in the binary test helper, which is the intended end-to-end boundary. - **Single responsibility of the tests.** `config_layering` is split into `discovery`, `layers` and shared `mod` helpers. The binary helpers are split into `config_cli_support`. Each module has one reason to change. Limits of this assessment: the PR does not add a query/command split, so the check's query read-only tests do not apply to a new unit. The production loader remains unchanged in structure, and the ambient environment and filesystem access that `ortho_config` performs in production are pre-existing and outside this diff. The test helpers are not a new service bag. I did not run the tests, which the sandbox does not support.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check passes. This PR does not introduce a domain-layer violation. Evidence: - The changed-file inventory (`git diff --name-status refs/coderabbit/pre-merge-check/base refs/coderabbit/pre-merge-check/head`) lists only three kinds of Rust change: `wildside-cli/Cargo.toml`, `wildside-cli/src/lib.rs`, and `wildside-cli/src/solve.rs`, plus test modules under `wildside-cli/src/tests/` and `wildside-cli/tests/`. No other crate's Rust source changes. - The source changes are small. `Cargo.toml` bumps `ortho_config` from `0.6.0` to `0.12.0`. `lib.rs` adds `name = \"ingest\"` and `solve.rs` adds `name = \"solve\"` to the existing `#[command(...)]` attributes. These set the Clap command names that the OrthoConfig subcommand loader uses for its file section and environment namespace. - The `ortho_config`, Clap, environment, and file-discovery concerns sit in `wildside-cli`, which is the CLI adapter. They do not enter a domain model. A search of Rust sources outside `wildside-cli` found no `ortho_config` or `OrthoConfig` usage. The only Clap reference elsewhere is `wildside-data/src/bin/wikidata_etl.rs`, which is unchanged by this PR. - The new tests exercise the loader and binary boundaries (`load_and_merge_with_env`, child-process runs of `wildside`). They are adapter tests and do not alter domain invariants, commands, or errors. - The documentation changes describe configuration precedence and the CLI contract. They do not alter the domain model. Limitation: I did not inspect the domain crates' contents beyond the changed-file inventory. The verdict rests on the absence of changes to them, not on a full architectural review of unchanged code.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check passes. The pull request changes operational behaviour only in the configuration path of `wildside-cli`, and the diagnostic surface for those changes is preserved and tested. Evidence gathered: - The changed application code is small. `wildside-cli/Cargo.toml` moves `ortho_config` from 0.6.0 to 0.12.0. `wildside-cli/src/lib.rs` and `wildside-cli/src/solve.rs` each add one `#[command(name = ...)]` attribute. The rest is tests and documentation. - A search of `wildside-cli/src` and `wildside-cli/Cargo.toml` finds no existing `tracing`, `log`, metrics, or `eprintln!` usage. The PR adds none. The `println!` and `tracing` hits in the diff sit in imported OrthoConfig documentation and example code, not in the shipped CLI. - The operational behaviour changes are: the explicit Clap names change the `WILDSIDE_CMDS_&lt;COMMAND&gt;_*` and `[cmds.&lt;command&gt;]` names; relative `HOME`/`USERPROFILE` is treated as unset; and `extends` chains are capped at 64 files. The failure surface for these changes is the existing `MissingArgument` and configuration-error path. Per the PR description, that path keeps the documented hint. The new binary tests in `wildside-cli/tests/config_cli.rs` pin exit status and stdout/stderr separation for failures. - The PR documents the namespace change and the `HOME` and `extends` limits in `docs/users-guide.md`, so an operator can diagnose a mismatch without reading source. Gaps that do not change the verdict: - OrthoConfig 0.12.0 emits `tracing` discovery events. `wildside-cli` installs no subscriber, so those events are not visible. The PR does not add a subscriber or any metric. The check does not require either for a CLI of this kind. - A relative `HOME` now falls back silently to \"unset\". Operators see this only through the resulting missing-setting diagnostic, or through the documentation. This is a pre-existing diagnostic path, not a new unobservable failure mode. Non-blocking follow-up: if `wildside-cli` later runs as an unattended service, add a `tracing` subscriber and log the resolved configuration source for each setting.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

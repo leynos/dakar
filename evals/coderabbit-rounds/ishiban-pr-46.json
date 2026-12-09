@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/ishiban",
+  "pr": 46,
+  "url": "https://github.com/leynos/ishiban/pull/46",
+  "title": "CV-005: keep CodeScene out of the PR path",
+  "round": {
+    "number": 1,
+    "base": "2c9f0ab15cf9136e340e4a67d237e55f0a1a72c0",
+    "head": "39966b278afb435060ea364d7953fe137320fc01",
+    "coderabbitRecordedBase": "2c9f0ab15cf9136e340e4a67d237e55f0a1a72c0",
+    "changedFiles": 4,
+    "shortstat": "4 files changed, 10 insertions(+), 43 deletions(-)",
+    "fileKinds": {
+      "config": 3,
+      "docs": 1
+    },
+    "sizeTier": "small",
+    "toolchain": "docs",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-46-base",
+      "head": "refs/tags/dakar-eval/pr-46-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6095388610,
+      "url": "https://github.com/leynos/ishiban/pull/46#pullrequestreview-6095388610",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-28T03:18:33Z",
+      "commit": "39966b278afb435060ea364d7953fe137320fc01"
+    },
+    "findings": [
+      {
+        "id": 4725218527,
+        "url": "https://github.com/leynos/ishiban/pull/46#discussion_r4725218527",
+        "path": ".github/workflows/coverage-main.yml",
+        "startLine": null,
+        "line": 77,
+        "severity": "major",
+        "category": "Security & Privacy",
+        "effort": "Heavy lift",
+        "title": "Preserve installer verification before removing the checksum input"
+      },
+      {
+        "id": 4725218530,
+        "url": "https://github.com/leynos/ishiban/pull/46#discussion_r4725218530",
+        "path": "docs/developers-guide.md",
+        "startLine": 292,
+        "line": 293,
+        "severity": "minor",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Correct the CLI-pinning claim"
+      }
+    ],
+    "summaryComment": {
+      "id": 7232902282,
+      "url": "https://github.com/leynos/ishiban/pull/46#issuecomment-7232902282",
+      "roundStartedAt": "2026-11-28T03:13:49Z",
+      "nextRoundStartedAt": null,
+      "revisionEditedAt": "2026-11-28T14:49:02Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The pull request changes CI behaviour without adding or changing any test. The diff touches four files: `.github/workflows/ci.yml`, `.github/workflows/coverage-main.yml`, `.github/workflows/get-codescene-sha.yml` (deleted) and `docs/developers-guide.md`. No test file changes. The behavioural changes are: - In `coverage-main.yml`, a new step `codescene-token` runs `echo \"available=${{ secrets.CS_ACCESS_TOKEN != '' }}\"`. The upload step's `if:` now reads `steps.codescene-token.outputs.available == 'true'` instead of `env.CS_ACCESS_TOKEN != ''`. This decides whether the CodeScene upload runs. It is repository-owned gating logic. - In `ci.yml`, `publish-artefact` changes from `${{ env.ACT != 'true' }}` to a constant `'false'`. - The `installer-checksum` input is removed, and the job-level `CS_ACCESS_TOKEN` environment binding is removed from both workflows. The repository has a direct precedent for guarding workflow YAML with tests. `tests/test_act_workflow_toolchain.py` loads a workflow with `yaml.safe_load` and checks its contract. `scripts/action_workflow.py` also exposes composite actions to actionlint. Neither covers the new gating path. The PR relies on actionlint (syntax), markdownlint, spelling checks and an external concordat re-measurement. None of these exercises the upload gate. Actionlint validates syntax, not whether the upload skips when the secret is absent. The concordat re-measurement is an external rule check, not a repository test. These do not guard the changed behaviour. The check does not require tests for third-party action internals. The `if:` gate and the `publish-artefact` value are local configuration that describe logic, so they fall within scope. A non-vacuous test would fail under plausible wrong implementations. Examples include a gate that always runs the upload, a gate that reads the wrong output, a token leaked into a second step, or `publish-artefact` reverted to the `ACT` expression. Deleting `get-codescene-sha.yml` and its documentation is a removal. It needs no new test. The gating and token-placement changes do need one.",
+        "resolution": "Add a repository-level contract test for the changed workflows, following the pattern in `tests/test_act_workflow_toolchain.py`. Add the test in the same pull request. Use the following instructions: ~~~ Add a pytest contract test under tests/ that parses .github/workflows/coverage-main.yml and .github/workflows/ci.yml with yaml.safe_load. For coverage-main.yml, assert all of the following: - The job env does not define CS_ACCESS_TOKEN. - The step with id codescene-token writes the credential-check output. - The upload step's if: condition references steps.codescene-token.outputs.available and requires the value 'true'. - The upload step's access-token input is ${{ secrets.CS_ACCESS_TOKEN }}, and CS_ACCESS_TOKEN appears in no other step. - The upload step does not pass installer-checksum. For ci.yml, assert all of the following: - The lint-test job env does not define CS_ACCESS_TOKEN. - The coverage step input publish-artefact equals 'false'. Make each assertion check the exact value, so that reverting the change fails the test. Do not assert on mocks. ~~~ Also add a short note to the pull request description that names the test file. Keep the actionlint and documentation checks as they are."
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"CV-005: keep CodeScene out of the PR path\" matches the main change. The PR removes CS_ACCESS_TOKEN from the pull-request workflow, disables PR coverage artefact publishing, restricts token use in the main publisher, and deletes the installer-digest refresh workflow. The title does not name the roadmap item or a linked issue, but the title requirements only require those references where a roadmap task or issue is referenced, and the description does not reference a roadmap item or GitHub issue. The title also uses the CV-005 rule identifier, which is a domain term from the rule.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description is directly related to the changeset. It lists the four changed files, explains each change (A1 to A4), names the removed CS_ACCESS_TOKEN job-level env line, the publish-artefact setting, the installer-checksum input removal, and the deleted get-codescene-sha.yml workflow, and reports lint and rule re-measurement results.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. It changes no user-facing functionality or behaviour of Ishiban. Changed files (base to head, `refs/coderabbit/pre-merge-check`): - `.github/workflows/ci.yml`: removes the job-level `CS_ACCESS_TOKEN` env line and sets `publish-artefact: 'false'`. - `.github/workflows/coverage-main.yml`: moves the token check to a `codescene-token` step and removes the `installer-checksum` input. - `.github/workflows/get-codescene-sha.yml`: deleted. This is a manually dispatched maintainer workflow. - `docs/developers-guide.md`: removes the workflow entry and updates the CodeScene secret paragraph. These changes affect CI internals and contributor documentation. The end-user surface is the Ishiban observatory: `ishiban collect`, the interface, and the read-only behaviour. Those are unchanged. `docs/users-guide.md` exists at head. A search of it and `README.md` for `codescene`, `CS_ACCESS`, and the coverage or workflow terms found no CodeScene or secret-handling content. Its CI references (mutation testing, the coverage lane, `make lint-actions`) are untouched by this diff. The developer-facing CI details belong in `docs/developers-guide.md`, which the PR updates correctly. No new or changed user-facing behaviour needs a `users-guide.md` entry or a migration note.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check applies, because the PR changes CI tooling and secret handling. The PR changes four files: `.github/workflows/ci.yml`, `.github/workflows/coverage-main.yml`, `.github/workflows/get-codescene-sha.yml` (deleted), and `docs/developers-guide.md`. The developer's guide already matches the changed tooling: - The `.github/workflows/get-codescene-sha.yml` entry is removed from the workflow list (developers-guide.md around lines 262-266 at base). No workflow with that name remains. - The `CS_ACCESS_TOKEN` prerequisite (lines 290-293 at head) now describes the `codescene-token` credential check, the skip when the secret is absent, and the uploader's pinned CLI. This matches `coverage-main.yml` at head, where the `codescene-token` step writes `available` and the upload `if:` reads it. - The \"Coverage instrumentation\" section (around lines 1140-1145 at head) states that the pull-request lane never publishes a baseline. This matches `ci.yml` at head, where `publish-artefact` is `'false'`. The guide therefore covers the changed PR-path behaviour. No roadmap item is added or changed. No new execplan is added. The existing `docs/execplans/initial-spike.md` is historical, so it needs no update. This PR records no new ADR-scale architecture decision. The change is a narrow CI adjustment that cites an external concordat rule. Its rationale appears in the PR description and workflow comments. No design-document update is required. Minor residue, not a documentation failure: both workflows still set `CODESCENE_CLI_SHA256` in their job `env`. The removed `installer-checksum` input no longer consumes it in `coverage-main.yml`. The guide correctly states that no digest variable is needed. A follow-up tidy-up could remove the unused `env` lines.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request. The changed-file inventory (`git diff --name-status` against the review base) lists four files: `.github/workflows/ci.yml` (M), `.github/workflows/coverage-main.yml` (M), `.github/workflows/get-codescene-sha.yml` (D), and `docs/developers-guide.md` (M). None of these is a source module. The two workflow files are YAML configuration, the deleted file is also YAML, and the guide is Markdown. The pull request adds or changes no Python or other module source, so no module-level docstring requirement is triggered. The check does not fail on the deletion of a workflow file, because it only requires docstrings in modules.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The PR adds or changes no test code. The changed files are `.github/workflows/ci.yml`, `.github/workflows/coverage-main.yml`, `docs/developers-guide.md`, and the deleted `.github/workflows/get-codescene-sha.yml`. No file under `tests/` appears in the PR range. The PR does not add a test that breaks the check's rules. No unit or behavioural test is introduced, so none can be disguised or shallow. The existing tests still apply to the changed workflows. `tests/test_coverage_toolchain.py` checks the coverage action inputs, the constraint file, and the publisher event and ref matrix. The diff does not touch those assertions. The new `codescene-token` check step and the `if:` gate on the upload step are not covered by a dedicated test. The check uses \"should\" for end-to-end coverage of externally observable workflows. It does not state an explicit failure condition for missing tests. Under the decision contract, this gap does not establish a FAIL. The author cites actionlint, markdownlint, and a re-measurement against concordat `0650937b`. These results are not repository tests. They do not change the verdict. Recommendation: add a workflow-contract assertion to `tests/test_coverage_toolchain.py`. The assertion should check that the upload step's `if:` reads the `codescene-token` output and that `CS_ACCESS_TOKEN` is absent from the pull-request job environment. This would cover the new gating behaviour in the existing test pattern.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check is inapplicable. The pull request changes four files: `.github/workflows/ci.yml`, `.github/workflows/coverage-main.yml`, `.github/workflows/get-codescene-sha.yml` (deleted) and `docs/developers-guide.md`. The changed-file inventory from `refs/coderabbit/pre-merge-check/base` to `head` shows no source code or test files. The edits remove or rewire CI configuration. The one new conditional, the upload `if:` that reads the credential-check step's output, is a boolean gate over a single secret-presence signal. It does not introduce an invariant over a range of inputs, states, orderings or transitions. Neither a property test nor a bounded proof is indicated. Nothing in the diff introduces a lemma or proof assumption.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The diff changes four files: `.github/workflows/ci.yml`, `.github/workflows/coverage-main.yml`, `.github/workflows/get-codescene-sha.yml` (deleted), and `docs/developers-guide.md`. None are Rust or TypeScript source, so no compile-time behaviour is introduced or changed, and no trybuild test applies. The changes are GitHub Actions workflow configuration and Markdown documentation. They do not add or alter code-generated text, structured output, or UI output that would call for snapshot tests. The repository search found no existing trybuild or snapshot tests that this PR touches. The check therefore has no failure condition to apply, and the PR passes.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check does not apply to this pull request. The reviewed range (refs/coderabbit/pre-merge-check/base to head) changes four files only: `.github/workflows/ci.yml` (M), `.github/workflows/coverage-main.yml` (M), `.github/workflows/get-codescene-sha.yml` (D), and `docs/developers-guide.md` (M). A filter for files outside `.yml`, `.yaml`, and `.md` returned nothing, so no source code, types, functions, modules, or tests change. The check governs code units: query and command separation, injectable dependencies, composability, single responsibility, and architectural test boundaries. The pull request changes CI configuration and documentation. Its changes do not add or alter any code unit, so they cannot introduce the failure conditions in the check. Remove the CodeScene installer-digest workflow and move the token into the credential-check step. Those are workflow policy changes, not architectural changes in code.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. The changed-file inventory (git diff --name-status between the review base and head) lists four files only: `.github/workflows/ci.yml` (modified), `.github/workflows/coverage-main.yml` (modified), `.github/workflows/get-codescene-sha.yml` (deleted), and `docs/developers-guide.md` (modified). None of these files contains domain logic, adapters, repositories, commands, or models. The changes remove the `CS_ACCESS_TOKEN` job-level environment variable from the pull-request workflow, set `publish-artefact` to `'false'`, change the coverage upload condition to read a credential-check step output, remove the `installer-checksum` input, and delete a manually dispatched workflow. These are CI configuration and documentation edits. They do not introduce any leakage of infrastructure concerns into a domain model, so no failure condition in the check is met.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check applies to operational behaviour changes. This PR changes only CI workflow and documentation files. The diff (base to head) touches `.github/workflows/ci.yml`, `.github/workflows/coverage-main.yml`, `docs/developers-guide.md`, and deletes `.github/workflows/get-codescene-sha.yml`. Changes observed: - `ci.yml`: removes the job-level `CS_ACCESS_TOKEN` env binding. Sets `publish-artefact` to `'false'` in the pull-request coverage step. - `coverage-main.yml`: removes the job-level `CS_ACCESS_TOKEN` env binding and the `installer-checksum` input. Adds a `codescene-token` step that writes only a boolean (`available=...`) to `$GITHUB_OUTPUT`. The upload step's `if:` now reads that output. The upload passes `secrets.CS_ACCESS_TOKEN` directly as `access-token`. - The deleted workflow was a manual digest-refresh job. It is not part of the runtime path. Assessment against the check: - No production service code, runtime path, queue, retry logic, or external-facing service behaviour changes. No new metrics, spans, or alerts are needed for these changes. - The credential check does not log or expose the token value. It records only a boolean, so no secret reaches logs. - The new skip path (secret absent, upload skipped) is visible in the Actions run as a skipped step, and the check step's output shows the availability state. A maintainer can diagnose it without reading source code. - The change does not add a new failure mode that would need an alert. The removed `installer-checksum` input changes the uploader's pinning behaviour, which the author states the rule requires. It does not add a new runtime fault. Residual note (not a failure condition): the silent skip does not write an explicit log line. The step status is the only signal. This is adequate for a CI gate of this size and does not meet the FAIL criteria.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

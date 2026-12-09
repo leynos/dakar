@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/malarky",
+  "pr": 83,
+  "url": "https://github.com/leynos/malarky/pull/83",
+  "title": "Adopt latest documentation style guide and rename ADRs and RFCs",
+  "round": {
+    "number": 1,
+    "base": "7b52109ecbcf0a4609cf6181d084077fa9b69a3d",
+    "head": "4a7da409b890f5778532569bedf0a9cbe834866c",
+    "coderabbitRecordedBase": "7b52109ecbcf0a4609cf6181d084077fa9b69a3d",
+    "changedFiles": 14,
+    "shortstat": "14 files changed, 254 insertions(+), 68 deletions(-)",
+    "fileKinds": {
+      "docs": 13,
+      "rust": 1
+    },
+    "sizeTier": "medium",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-83-base",
+      "head": "refs/tags/dakar-eval/pr-83-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5887167258,
+      "url": "https://github.com/leynos/malarky/pull/83#pullrequestreview-5887167258",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-13T06:39:22Z",
+      "commit": "4a7da409b890f5778532569bedf0a9cbe834866c"
+    },
+    "findings": [
+      {
+        "id": 4560435347,
+        "url": "https://github.com/leynos/malarky/pull/83#discussion_r4560435347",
+        "path": "docs/contents.md",
+        "startLine": null,
+        "line": 48,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Add ADR 005 to the contents index"
+      }
+    ],
+    "summaryComment": {
+      "id": 6845892654,
+      "url": "https://github.com/leynos/malarky/pull/83#issuecomment-6845892654",
+      "roundStartedAt": "2026-11-13T06:35:23Z",
+      "nextRoundStartedAt": null,
+      "revisionEditedAt": "2026-11-13T06:39:26Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Adopt latest documentation style guide and rename ADRs and RFCs\" matches the main changes: importing the style guide and renaming ADR files. It does not follow the roadmap or execplan conventions, but none of those apply here. The title says RFCs were renamed, but the description lists only five ADR renames, so the RFC part is not supported by the summary. This is a partial mismatch rather than an unrelated title.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states that the guide is imported from the upstream repository, lists the five ADR renames with their new destinations, and says that links and references are updated. These details match the changeset summaries, so the description is clearly related to the changes.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. It covers new functionality or behavioural changes, and this PR makes none. Evidence from `refs/coderabbit/pre-merge-check/base` to `refs/coderabbit/pre-merge-check/head`: - All changed files are under `docs/`. Five ADR files are renamed with 100% similarity, and nine Markdown or design files are modified. - No `.rs` or `.toml` file changes except `docs/design/malarky-domain.rs`. In that file, the only changed lines are two module doc-comment links, `//! [ADR 001](../adrs/adr-0001-...)` and `//! [ADR 002](../adrs/adr-0002-...)`. These are path updates, not behaviour changes. The PR changes documentation paths and imports a style guide. It adds no runtime logic, no public API, and no test code that needs new assertions. The check does not require tests for documentation-only path renames.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check applies to new or changed user-facing functionality or behaviour. This pull request (leynos/malarky#83, author leynos) changes no such functionality. Evidence from the reviewed range (`refs/coderabbit/pre-merge-check/base` to `head`): - The name-status inventory lists 14 files. All are under `docs/`: five ADR renames (R100) from `docs/adr-00N-*.md` to `docs/adrs/adr-000N-*.md`, and nine modified Markdown or design files holding link updates. - A filter for paths outside `docs/` returned no changed files. No source code, CLI, API, or configuration changed. - The renames and link updates alter internal project documentation layout (ADRs). They do not alter product behaviour, a UI, or a public interface. The check's rename and migration wording targets UI renames and breaking changes for applications or libraries, so it does not reach these internal ADR paths. - `docs/users-guide.md` exists. This PR does not need an update there because no user-facing behaviour changed. The style guide import (`docs/documentation-style-guide.md`) is a contributor-facing standard. It does not add functionality.",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check is applicable, but the pull request introduces no condition that the check fails. Evidence from the reviewed range (refs/coderabbit/pre-merge-check/base to head): - The changed-file inventory has 14 files. Five are pure renames of ADRs with R100 similarity, so their content is unchanged. The other nine are Markdown files under docs/. No Rust source, Cargo manifest, CI, Makefile or typos configuration changed. - No new or changed internal API, architectural boundary, abstraction, or build or tooling requirement appears in the diff. The developers' guide change is only a link update to adrs/adr-0004-rust-build-standard.md, with the decision still recorded in that ADR. - Architecture and design documents changed only in path references. No architectural change needed reflecting in malarky-design.md or docs/design/. - No roadmap checkboxes changed. The repository tree contains no RFC or execplan files, so no execplan needs updating. - No ADR content changed retroactively. The renames preserve the content. - The imported documentation style guide adds conventions, including a typos spelling gate and doctest attributes (no_run, ignore). This PR does not make `typos` or doctests a repository build requirement: no configuration or CI change accompanies them. The check does not require the developers' guide to repeat the imported style guide. Observation, not a failure: docs/developers-guide.md does not mention the documentation style guide or the `typos` gate. If the repository later makes `typos` a required gate, that requirement must then be documented in docs/developers-guide.md.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request, so it passes. Evidence: - The reviewed range (`refs/coderabbit/pre-merge-check/base` to `head`) changes 5 files by rename (R100) and 9 files by modification. All of them are under `docs/`. - The diff adds no Rust, Python or TOML source files. No new module is introduced, and no existing module's code changes. - The only `.rs` file in the diff is `docs/design/malarky-domain.rs`. Its change replaces ADR link paths in the existing `//!` module-level comment. That comment already states the file's purpose and its relationship to ADR 001 and ADR 002 (\"Normative domain shapes for Malarky's source-mapped matching design\", \"governs source mapping\", \"governs mutation planning\"). No new or changed module lacks a module-level docstring. Any gap in other, unchanged modules is outside this pull request's changes.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The Testing (Unit and Behavioural) check does not apply to this pull request. The change set is documentation only. Evidence: - The reviewed range (`refs/coderabbit/pre-merge-check/base` to `head`) changes 14 files. Five ADR files are renamed with 100% similarity. The other nine are Markdown files under `docs/`, plus `docs/design/malarky-domain.rs`. - `git diff -- tests src` produces no output. No Rust code, test, or build configuration changed. - The only Rust-related change is in `docs/design/malarky-domain.rs`. It edits two `//!` doc-comment lines, replacing ADR link paths. The line count is unchanged. This file is compiled into `src/lib.rs` through `#[path = \"../docs/design/malarky-domain.rs\"]`. The edit changes documentation text only, not runtime behaviour. - No file in `tests/`, `src/`, `tools/`, or `.github/` references the old `adr-00N-…` or `docs/adr-` paths. A search of the head tree found only the new `docs/adrs/adr-000N-…` paths. The PR description says that code comments and tests were updated. The diff does not show such changes. This does not affect the verdict, because no test behaviour depends on the renamed files. The check requires unit and behavioural tests for meaningful local behaviour, and end-to-end tests for externally observable workflows. This PR introduces no behavioural change and no command-line, persistence, network, or integration change. No test gap is introduced by the PR.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check is inapplicable. It applies when a change introduces an invariant over a range of inputs, states, orderings or transitions, or introduces a lemma or proof assumption. This pull request does not do either. Evidence from the reviewed range (`refs/coderabbit/pre-merge-check/base` to `head`): - Five ADR files are renamed at 100% similarity from `docs/adr-00N-*.md` to `docs/adrs/adr-000N-*.md`. Their content is unchanged. - Nine Markdown files change only link and path text. These are `docs/contents.md`, `docs/context.md`, `docs/design/mutation-matrix.md`, `docs/developers-guide.md`, `docs/malarky-design.md`, `docs/roadmap.md`, `docs/terms-of-reference.md`, and `docs/documentation-style-guide.md`. The style guide also gains prose guidance. - The only Rust-family file touched is `docs/design/malarky-domain.rs`. Its diff is two `//!` doc-comment lines that change ADR link paths (lines 3–4). No code, logic or type changes. - No `.toml`, `.py` or `.ts` files change. The PR adds no new invariant, algorithm, state machine or proof. The check does not require a property test for changed link paths. Existing tests and parameterized tables are unaffected by this diff.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The Testing (Compile-time / UI) check does not apply to this pull request. The changed-file inventory (`refs/coderabbit/pre-merge-check/base` to `head`) shows five ADR renames with 100% similarity and nine Markdown or Rust documentation files with link-path edits. No `.rs`, `.ts`, `.toml` or snapshot file changes compile-time behaviour or executable logic. The only Rust file touched is `docs/design/malarky-domain.rs`. Its diff changes only `//!` module-doc link targets from `../adr-001-...` and `../adr-002-...` to `../adrs/adr-0001-...` and `../adrs/adr-0002-...`. No compile-time behaviour, structured output, or UI-adjacent output changes, so neither a trybuild test nor a snapshot test is triggered. The PR introduces no new behaviour that needs such coverage.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check does not apply to this pull request. The committed range changes only documentation. Five ADR files are renamed with 100% similarity (R100), and nine Markdown files are modified to update links. The only non-Markdown file is docs/design/malarky-domain.rs. Its diff changes two ADR links in a module doc comment (`//!`) and adds no code. No function, type, module, handler, service, dependency, query/command path, or side effect changes. The check therefore has no changed code to assess. The check's criteria cover code design and tests, so no failure condition applies.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. It concerns the separation of domain logic from adapter, transport, persistence and infrastructure code. The pull request changes no executable code and no domain model. Evidence: - The changed-file inventory (`git diff --name-status` between the review base and head) shows five ADR renames with 100% similarity, from `docs/adr-00N-*.md` to `docs/adrs/adr-000N-*.md`. It also shows modifications to nine Markdown or design files under `docs/`. - Every changed path sits under `docs/`. No file outside `docs/` changed. - The only Rust file changed, `docs/design/malarky-domain.rs`, changes two lines of module-level `//!` doc comments. Its hunk updates the ADR link paths to `../adrs/adr-0001-...` and `../adrs/adr-0002-...`. It adds no types, functions or invariants. - The other changes update links, the style guide copy and roadmap text. None alters a command, repository, adapter or domain type. The check has no failure condition that these documentation-only link and file-path changes can match.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check applies only to changes that introduce or alter operational behaviour. This pull request changes documentation only. Evidence from the reviewed range (`refs/coderabbit/pre-merge-check/base` to `head`): - Five ADR files are renamed at 100% similarity (`docs/adr-00N-*.md` to `docs/adrs/adr-000N-*.md`). - Nine Markdown files under `docs/` are modified. These changes update links and the style guide text. - `docs/design/malarky-domain.rs` is modified, but the only hunk changes two ADR links in the module-level `//!` doc comment (lines 1–7). It adds no code, logging, metrics, tracing or alerts. No runtime code, service, queue, network, storage, retry or alerting path is changed. The check has no operational behaviour to assess, so it passes.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}
