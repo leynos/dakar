@@ -13,19 +13,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { JSON_SCHEMA, load as loadYaml } from 'js-yaml'
-import * as z from 'zod'
+import { readReviewPolicy } from './review-policy.mjs'
 
 const DEFAULT_REPO_CONFIGS = ['.coderabbit.yaml', '.coderabbit.yml', 'coderabbit.yaml', 'coderabbit.yml']
-const ROOT_KEYS = new Set(['language', 'pre_merge_checks', 'reviews', 'tone_instructions'])
-const REVIEW_KEYS = new Set(['path_instructions', 'profile'])
-const PRE_MERGE_KEYS = new Set(['custom_checks'])
-const PATH_INSTRUCTION_KEYS = new Set(['instructions', 'path'])
-const CUSTOM_CHECK_KEYS = new Set(['command', 'instructions', 'mode', 'name'])
-const mappingSchema = z.record(z.string(), z.json())
-const yamlErrorSchema = z.looseObject({
-  mark: z.looseObject({ line: z.number(), column: z.number() }).optional(),
-})
 /**
  * Serialise a value as two-space-indented JSON.
  *
@@ -34,178 +24,14 @@ const yamlErrorSchema = z.looseObject({
  */
 const jsonIndent = (value) => JSON.stringify(value, (_key, nested) => nested, 2)
 
-/** Tests whether a parsed YAML value is a mapping rather than an array. */
-function parseMapping(value) {
-  return mappingSchema.safeParse(value)
-}
-
-/** Converts a human gate name into a stable identifier segment. */
-function slug(value) {
-  return value
-    .normalize('NFKC')
-    .toLocaleLowerCase('und')
-    .replaceAll(/[^\p{L}\p{N}]+/gu, '-')
-    .replaceAll(/^-|-$/gu, '') || 'check'
-}
-
-/** Builds an actionable configuration error naming both file and field. */
-function policyError(configPath, field, detail) {
-  return new Error(`${configPath}: invalid ${field}: ${detail}`)
-}
-
 /**
- * Describe malformed YAML without echoing source text into logs.
- *
- * js-yaml messages include the offending line, which may contain credentials.
- * Retain only one-based line and column coordinates when the parser supplies
- * them.
+ * Attaches the parsed policy, and any policy warnings, to a successful
+ * path-resolution result.
  */
-function yamlErrorDetail(error) {
-  const parsed = yamlErrorSchema.safeParse(error)
-  const mark = parsed.success ? parsed.data.mark : undefined
-  return mark !== undefined && Number.isInteger(mark.line) && Number.isInteger(mark.column)
-    ? `could not parse at line ${mark.line + 1}, column ${mark.column + 1}`
-    : 'could not parse'
-}
-
-/** Requires a supported policy field to be a non-empty string. */
-function requiredString(value, configPath, field) {
-  const parsed = z.string().safeParse(value)
-  if (!parsed.success || parsed.data.trim() === '') {
-    throw policyError(configPath, field, 'expected a non-empty string')
-  }
-  return parsed.data
-}
-
-/** Reads an optional supported policy string with field-aware diagnostics. */
-function optionalString(mapping, key, configPath, field) {
-  if (mapping[key] === undefined) return
-  return requiredString(mapping[key], configPath, field)
-}
-
-/** Adds unsupported mapping keys to the deterministic ignored-key report. */
-function collectIgnoredKeys(mapping, supported, prefix, ignoredKeys) {
-  for (const key of Object.keys(mapping)) {
-    if (!supported.has(key)) ignoredKeys.push(prefix ? `${prefix}.${key}` : key)
-  }
-}
-
-/**
- * Parse and normalize Dakar's supported CodeRabbit policy subset.
- *
- * The JSON YAML schema accepts ordinary mappings, sequences, and scalar values
- * without constructing custom tags or timestamp objects. Supported fields are
- * validated strictly; unsupported keys are retained only as auditable ignored
- * key paths and cannot influence routing or execution.
- *
- * @param {string} source - YAML source selected by configuration precedence.
- * @param {object} options - parse context.
- * @param {string} options.configPath - resolved path used in diagnostics.
- * @returns {object} normalized, serializable policy contract.
- * @throws {Error} malformed YAML or an invalid supported field.
- */
-export function parseReviewPolicy(source, { configPath }) {
-  let parsed
-  try {
-    parsed = loadYaml(source, { schema: JSON_SCHEMA })
-  } catch (error) {
-    throw policyError(configPath, 'YAML', yamlErrorDetail(error))
-  }
-  const rootResult = parseMapping(parsed === undefined ? {} : parsed)
-  if (!rootResult.success) throw policyError(configPath, 'document', 'expected a mapping')
-  /** @type {Partial<z.infer<typeof mappingSchema>>} */
-  const root = rootResult.data
-
-  const ignoredKeys = []
-  collectIgnoredKeys(root, ROOT_KEYS, '', ignoredKeys)
-  const language = optionalString(root, 'language', configPath, 'language')
-  const toneInstructions = optionalString(root, 'tone_instructions', configPath, 'tone_instructions')
-
-  const reviews = root.reviews === undefined ? {} : root.reviews
-  const reviewsResult = parseMapping(reviews)
-  if (!reviewsResult.success) throw policyError(configPath, 'reviews', 'expected a mapping')
-  /** @type {Partial<z.infer<typeof mappingSchema>>} */
-  const reviewMapping = reviewsResult.data
-  collectIgnoredKeys(reviewMapping, REVIEW_KEYS, 'reviews', ignoredKeys)
-  const profile = optionalString(reviewMapping, 'profile', configPath, 'reviews.profile')
-  const rawPathInstructions = reviewMapping.path_instructions === undefined ? [] : reviewMapping.path_instructions
-  if (!Array.isArray(rawPathInstructions)) {
-    throw policyError(configPath, 'reviews.path_instructions', 'expected a sequence')
-  }
-  const pathInstructions = rawPathInstructions.map((entry, index) => {
-    const field = `reviews.path_instructions[${index}]`
-    const entryResult = parseMapping(entry)
-    if (!entryResult.success) throw policyError(configPath, field, 'expected a mapping')
-    const entryMapping = entryResult.data
-    collectIgnoredKeys(entryMapping, PATH_INSTRUCTION_KEYS, field, ignoredKeys)
-    return {
-      policyRef: field,
-      path: requiredString(entryMapping.path, configPath, `${field}.path`),
-      instructions: requiredString(entryMapping.instructions, configPath, `${field}.instructions`),
-    }
-  })
-
-  const preMergeChecks = root.pre_merge_checks === undefined ? {} : root.pre_merge_checks
-  const checksResult = parseMapping(preMergeChecks)
-  if (!checksResult.success) throw policyError(configPath, 'pre_merge_checks', 'expected a mapping')
-  /** @type {Partial<z.infer<typeof mappingSchema>>} */
-  const checksMapping = checksResult.data
-  collectIgnoredKeys(checksMapping, PRE_MERGE_KEYS, 'pre_merge_checks', ignoredKeys)
-  const rawCustomChecks = checksMapping.custom_checks === undefined ? [] : checksMapping.custom_checks
-  if (!Array.isArray(rawCustomChecks)) {
-    throw policyError(configPath, 'pre_merge_checks.custom_checks', 'expected a sequence')
-  }
-  const customChecks = rawCustomChecks.map((entry, index) => {
-    const field = `pre_merge_checks.custom_checks[${index}]`
-    const entryResult = parseMapping(entry)
-    if (!entryResult.success) throw policyError(configPath, field, 'expected a mapping')
-    const entryMapping = entryResult.data
-    collectIgnoredKeys(entryMapping, CUSTOM_CHECK_KEYS, field, ignoredKeys)
-    const name = optionalString(entryMapping, 'name', configPath, `${field}.name`) || `Gate ${index + 1}`
-    const mode = optionalString(entryMapping, 'mode', configPath, `${field}.mode`) || 'error'
-    if (mode !== 'error' && mode !== 'warning') {
-      throw policyError(configPath, `${field}.mode`, 'expected "error" or "warning"')
-    }
-    const command = optionalString(entryMapping, 'command', configPath, `${field}.command`)
-    const instructions = optionalString(entryMapping, 'instructions', configPath, `${field}.instructions`)
-    if (command === undefined && instructions === undefined) {
-      throw policyError(configPath, field, 'expected command or instructions')
-    }
-    return Object.fromEntries([
-      ['gateId', `gate-${String(index + 1).padStart(3, '0')}-${slug(name)}`],
-      ['name', name],
-      ['blocking', mode === 'error'],
-      ['command', command],
-      ['instructions', instructions],
-    ].filter(([, value]) => value !== undefined))
-  })
-
-  return Object.fromEntries([
-    ['version', 1],
-    ['language', language],
-    ['toneInstructions', toneInstructions],
-    ['profile', profile],
-    ['pathInstructions', pathInstructions],
-    ['customChecks', customChecks],
-    ['ignoredKeys', [...new Set(ignoredKeys)].toSorted()],
-  ].filter(([, value]) => value !== undefined))
-}
-
-/**
- * Read and normalize one resolved CodeRabbit-compatible policy file.
- *
- * @param {string} configPath - resolved YAML path.
- * @returns {object} normalized, serializable policy contract.
- * @throws {Error} file I/O, malformed YAML, or invalid supported fields.
- */
-export function loadReviewPolicy(configPath) {
-  return parseReviewPolicy(readFileSync(configPath, 'utf8'), { configPath })
-}
-
-/** Attaches parsed policy to a successful path-resolution result. */
 function withPolicy(result) {
   try {
-    return { ...result, policy: loadReviewPolicy(result.config) }
+    const { policy, warnings } = readReviewPolicy(readFileSync(result.config, 'utf8'), { configPath: result.config })
+    return { ...result, policy, warnings }
   } catch (error) {
     return { ...result, ok: false, error: error instanceof Error ? error.message : String(error) }
   }
@@ -220,6 +46,7 @@ function withPolicy(result) {
  * @property {string} source Search stage that supplied the file: one of `explicit`, `repository`, `user`, or `example`.
  * @property {string[]} checked Every path probed, in search order, including the winner.
  * @property {object} [policy] Normalized review policy parsed from the resolved config; present only when `ok` is true.
+ * @property {string[]} [warnings] Non-fatal policy advice for the operator, such as use of a deprecated location; present only when `ok` is true.
  * @property {string} [error] Reason the search failed; present only when `ok` is false.
  */
 /**

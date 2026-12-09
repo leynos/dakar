@@ -219,6 +219,7 @@ reviews:
   assert.deepEqual(result.receivedArgs.policy, {
     version: 1,
     language: 'en-GB',
+    profile: 'chill',
     pathInstructions: [{
       policyRef: 'reviews.path_instructions[0]',
       path: '**/*.mjs',

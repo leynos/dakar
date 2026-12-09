@@ -194,39 +194,59 @@ that should apply one house review policy across repositories without copying a
 
 ### How much of the CodeRabbit format is honoured
 
+Dakar reads CodeRabbit's v2 configuration format, so a `.coderabbit.yaml`
+maintained for CodeRabbit works with Dakar unchanged. The accepted format is
+specified in the [review policy schema](review-policy-schema.md) and published
+as `schemas/dakar-review-policy.schema.json`. That schema is a superset of
+CodeRabbit's: every file CodeRabbit accepts is accepted, and Dakar adds two
+extensions, described below.
+
 Dakar uses the resolved file at two boundaries. Host code deterministically
 discovers the path, safely parses the YAML without constructing custom tags,
-and validates Dakar's supported policy subset before preparation or any ODW,
+and validates the document against the schema before preparation or any ODW,
 Luna, or Terra dispatch. The normalized serializable policy is then passed to
 the workflow. Models never parse the YAML file.
 
-The host rejects a missing explicit `--config` path, malformed YAML, and an
-invalid shape or value for any supported field. Diagnostics identify both the
-resolved configuration path and the invalid field. Unsupported keys are
-reported in the result's `ignoredPolicyKeys` list and have no routing, gating,
-budget, retry, or recording effect.
+The host rejects a missing explicit `--config` path, malformed YAML, and any
+schema violation in a supported field, such as an unknown `language` code, a
+`mode` other than `off`, `warning`, or `error`, or a misspelt key inside a path
+instruction or custom check. Diagnostics identify both the resolved
+configuration path and the invalid field, and never repeat the rejected value.
+Other CodeRabbit keys are valid but unsupported: they are reported in the
+result's `ignoredPolicyKeys` list and have no routing, gating, budget, retry,
+or recording effect.
 
-| Support level  | What it covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Host-enforced  | Path discovery and precedence; safe YAML parsing; supported-field validation; fail-closed handling of missing explicit paths and malformed policy; deterministic changed-path matching for `reviews.path_instructions`; per-finder-pack instruction slicing; and `pre_merge_checks.custom_checks[].command` execution. An omitted mode or `mode: error` blocks on failure; `mode: warning` is non-blocking. Review limits, budget, and ranges remain Dakar CLI and workflow arguments rather than CodeRabbit keys. |
-| Model-mediated | `language`, `tone_instructions`, `reviews.profile`, path-instruction prose selected by the host for the current evidence pack, and custom-check `instructions`. These fields guide judgement and phrasing; their semantic interpretation remains model-mediated.                                                                                                                                                                                                                                                   |
-| Ignored        | Unsupported keys including `early_access`; `chat.integrations`; `knowledge_base`; `issue_enrichment`; `code_generation`; pull-request surface options such as `auto_title_instructions`, `high_level_summary_*`, walkthrough and labelling options, `request_changes_workflow`, `abort_on_close`, `auto_review`, and `estimate_code_review_effort`; and `tools` integrations such as github-checks, languagetool, clippy, and presidio. They are reported as ignored and do not affect deterministic execution.    |
+| Support level  | What it covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host-enforced  | Path discovery and precedence; safe YAML parsing; schema validation; fail-closed handling of missing explicit paths and malformed policy; deterministic changed-path matching for `reviews.path_instructions`; per-finder-pack instruction slicing; and execution of the `command` extension on custom checks. `mode: error` blocks on failure, `mode: warning` (the default) does not, and `mode: off` disables a check. Review limits, budget, and ranges remain Dakar CLI and workflow arguments rather than CodeRabbit keys.                                                                  |
+| Model-mediated | `language` (default `en-US`), `tone_instructions`, `reviews.profile` (default `chill`), path-instruction prose selected by the host for the current evidence pack, and custom-check `instructions`. These fields guide judgement and phrasing; their semantic interpretation remains model-mediated.                                                                                                                                                                                                                                                                                              |
+| Ignored        | Unsupported keys including `early_access`; `chat.integrations`; `knowledge_base`; `issue_enrichment`; `code_generation`; pull-request surface options such as `auto_title_instructions`, `high_level_summary_*`, walkthrough and labelling options, `request_changes_workflow`, `abort_on_close`, `auto_review`, and `estimate_code_review_effort`; the built-in `reviews.pre_merge_checks` checks such as `title` and `description`; and `tools` integrations such as github-checks, languagetool, clippy, and presidio. They are reported as ignored and do not affect deterministic execution. |
 
 _Table: CodeRabbit configuration support levels in the current route._
 
-Executable custom checks use this validated subset:
+Custom checks live under `reviews.pre_merge_checks.custom_checks`, as in
+CodeRabbit. A check with only `instructions` guides the review models; a check
+whose `mode` is `off`, or that has neither `instructions` nor `command`, has no
+effect. Dakar's first extension, `command`, turns a check into a deterministic
+gate:
 
 <!-- tested-example: users-guide-custom-checks -->
 ```yaml
-pre_merge_checks:
-  custom_checks:
-    - name: Test
-      mode: error
-      command: make test
-    - name: Advisory analysis
-      mode: warning
-      command: make advisory
+reviews:
+  pre_merge_checks:
+    custom_checks:
+      - name: Test
+        mode: error
+        command: make test
+      - name: Advisory analysis
+        mode: warning
+        command: make advisory
 ```
+
+CodeRabbit's schema does not define `command`, so a file that uses it no longer
+validates for CodeRabbit. While a configuration is still shared with
+CodeRabbit, keep `command` gates out of it, for example in a Dakar-only file
+passed with `--config`.
 
 Commands run in configuration order from the reviewed repository after range
 preparation and before ODW starts. A failed `mode: error` check returns
@@ -242,13 +262,20 @@ grant itself host command execution by adding or changing a custom check.
 User-level and bundled configurations are outside the reviewed repository and
 are read from their resolved operator-controlled paths.
 
-Each `reviews.path_instructions` entry requires non-empty string `path` and
-`instructions` fields. Dakar matches the glob against normalized changed paths
-and includes an instruction only in finder packs containing a matching path.
-General language, tone, profile, and natural-language custom-check guidance is
-included without exposing executable commands or ignored keys. A root
-`AGENTS.md` is loaded through its own dedicated path (described below),
-independently of unsupported `knowledge_base.code_guidelines` patterns.
+The second extension is the deprecated top-level `pre_merge_checks` location,
+which earlier Dakar releases read instead of `reviews.pre_merge_checks`. It is
+still accepted, with the same check shape, and `dakar-review` prints a
+deprecation warning on standard error when it is used. A file must not define
+`custom_checks` in both locations.
+
+Each `reviews.path_instructions` entry requires string `path` and
+`instructions` fields; an entry with blank instructions is skipped. Dakar
+matches the glob against normalized changed paths and includes an instruction
+only in finder packs containing a matching path. General language, tone,
+profile, and natural-language custom-check guidance is included without
+exposing executable commands or ignored keys. A root `AGENTS.md` is loaded
+through its own dedicated path (described below), independently of unsupported
+`knowledge_base.code_guidelines` patterns.
 
 ODW normally runs agents in copied workspaces. Those copies may not contain the
 repository's `.git` directory, so live review runs should pass `repoRoot` as an

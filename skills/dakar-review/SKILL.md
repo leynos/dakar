@@ -138,11 +138,13 @@ only newer commits. For experiments, isolate history with
 Without `--config`, Dakar resolves a CodeRabbit-compatible YAML from the
 repository (`.coderabbit.yaml` and variants), then
 `~/.config/dakar/config.yaml`, then a bundled example. Path instructions are
-sliced per finder pack by changed path; `pre_merge_checks.custom_checks`
-definitions are read from the trusted base commit, but their commands run
-host-side in the reviewed checkout before any model call. A root `AGENTS.md` is
-read from the trusted `--base` commit and passed to the workflow as repository
-context; nested files are specified in ADR 0004 but not yet applied to prompts.
+sliced per finder pack by changed path;
+`reviews.pre_merge_checks.custom_checks` definitions (CodeRabbit's v2 location;
+the top-level `pre_merge_checks` is a deprecated alias) are read from the
+trusted base commit, but their commands run host-side in the reviewed checkout
+before any model call. A root `AGENTS.md` is read from the trusted `--base`
+commit and passed to the workflow as repository context; nested files are
+specified in ADR 0004 but not yet applied to prompts.
 
 ## Replaying pinned evaluations
 

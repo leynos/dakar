@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 
-import { parseReviewPolicy, resolveReviewConfig } from '../scripts/review-config.mjs'
+import { resolveReviewConfig } from '../scripts/review-config.mjs'
 
 test('explicit config paths must exist', () => {
   const repoRoot = mkdtempSync(join(tmpdir(), 'dakar-config-repo-'))
@@ -26,24 +26,24 @@ test('explicit config paths must exist', () => {
 test('explicit and repository filename precedence remains stable', () => {
   const repoRoot = mkdtempSync(join(tmpdir(), 'dakar-config-repo-'))
   const explicit = join(repoRoot, 'explicit.yaml')
-  for (const [path, profile] of [
+  for (const [path, tone] of [
     ['.coderabbit.yaml', 'dot-yaml'],
     ['.coderabbit.yml', 'dot-yml'],
     ['coderabbit.yaml', 'plain-yaml'],
     ['coderabbit.yml', 'plain-yml'],
     ['explicit.yaml', 'explicit'],
   ]) {
-    writeFileSync(join(repoRoot, path), `reviews:\n  profile: ${profile}\n`)
+    writeFileSync(join(repoRoot, path), `tone_instructions: ${tone}\n`)
   }
 
   const repository = resolveReviewConfig({ repoRoot })
   const selectedExplicit = resolveReviewConfig({ repoRoot, config: explicit })
 
   assert.equal(repository.config, join(repoRoot, '.coderabbit.yaml'))
-  assert.equal(repository.policy.profile, 'dot-yaml')
+  assert.equal(repository.policy.toneInstructions, 'dot-yaml')
   assert.equal(selectedExplicit.config, explicit)
   assert.equal(selectedExplicit.source, 'explicit')
-  assert.equal(selectedExplicit.policy.profile, 'explicit')
+  assert.equal(selectedExplicit.policy.toneInstructions, 'explicit')
 })
 
 test('repository config wins over user config', () => {
@@ -52,8 +52,8 @@ test('repository config wins over user config', () => {
   const repoConfig = join(repoRoot, '.coderabbit.yaml')
   const userConfig = join(xdgConfig, 'dakar', 'config.yaml')
   mkdirSync(join(xdgConfig, 'dakar'), { recursive: true })
-  writeFileSync(repoConfig, 'reviews:\n  profile: repo\n')
-  writeFileSync(userConfig, 'reviews:\n  profile: user\n')
+  writeFileSync(repoConfig, 'tone_instructions: repo\n')
+  writeFileSync(userConfig, 'tone_instructions: user\n')
 
   const result = resolveReviewConfig({
     repoRoot,
@@ -63,7 +63,7 @@ test('repository config wins over user config', () => {
   assert.equal(result.ok, true)
   assert.equal(result.source, 'repository')
   assert.equal(result.config, repoConfig)
-  assert.equal(result.policy.profile, 'repo')
+  assert.equal(result.policy.toneInstructions, 'repo')
 })
 
 test('bundled example is used only when it exists', () => {
@@ -72,7 +72,7 @@ test('bundled example is used only when it exists', () => {
   const packageRoot = mkdtempSync(join(tmpdir(), 'dakar-package-'))
   const bundledExample = join(packageRoot, 'examples', 'df12-code-review.yaml')
   mkdirSync(join(packageRoot, 'examples'), { recursive: true })
-  writeFileSync(bundledExample, 'reviews:\n  profile: bundled\n')
+  writeFileSync(bundledExample, 'tone_instructions: bundled\n')
 
   const result = resolveReviewConfig({
     repoRoot,
@@ -105,77 +105,19 @@ test('missing bundled example returns a no-config failure', () => {
   assert.match(result.error, /bundled example config does not exist/u)
 })
 
-test('supported policy fields normalize without retaining unsupported values', () => {
-  const policy = parseReviewPolicy(`
-language: en-GB
-tone_instructions: Be direct.
-early_access: true
-reviews:
-  profile: assertive
-  request_changes_workflow: true
-  path_instructions:
-    - path: "**/*.{js,ts}"
-      instructions: Keep modules cohesive.
-pre_merge_checks:
-  custom_checks:
-    - name: Tests
-      command: make test
-    - name: Advisory semantics
-      mode: warning
-      instructions: Check the public contract.
-`, { configPath: '/repo/.coderabbit.yaml' })
+test('resolution carries policy warnings and rejects invalid policy', () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), 'dakar-config-repo-'))
+  const legacy = join(repoRoot, 'legacy.yaml')
+  const invalid = join(repoRoot, 'invalid.yaml')
+  writeFileSync(legacy, 'pre_merge_checks:\n  custom_checks:\n    - command: make test\n')
+  writeFileSync(invalid, 'reviews:\n  profile: loud\n')
 
-  assert.deepEqual(policy, {
-    version: 1,
-    language: 'en-GB',
-    toneInstructions: 'Be direct.',
-    profile: 'assertive',
-    pathInstructions: [{
-      policyRef: 'reviews.path_instructions[0]',
-      path: '**/*.{js,ts}',
-      instructions: 'Keep modules cohesive.',
-    }],
-    customChecks: [
-      { gateId: 'gate-001-tests', name: 'Tests', blocking: true, command: 'make test' },
-      {
-        gateId: 'gate-002-advisory-semantics',
-        name: 'Advisory semantics',
-        blocking: false,
-        instructions: 'Check the public contract.',
-      },
-    ],
-    ignoredKeys: ['early_access', 'reviews.request_changes_workflow'],
-  })
-  assert.equal(policy.early_access, undefined)
-})
+  const warned = resolveReviewConfig({ repoRoot, config: legacy })
+  const rejected = resolveReviewConfig({ repoRoot, config: 'invalid.yaml' })
 
-test('malformed YAML and custom tags fail with the resolved path', () => {
-  for (const source of ['reviews: [', 'value: !unsafe constructor']) {
-    assert.throws(
-      () => parseReviewPolicy(source, { configPath: '/repo/policy.yaml' }),
-      /\/repo\/policy\.yaml: invalid YAML/u,
-    )
-  }
-})
-
-test('malformed YAML diagnostics never echo the source line', () => {
-  const secret = 'sk-example-secret-that-must-not-reach-logs'
-  assert.throws(() => {
-    parseReviewPolicy(`reviews: [${secret}`, { configPath: '/repo/policy.yaml' })
-  }, (error) =>
-    error instanceof Error &&
-    error.message.includes('/repo/policy.yaml: invalid YAML: could not parse at line') &&
-    !error.message.includes(secret))
-})
-
-test('invalid supported field shapes fail with an actionable field path', () => {
-  for (const [source, field] of [
-    ['reviews:\\n  path_instructions: wrong', 'reviews.path_instructions'],
-    ['reviews:\\n  path_instructions:\\n    - path: 42\\n      instructions: text', 'reviews.path_instructions[0].path'],
-    ['pre_merge_checks:\\n  custom_checks:\\n    - name: Check\\n      mode: fatal\\n      command: make test', 'pre_merge_checks.custom_checks[0].mode'],
-  ]) {
-    assert.throws(() => {
-      parseReviewPolicy(source.replaceAll('\\n', '\n'), { configPath: '/repo/policy.yaml' })
-    }, (error) => error instanceof Error && error.message.includes(`/repo/policy.yaml: invalid ${field}`))
-  }
+  assert.equal(warned.ok, true)
+  assert.equal(warned.warnings.length, 1)
+  assert.match(warned.warnings[0], /pre_merge_checks\.custom_checks is deprecated/u)
+  assert.equal(rejected.ok, false)
+  assert.match(rejected.error, /invalid reviews\.profile: expected one of "quiet", "chill", "assertive"/u)
 })

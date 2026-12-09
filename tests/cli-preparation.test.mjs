@@ -170,18 +170,32 @@ test('CLI fails with a prepare envelope without invoking ODW when refs are inval
   assert.equal(existsSync(marker), false)
 })
 
-test('a blocking deterministic gate returns SARIF without invoking ODW', () => {
+const BLOCKING_GATE_CHECK = `- mode: error
+  name: Blocking fixture
+  command: node -e "process.stderr.write('repair this'); process.exit(7)"`
+
+/** Indents a YAML block by a fixed number of spaces. */
+function indentYaml(block, spaces) {
+  return block.replaceAll(/^/gmu, ' '.repeat(spaces))
+}
+
+for (const { location, yaml, warns } of [
+  {
+    location: 'CodeRabbit v2',
+    yaml: `reviews:\n  pre_merge_checks:\n    custom_checks:\n${indentYaml(BLOCKING_GATE_CHECK, 6)}\n`,
+    warns: false,
+  },
+  {
+    location: 'legacy top-level',
+    yaml: `pre_merge_checks:\n  custom_checks:\n${indentYaml(BLOCKING_GATE_CHECK, 4)}\n`,
+    warns: true,
+  },
+]) test(`a blocking deterministic gate at the ${location} location returns SARIF without invoking ODW`, () => {
   const { tempRoot, targetRepo, base } = setUpRecordRepo()
   const config = join(tempRoot, 'gates.yaml')
   const marker = join(tempRoot, 'odw-invoked')
   const fakeOdw = join(tempRoot, 'odw')
-  writeFileSync(config, `
-pre_merge_checks:
-  custom_checks:
-    - mode: error
-      name: Blocking fixture
-      command: node -e "process.stderr.write('repair this'); process.exit(7)"
-`)
+  writeFileSync(config, yaml)
   writeFileSync(fakeOdw, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`)
   chmodSync(fakeOdw, 0o755)
 
@@ -209,6 +223,7 @@ pre_merge_checks:
   assert.equal(result.recordInput, undefined)
   assert.equal(result.sarif.version, '2.1.0')
   assert.match(result.reportMarkdown, /Blocking fixture/u)
+  assert.equal(/dakar-review: warning: .*pre_merge_checks\.custom_checks is deprecated/u.test(completed.stderr), warns)
 })
 
 test('a repository configuration absent from the trusted base fails closed', () => {

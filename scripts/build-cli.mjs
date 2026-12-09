@@ -19,6 +19,7 @@ const EXTERNAL_MODULES = [
   '../scripts/deterministic-gates.mjs',
   '../scripts/odw-config.mjs',
   '../scripts/review-config.mjs',
+  '../scripts/review-policy.mjs',
   '../scripts/review-state.mjs',
 ]
 const BANNER = `/**

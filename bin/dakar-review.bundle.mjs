@@ -736,7 +736,8 @@ async function pollOdwResult({ fetchResult, now, sleepFn, timeoutMs }) {
 }
 
 // bin/dakar-review.mjs
-import { parseReviewPolicy, resolveReviewConfig } from "../scripts/review-config.mjs";
+import { resolveReviewConfig } from "../scripts/review-config.mjs";
+import { parseReviewPolicy } from "../scripts/review-policy.mjs";
 
 // src/workflows/dakar-review/pricing.ts
 var DEFAULT_PRICING_TABLE = {
@@ -7553,6 +7554,10 @@ function instructionWarningLines({ commit, diagnostics }) {
 `;
   });
 }
+function policyWarningLines({ warnings }) {
+  return warnings.map((warning) => `dakar-review: warning: ${warning}
+`);
+}
 function buildWorkflowArgs(options, repoRoot, reader) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot });
   if (resolvedConfig.ok === false) {
@@ -7599,7 +7604,7 @@ function buildWorkflowArgs(options, repoRoot, reader) {
   if (options.dryRun) {
     workflowArgs.dryRun = true;
   }
-  return { workflowArgs, warnings: instructionWarningLines(loaded) };
+  return { workflowArgs, warnings: [...policyWarningLines(resolvedConfig), ...instructionWarningLines(loaded)] };
 }
 function buildOdwRunArgs(options, workflowArgs, wait) {
   const odwArgs = [

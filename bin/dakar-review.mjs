@@ -21,7 +21,8 @@ import { createGitReader, loadRootInstructions } from '../scripts/instruction-di
 import { isRepositoryRelativePath } from '../scripts/repository-paths.mjs'
 import { runDeterministicGates } from '../scripts/deterministic-gates.mjs'
 import { pollOdwResult } from '../scripts/odw-result-poll.mjs'
-import { parseReviewPolicy, resolveReviewConfig } from '../scripts/review-config.mjs'
+import { resolveReviewConfig } from '../scripts/review-config.mjs'
+import { parseReviewPolicy } from '../scripts/review-policy.mjs'
 import { DEFAULT_PRICING_TABLE } from '../src/workflows/dakar-review/pricing.ts'
 import { worstCaseReviewSeconds } from '../src/workflows/dakar-review/retry.ts'
 import {
@@ -488,6 +489,18 @@ function instructionWarningLines({ commit, diagnostics }) {
 }
 
 /**
+ * Format one stderr warning line for each review-policy warning, such as use
+ * of the deprecated top-level `pre_merge_checks` location.
+ *
+ * @param {object} resolvedConfig - successful result of `resolveReviewConfig`.
+ * @param {string[]} resolvedConfig.warnings - policy warnings to report.
+ * @returns {string[]} warning lines, each ending with a newline.
+ */
+function policyWarningLines({ warnings }) {
+  return warnings.map((warning) => `dakar-review: warning: ${warning}\n`)
+}
+
+/**
  * Resolve configuration and assemble the `--args` object passed to the ODW workflow.
  *
  * @param {object} options - parsed CLI options from `parseArgs`.
@@ -542,7 +555,7 @@ function buildWorkflowArgs(options, repoRoot, reader) {
   if (options.dryRun) {
     workflowArgs.dryRun = true
   }
-  return { workflowArgs, warnings: instructionWarningLines(loaded) }
+  return { workflowArgs, warnings: [...policyWarningLines(resolvedConfig), ...instructionWarningLines(loaded)] }
 }
 
 /**

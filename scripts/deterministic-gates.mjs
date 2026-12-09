@@ -1,7 +1,7 @@
 /**
  * Execute normalized deterministic pre-merge checks.
  *
- * YAML parsing and policy validation belong to `review-config.mjs`. This module
+ * YAML parsing and policy validation belong to `review-policy.mjs`. This module
  * accepts only that normalized contract, executes command-bearing checks, and
  * retains bounded redacted evidence without exposing environment secrets.
  *
@@ -10,7 +10,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { loadReviewPolicy } from './review-config.mjs'
+import { loadReviewPolicy } from './review-policy.mjs'
 
 /** Maximum retained characters per redacted command-output stream. */
 const MAX_EVIDENCE_CHARS = 4000

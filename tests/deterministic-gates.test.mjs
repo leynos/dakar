@@ -7,23 +7,26 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import { deterministicGateDefinitions, loadAndRunDeterministicGates } from '../scripts/deterministic-gates.mjs'
-import { parseReviewPolicy } from '../scripts/review-config.mjs'
+import { parseReviewPolicy } from '../scripts/review-policy.mjs'
 
 test('deterministicGateDefinitions selects only executable normalized checks', () => {
   const policy = parseReviewPolicy(`
 reviews:
   profile: assertive
-pre_merge_checks:
-  custom_checks:
-    - mode: error
-      name: Unit tests
-      command: "node --test"
-    - mode: warning
-      name: Advisory lint
-      command: npm run lint
-    - mode: error
-      name: Model-only policy
-      instructions: inspect this semantically
+  pre_merge_checks:
+    custom_checks:
+      - mode: error
+        name: Unit tests
+        command: "node --test"
+      - mode: warning
+        name: Advisory lint
+        command: npm run lint
+      - mode: error
+        name: Model-only policy
+        instructions: inspect this semantically
+      - mode: "off"
+        name: Disabled gate
+        command: "node -e process.exit(1)"
 `, { configPath: '/repo/policy.yaml' })
   const gates = deterministicGateDefinitions(policy)
 
@@ -38,17 +41,18 @@ test('loadAndRunDeterministicGates records pass, blocking failure, and non-block
   const config = join(root, '.coderabbit.yaml')
   try {
     writeFileSync(config, `
-pre_merge_checks:
-  custom_checks:
-    - mode: error
-      name: Passing
-      command: node -e "process.stdout.write('ok')"
-    - mode: error
-      name: Blocking
-      command: node -e "process.stderr.write('broken'); process.exit(3)"
-    - mode: warning
-      name: Advisory
-      command: node -e "process.exit(4)"
+reviews:
+  pre_merge_checks:
+    custom_checks:
+      - mode: error
+        name: Passing
+        command: node -e "process.stdout.write('ok')"
+      - mode: error
+        name: Blocking
+        command: node -e "process.stderr.write('broken'); process.exit(3)"
+      - mode: warning
+        name: Advisory
+        command: node -e "process.exit(4)"
 `)
     const results = loadAndRunDeterministicGates(config, root)
 
@@ -72,11 +76,12 @@ test('gate evidence redacts secret environment values', () => {
   try {
     process.env.DAKAR_TEST_SECRET_TOKEN = 'not-for-sarif'
     writeFileSync(config, `
-pre_merge_checks:
-  custom_checks:
-    - mode: error
-      name: Redaction
-      command: node -e "process.stdout.write(process.env.DAKAR_TEST_SECRET_TOKEN)"
+reviews:
+  pre_merge_checks:
+    custom_checks:
+      - mode: error
+        name: Redaction
+        command: node -e "process.stdout.write(process.env.DAKAR_TEST_SECRET_TOKEN)"
 `)
     const [result] = loadAndRunDeterministicGates(config, root)
 
@@ -103,11 +108,12 @@ test('gate evidence redacts every Bearer and sk credential occurrence', () => {
   const stdout = [...bearerTokens.map((token) => `Bearer ${token}`), ...apiKeys].join(' ')
   try {
     writeFileSync(config, `
-pre_merge_checks:
-  custom_checks:
-    - mode: error
-      name: Repeated credential redaction
-      command: node -e "process.stdout.write('${stdout}')"
+reviews:
+  pre_merge_checks:
+    custom_checks:
+      - mode: error
+        name: Repeated credential redaction
+        command: node -e "process.stdout.write('${stdout}')"
 `)
     const [result] = loadAndRunDeterministicGates(config, root)
 
