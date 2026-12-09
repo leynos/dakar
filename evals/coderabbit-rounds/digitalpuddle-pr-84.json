@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/digitalpuddle",
+  "pr": 84,
+  "url": "https://github.com/leynos/digitalpuddle/pull/84",
+  "title": "Clear bun audit advisories with overrides and a time-bound braces exception",
+  "round": {
+    "number": 1,
+    "base": "0f683f97ac25fdc3e487131c6fc21c419fcce714",
+    "head": "83713b08bd9fc0a4d4c74ab0a6ddf28bbb37d9d0",
+    "coderabbitRecordedBase": "0f683f97ac25fdc3e487131c6fc21c419fcce714",
+    "changedFiles": 9,
+    "shortstat": "9 files changed, 581 insertions(+), 58 deletions(-)",
+    "fileKinds": {
+      "config": 3,
+      "docs": 2,
+      "javascript": 3,
+      "other": 1
+    },
+    "sizeTier": "medium",
+    "toolchain": "javascript",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-84-base",
+      "head": "refs/tags/dakar-eval/pr-84-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5466543966,
+      "url": "https://github.com/leynos/digitalpuddle/pull/84#pullrequestreview-5466543966",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-10-09T06:30:02Z",
+      "commit": "83713b08bd9fc0a4d4c74ab0a6ddf28bbb37d9d0"
+    },
+    "findings": [
+      {
+        "id": 4227297583,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297583",
+        "path": "docs/dependency-policy-exception-braces-nested-patterns.md",
+        "startLine": 49,
+        "line": 50,
+        "severity": "minor",
+        "category": null,
+        "effort": null,
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+      },
+      {
+        "id": 4227297592,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297592",
+        "path": "scripts/run-audit.mjs",
+        "startLine": 71,
+        "line": 73,
+        "severity": "minor",
+        "category": null,
+        "effort": null,
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+      },
+      {
+        "id": 4227297598,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297598",
+        "path": "scripts/run-audit.mjs",
+        "startLine": 143,
+        "line": 145,
+        "severity": "minor",
+        "category": null,
+        "effort": null,
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+      },
+      {
+        "id": 4227297604,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297604",
+        "path": "security/audit-exceptions.json",
+        "startLine": null,
+        "line": 7,
+        "severity": "major",
+        "category": null,
+        "effort": null,
+        "title": "🔒 Security & Privacy** | **🟠 Major** | **⚡ Quick win"
+      },
+      {
+        "id": 4227297612,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297612",
+        "path": "security/audit-utils.js",
+        "startLine": 135,
+        "line": 141,
+        "severity": "major",
+        "category": null,
+        "effort": null,
+        "title": "🔒 Security & Privacy** | **🟠 Major** | **⚡ Quick win"
+      },
+      {
+        "id": 4227297617,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297617",
+        "path": "tests/run-audit.test.mjs",
+        "startLine": null,
+        "line": 10,
+        "severity": "major",
+        "category": null,
+        "effort": null,
+        "title": "📐 Maintainability & Code Quality** | **🟠 Major** | **⚡ Quick win"
+      }
+    ],
+    "summaryComment": {
+      "id": 6075590972,
+      "url": "https://github.com/leynos/digitalpuddle/pull/84#issuecomment-6075590972",
+      "roundStartedAt": "2026-10-09T06:24:09Z",
+      "nextRoundStartedAt": null,
+      "revisionEditedAt": "2026-10-09T09:05:12Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "Fail the testing check. The added tests are non-vacuous for four `evaluateAudit` cases, but they do not guard all new audit functionality. `tests/run-audit.test.mjs:12` imports only `evaluateAudit`; i…",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The added tests cover four `evaluateAudit` cases, but they do not test the externally observable audit command. The pull request adds `package.json` script `audit` and CI invokes `bun run audit` (`pac…",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "failed",
+        "explanation": "Refactor the new audit units before merge. `evaluateAudit` is presented and tested as a query, but it performs console output through `console.error` at `scripts/run-audit.mjs:148` and `reportUnexpect…",
+        "resolution": null
+      },
+      {
+        "name": "Docstring Coverage",
+        "status": "warning",
+        "explanation": "Docstring coverage is 75.00% which is insufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff. Analyzed 16 functions across 3 files. (5 skipped: …",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "warning",
+        "explanation": "Add a property test for the introduced audit invariants. `partitionAdvisoriesById` accepts arbitrary advisory arrays and allowed-ID iterables, and `evaluateAudit` applies the covered, uncovered, expir…",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "warning",
+        "explanation": "Add focused snapshot coverage for the audit runner’s stable text output. This JavaScript change has no Rust or TypeScript compile-time behaviour, so trybuild is not required. However, `security/audit-…",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "Accept the title: it clearly identifies the main change, which adds Bun audit overrides and a time-bound `braces` exception. No roadmap item or issue reference is required by the provided context.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "Accept the description: it directly explains the dependency overrides, audit exception, validation, documentation, tests, and CI changes.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "PASS: The pull request changes internal dependency-audit and CI behaviour, not DigitalPuddle’s user-facing API, CLI, or simulator behaviour. The new `audit` script, exception ledger, and `bun run audi…",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The developer's guide documents the new audit tooling and workflow. It identifies `bun run audit`, its `scripts/run-audit.mjs` wrapper, the `security/audit-exceptions.json` coverage rule, expiry behav…",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Pass the module-level documentation check. Each new code module has a top-level docstring: `scripts/run-audit.mjs` states the audit purpose and failure rule (lines 1–6); `security/audit-utils.js` expl…",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "Pass the Domain Architecture check. Keep the audit runner and helpers in `scripts/` and `security/`; they use Node process, filesystem, path, JSON, and Bun CLI concerns without entering the applicatio…",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "Pass. The pull request changes the CI dependency-audit gate, not production request, service, queue, storage or network behaviour. The gate logs meaningful outcomes: unexpected advisories include the …",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

@@ -609,6 +609,26 @@ the parser directly; it is not part of the public `dakar-review` CLI API, and
 nothing outside the harness and its tests should import it. Parser and
 forwarding regressions for the harness belong in that same test file.
 
+### CodeRabbit round harvester
+
+`scripts/coderabbit-rounds-cli.mjs` maintains the CodeRabbit review rounds in
+`evals/coderabbit-rounds/` and their `cr-round-*` entries in
+`scripts/live-corpus.json`. Its `candidates`, `record`, `tag`, and `table`
+commands, and the method behind them, are described in that directory's
+`README.md`. The command module owns every side effect: `gh api graphql` calls,
+blobless bare clones, and file writes. `scripts/coderabbit-rounds.mjs` is pure
+and owns the rules: which summary-comment revision holds a round's final
+pre-merge table, how the table, its "Full details" sections, and finding
+headers parse, how a diff is classified, and whether a workflow would run for a
+`dakar-eval/` tag.
+
+`tests/coderabbit-rounds.test.mjs` covers those rules from inline fixtures and
+a throwaway Git repository, and checks that the committed records, the corpus
+entries, and the README table agree. It never contacts GitHub. When CodeRabbit
+changes its comment format, add the new format as a fixture before changing a
+parser, then rerun `record` over the existing rounds and confirm that the
+records change only where the new format applies.
+
 ## 4. Routed review conventions
 
 The default `deterministic-flex-v1` route uses deterministic file-class

@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/digitalpuddle",
+  "pr": 101,
+  "url": "https://github.com/leynos/digitalpuddle/pull/101",
+  "title": "Add recommended Oxlint plugins",
+  "round": {
+    "number": 1,
+    "base": "5fb024a4a8b06060c2dcde231fe72d3a65632845",
+    "head": "4bce0a818ef9d25e427c9099b99d3dccc36b8ea3",
+    "coderabbitRecordedBase": "5fb024a4a8b06060c2dcde231fe72d3a65632845",
+    "changedFiles": 60,
+    "shortstat": "60 files changed, 1585 insertions(+), 968 deletions(-)",
+    "fileKinds": {
+      "config": 4,
+      "docs": 2,
+      "javascript": 3,
+      "other": 1,
+      "typescript": 50
+    },
+    "sizeTier": "large",
+    "toolchain": "typescript",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-101-base",
+      "head": "refs/tags/dakar-eval/pr-101-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5587694734,
+      "url": "https://github.com/leynos/digitalpuddle/pull/101#pullrequestreview-5587694734",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-10-20T15:48:31Z",
+      "commit": "4bce0a818ef9d25e427c9099b99d3dccc36b8ea3"
+    },
+    "findings": [
+      {
+        "id": 4327046536,
+        "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046536",
+        "path": "scripts/run-audit.mjs",
+        "startLine": 80,
+        "line": 81,
+        "severity": "minor",
+        "category": null,
+        "effort": null,
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+      },
+      {
+        "id": 4327046553,
+        "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046553",
+        "path": "src/graphql/resolvers.ts",
+        "startLine": 44,
+        "line": 71,
+        "severity": "major",
+        "category": null,
+        "effort": null,
+        "title": "🎯 Functional Correctness** | **🟠 Major** | **⚡ Quick win"
+      },
+      {
+        "id": 4327046563,
+        "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046563",
+        "path": "src/handlers/user.ts",
+        "startLine": null,
+        "line": 150,
+        "severity": "minor",
+        "category": null,
+        "effort": null,
+        "title": "🩺 Stability & Availability** | **🟡 Minor** | **⚡ Quick win"
+      },
+      {
+        "id": 4327046572,
+        "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046572",
+        "path": "src/openapi/artifact.ts",
+        "startLine": null,
+        "line": 88,
+        "severity": "minor",
+        "category": null,
+        "effort": null,
+        "title": "🚀 Performance & Scalability** | **🟡 Minor** | **⚡ Quick win"
+      },
+      {
+        "id": 4327046589,
+        "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046589",
+        "path": "src/rest/index.ts",
+        "startLine": 99,
+        "line": 103,
+        "severity": "minor",
+        "category": null,
+        "effort": null,
+        "title": "🩺 Stability & Availability** | **🟡 Minor** | **⚡ Quick win"
+      },
+      {
+        "id": 4327046625,
+        "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046625",
+        "path": "src/simulation.ts",
+        "startLine": null,
+        "line": 27,
+        "severity": "major",
+        "category": null,
+        "effort": null,
+        "title": "📐 Maintainability & Code Quality** | **🟠 Major** | **⚡ Quick win"
+      },
+      {
+        "id": 4327046646,
+        "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046646",
+        "path": "tests/logging.test.ts",
+        "startLine": null,
+        "line": 275,
+        "severity": "minor",
+        "category": null,
+        "effort": null,
+        "title": "📐 Maintainability & Code Quality** | **🟡 Minor** | **⚡ Quick win"
+      },
+      {
+        "id": 4327046660,
+        "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046660",
+        "path": "tests/run-audit.test.mjs",
+        "startLine": 191,
+        "line": 207,
+        "severity": "trivial",
+        "category": null,
+        "effort": null,
+        "title": "🎯 Functional Correctness** | **🔵 Trivial** | **⚡ Quick win"
+      },
+      {
+        "id": 4327046669,
+        "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046669",
+        "path": "tests/support/startup-output.ts",
+        "startLine": null,
+        "line": 44,
+        "severity": "minor",
+        "category": null,
+        "effort": null,
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+      }
+    ],
+    "summaryComment": {
+      "id": 6294576344,
+      "url": "https://github.com/leynos/digitalpuddle/pull/101#issuecomment-6294576344",
+      "roundStartedAt": "2026-10-20T15:35:06Z",
+      "nextRoundStartedAt": "2026-10-22T20:21:59Z",
+      "revisionEditedAt": "2026-10-22T19:03:02Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "Fail the check because `bin/start.cjs:13-18` adds a rejection path that logs startup failure and sets `process.exitCode = 1`, but `tests/startup-output.test.ts` covers only successful startup and route responses. No test exercises a rejected `app.listen()` call, the error message, or the non-zero exit status.",
+        "resolution": "Add an integration test that occupies the configured port, starts `bin/start.cjs`, and asserts that the process exits non-zero, logs `Failed to start the DigitalPuddle simulation server`, and does not report successful startup. Release the occupied port in test cleanup."
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The tests cover the successful CommonJS CLI startup, OAuth validation, user handlers, pagination, audit errors, and OpenAPI invariants. However, the pull request adds a CLI startup rejection path in `bin/start.cjs`: it logs `Failed to start the DigitalPuddle simulation server` and sets `process.exitCode = 1`. `tests/startup-output.test.ts` only starts the CLI on an available port and checks successful output and `/simulation`; repository searches found no assertion for the failure message, exit code, or a rejected `listen` promise. This misses the required error-path and command-line boundary coverage.",
+        "resolution": "Add a behavioural test for `bin/start.cjs` that forces `app.listen` to fail, preferably by holding a port and starting the built CLI with that `PORT`. Capture stdout and stderr, assert the failure message, assert exit code `1`, and release the occupied port in cleanup. Keep the existing successful startup and route-response test."
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "warning",
+        "explanation": "The pull request changes user-facing runtime behaviour without updating `docs/users-guide.md`. `src/extend-api.ts:19-23,106-121` now requires a non-empty `redirect_uri` and returns `400 {\"message\":\"Invalid authorization query\"}` for invalid OAuth requests; `tests/base.test.ts:65-84` confirms this contract. `bin/start.cjs:8-18` also adds a documented CLI failure path with exit code `1`. The users' guide is unchanged and only documents normal startup at `docs/users-guide.md:45-70`; the new OAuth contract and failure behaviour are absent. The new ADR and developers' guide document lint policy for developers, not these user-facing changes.",
+        "resolution": "Update `docs/users-guide.md` with the OAuth authorization endpoint contract, including required and optional query parameters, the `302` redirect result, and the `400` error response. Document the CommonJS CLI startup failure behaviour and exit code. Add an n+1 migration note for any breaking compatibility changes introduced by the refactor."
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "The Oxlint tooling requirement is documented: `docs/developers-guide.md:91-94` points to ADR 0008, and ADR 0008 records the pins, rule ownership and exceptions. However, the pull request also changes several internal module contracts without documenting them in the developer's guide. Examples include `normalizeUser` and `NormalizedAuthenticatedUser` in `src/domain/user.ts:19-62`, the new `UserHandler*` contract in `src/handlers/user.ts:18-63`, the `applyRelayPagination` overloads in `src/graphql/relay.ts:46-57`, the GraphQL `*Shape` to `*Data` types in `src/graphql/to-graphql-shapes.ts:27-140`, and the JSON, REST and schema-loader contracts in `src/openapi/artifact.ts`, `src/rest/index.ts` and `src/utils.ts`. The guide contains no corresponding API or boundary documentation. Existing completed execplans and the roadmap require no update for this change.",
+        "resolution": "Add a concise internal-contracts section to `docs/developers-guide.md`. Document the user normalization and typed handler boundary, the Relay mapper overloads and GraphQL `*Data` types, the JSON schema validation boundary, the REST error and initial-state types, and the `getSchema` overload contract. State which contracts are transitional and identify the owning source modules. Keep the existing Oxlint ADR reference and update any affected design links."
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "warning",
+        "explanation": "The PR changes TypeScript compile-time contracts but adds no focused compile-time regression test. The diff changes overloads and exported types in `src/graphql/relay.ts`, `src/domain/user.ts`, `src/handlers/user.ts`, `src/graphql/to-graphql-shapes.ts`, `src/openapi/artifact.ts`, `src/rest/index.ts`, and `src/utils.ts`. The existing `tests/*.test-d.ts` files are unchanged and cover unrelated modules. Runtime tests exercise some calls, but they do not assert inferred return types or rejected usages. Existing output snapshots are focused, and startup ports and temporary paths are redacted.",
+        "resolution": "Add a TypeScript contract test under `tests/*.test-d.ts`, and keep it included by `check:types`. Assert the `applyRelayPagination` overloads, `normalizeUser` overload return types, `getSchema` JSON and GraphQL overloads, GraphQL mapper aliases, and the exported handler contracts. Add negative cases with `@ts-expect-error` where applicable. Retain focused output snapshots and redact ports, paths, timestamps, sizes, versions, and hashes."
+      },
+      {
+        "name": "Docstring Coverage",
+        "status": "inconclusive",
+        "explanation": "Docstring coverage is 57.89% which is insufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff. Analyzed 19 functions across 50 files. (8 skipped: 5 unsupported, 3 over the file limit.)",
+        "resolution": "Write docstrings for the functions missing them to satisfy the coverage threshold."
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title clearly summarises the main change: adding recommended Oxlint plugins. No roadmap or issue reference is required by the provided context.",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Accept the module documentation. Every changed TypeScript/JavaScript module has a leading JSDoc comment that states its purpose and role. Examples include `src/domain/user.ts:1-7`, `src/graphql/resolvers.ts:1-7`, `src/openapi/artifact.ts:1-8`, and `src/rest/index.ts:1-8`. The repository-wide source-module scan also found no module without a leading module comment.",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "Mark this check PASS. The pull request introduces or changes several range-based invariants and retains property coverage for them: Relay pagination uses generated node lists and page arguments in `tests/relay.test.ts:80-116`; recursive JSON canonicalisation uses generated JSON values in `tests/digitalocean-openapi-artifact.test.ts:189-210`; malformed user normalisation uses generated values in `tests/handlers-layout.test.ts:263-286`; capability ordering uses shuffled manifests in `tests/openapi-projections.test.ts:90-99`; audit partitioning and sanitisation also use fast-check properties. The remaining changes use small finite input tables or are type, formatting, and refactoring changes. No introduced proof assumption requires an exhaustive proof.",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "Preserve the current unit boundaries. `evaluateAudit` remains a pure query, while `main` owns the clock, audit process, file read, and console output. OpenAPI artefact helpers remain deterministic and free of filesystem, network, and process execution. The refresh command keeps fetch, filesystem, process execution, clock, and logging behind `SyncDependencies`. REST and GraphQL code keeps transport, store reads, validation, and projections in separate units. Startup rejection handling is explicit in `bin/start.cjs`; the `void` markers in the example and sync entry point only make intentional promise discards explicit. Tests exercise injected command dependencies and handler seams. The reviewed changes introduce no new query writes, hidden network calls, global mutable state, or unrelated unit responsibilities.",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "Pass. The changed domain code adds explicit validation for user IDs and organisation lists and returns a typed normalised user. It adds no HTTP status, header, filesystem, SQL, or environment handling to the domain module. Request parsing, JSON response validation, and HTTP status mapping remain in `src/handlers/user.ts` and `src/rest/index.ts`. The existing store-derived domain types and membership URL serializer are unchanged architectural baseline, not introduced by this pull request.",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "PASS — the operational changes have usable failure and outcome signals. `bin/start.cjs` logs startup failures and sets `process.exitCode = 1`. The new OAuth 400 response is covered by the existing structured HTTP response log, which records method, route path, status, and duration when enabled. REST handler failures include a stable `operationId` and error category/message. User normalisation and authentication failures emit bounded event fields. The OpenAPI refresh logs each stage, elapsed time, pin, artifact path/hash, and failure details without logging credentials or payloads. The audit command reports unexpected advisories and returns a non-zero status. The diff adds no new service, queue, storage, or tracing boundary that requires metrics or spans.",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The pull request description directly matches the changeset. It describes the Oxlint and ai-deslop configuration, dependency pins, ADR documentation, contract fixes, tests, and validation results.",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

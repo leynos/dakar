@@ -453,5 +453,61 @@
     "pr": 277,
     "base": "1fdc55e2c804b04b19046992db8096765e7f7128",
     "head": "30afe701516d44af9bb58bbe55e21e06572cb965"
+  },
+  {
+    "tier": "cr-round-small",
+    "repo": "leynos/simulacat-core",
+    "pr": 74,
+    "base": "35e8d5c6fd859d8fcfb2fd59249225f50980ad48",
+    "head": "d9d81d2e94471718ddffef16721a9d4197310113"
+  },
+  {
+    "tier": "cr-round-medium",
+    "repo": "leynos/simulacat-core",
+    "pr": 106,
+    "base": "03ce6cfc3815e92ce1a1422d0be784d11e693c7e",
+    "head": "60316b4ca82177c66ec4797828cffb51e4e98b2f"
+  },
+  {
+    "tier": "cr-round-large",
+    "repo": "leynos/simulacat-core",
+    "pr": 121,
+    "base": "312e29efec6c8d8685c01edb2511acf7328dfbea",
+    "head": "c7f68a5ab63ee49f29572f080d7065f5a52152a6"
+  },
+  {
+    "tier": "cr-round-medium",
+    "repo": "leynos/simulacat-core",
+    "pr": 141,
+    "base": "c2e5ddcb8092c327003f92916fe8e4a7befd5037",
+    "head": "7268b12500d95a30dcd6d3b31317a9301445938e"
+  },
+  {
+    "tier": "cr-round-medium",
+    "repo": "leynos/digitalpuddle",
+    "pr": 84,
+    "base": "0f683f97ac25fdc3e487131c6fc21c419fcce714",
+    "head": "83713b08bd9fc0a4d4c74ab0a6ddf28bbb37d9d0"
+  },
+  {
+    "tier": "cr-round-large",
+    "repo": "leynos/digitalpuddle",
+    "pr": 101,
+    "base": "5fb024a4a8b06060c2dcde231fe72d3a65632845",
+    "head": "4bce0a818ef9d25e427c9099b99d3dccc36b8ea3"
+  },
+  {
+    "tier": "cr-round-large",
+    "repo": "leynos/velocetty",
+    "pr": 217,
+    "base": "9941caa3cf874ba0af00ba862cf7d03ca4a88cd2",
+    "head": "3f2cd1aeb8b6e4c604f05c026a71e2e3d3c9e74d"
+  },
+  {
+    "tier": "cr-round-large",
+    "repo": "leynos/velocetty",
+    "pr": 252,
+    "base": "6078e4ee51f527d248c45bc967cf65b694d71e71",
+    "head": "eba7c7e826fb0131d9d96e5a056443764e5c3d93"
   }
 ]

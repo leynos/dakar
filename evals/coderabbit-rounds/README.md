@@ -1,11 +1,12 @@
 # CodeRabbit review rounds
 
-This directory holds reference data for 50 CodeRabbit review rounds on merged
-pull requests from 40 public `leynos/*` repositories. Each round pins the
+This directory holds reference data for 58 CodeRabbit review rounds on merged
+pull requests from 43 public `leynos/*` repositories. Each round pins the
 commits CodeRabbit reviewed and records what it reported about them: its inline
 findings and the result of every pre-merge check. The rounds are the recall and
 per-check reference for comparing Dakar with CodeRabbit, including the
-pre-merge check dispatch benchmark proposed in RFC 0001.
+pre-merge check dispatch benchmark proposed in
+[RFC 0001](../../docs/rfcs/rfc-0001-pre-merge-check-dispatch.md).
 
 The same rounds appear in `scripts/live-corpus.json` under the `cr-round-*`
 tiers, so `scripts/live-review-harness.mjs` can replay any of them. Both
@@ -43,6 +44,39 @@ edit history.
 The table cells truncate their text, so each explanation and resolution is
 taken from the check's "Full details" section in the same revision.
 
+## Harvesting rounds
+
+`scripts/coderabbit-rounds-cli.mjs` records rounds, and
+`scripts/coderabbit-rounds.mjs` holds the parsing and selection rules it
+applies. It talks to GitHub through `gh api graphql` with the caller's normal
+`gh` login, and verifies commits in blobless bare clones kept under the system
+temporary directory unless `--work` names another.
+
+```sh
+# List merged pull requests whose first CodeRabbit review recorded a commit.
+node scripts/coderabbit-rounds-cli.mjs candidates \
+  --search 'org:leynos is:pr is:merged merged:2026-11-15..2026-12-09' \
+  --out candidates.json
+
+# Record chosen rounds: write each record and its live-corpus.json entry.
+node scripts/coderabbit-rounds-cli.mjs record \
+  --round leynos/velocetty#252 --round leynos/digitalpuddle#101
+
+# Check that no workflow runs on a dakar-eval tag, then create the tags.
+node scripts/coderabbit-rounds-cli.mjs tag --dry-run --round leynos/velocetty#252
+node scripts/coderabbit-rounds-cli.mjs tag --round leynos/velocetty#252
+
+# Regenerate the table below from the records.
+node scripts/coderabbit-rounds-cli.mjs table
+```
+
+Recording is repeatable: a rerun rewrites the record and replaces the corpus
+entry, and refuses to overwrite an entry pinned under another tier. `tag`
+refuses when a tag exists at a different commit, or when a workflow on the
+default branch would run for a `dakar-eval/` tag, either through a `create`
+trigger or a `push` trigger whose filters select the tag. Selection is a
+judgement the script leaves to its caller.
+
 ## Selection
 
 Candidates were the 1,068 pull requests merged into a default branch between
@@ -55,17 +89,25 @@ selection:
   from the repository;
 - took at most two rounds from a repository, three in one case, to keep the
   corpus broad;
-- stratified by the number of changed files: 8 single-file rounds, 12 small (2
-  to 5 files), 16 medium (6 to 20) and 14 large (more than 20);
+- stratified by the number of changed files: 8 single-file rounds, 13 small (2
+  to 5 files), 19 medium (6 to 20) and 18 large (more than 20);
 - kept rounds without findings in the single-file, small and medium tiers to
   measure precision. Eleven rounds have no inline findings.
 
 The second harvest window, 2026-10-15 to 2026-11-14, was limited to Rust,
 TypeScript, and JavaScript repositories with at least 6 changed files, because
 the first window was dominated by small Python and documentation changes.
+
+A third harvest added 8 rounds from the TypeScript repositories
+`leynos/simulacat-core`, `leynos/digitalpuddle` and `leynos/velocetty`, merged
+between 2026-09-01 and 2026-12-09 with the current 14 or 15 check table. Those
+repositories carry most of the estate's TypeScript, which the first two
+harvests missed.
+
 Toolchain is the most-changed code kind in the round's diff, or `docs` or
-`config` when no code changed: 18 Rust, 16 Python, 13 docs and 3 config rounds.
-The corpus has no TypeScript-dominated round, because the estate has few.
+`config` when no code changed: 18 Rust, 16 Python, 6 TypeScript, 2 JavaScript,
+13 docs and 3 config rounds. The two JavaScript rounds come from the TypeScript
+repositories and change their build and test scripts.
 
 ## Record format
 
@@ -96,10 +138,11 @@ American English.
 
 - **Effective configuration.** The checks are whatever applied to each
   repository at the time. Most rounds have the 4 built-in checks and the 10
-  df12 organization checks. The two `leynos/concordat` rounds report only the
-  built-in checks, and one `leynos/netsuke` revision lists only the 10
-  organization checks.
-- **Inconclusive checks.** 53 of the 681 check results are `inconclusive`.
+  df12 organization checks; 11 rounds, six of them TypeScript rounds, also
+  report CodeRabbit's Docstring Coverage check. The two `leynos/concordat`
+  rounds report only the built-in checks, and one `leynos/netsuke` revision
+  lists only the 10 organization checks.
+- **Inconclusive checks.** 54 of the 799 check results are `inconclusive`.
   They are CodeRabbit's own outcome, not a recovery failure.
 - **Not ground truth.** CodeRabbit's findings and check results are a
   reference to compare against. Adjudication decides which of them are real.
@@ -108,58 +151,70 @@ American English.
 
 ## Rounds
 
-| Round                                        | Size   | Toolchain | Files | Findings | Pre-merge checks (not passed)            | Head       |
-| -------------------------------------------- | ------ | --------- | ----- | -------- | ---------------------------------------- | ---------- |
-| `leynos/agent-template-typescript-mockup#10` | tiny   | python    | 1     | 5        | 14 (1 failed)                            | `648022f4` |
-| `leynos/css-view#105`                        | tiny   | python    | 1     | 7        | 14 (2 failed, 1 warning)                 | `4f9b88e9` |
-| `leynos/df12-documentation-skills#25`        | tiny   | python    | 1     | 0        | 14 (2 failed, 3 warning)                 | `99c05685` |
-| `leynos/msgspec-crockford#77`                | tiny   | config    | 1     | 0        | 14 (1 warning)                           | `823c147a` |
-| `leynos/netsuke#1274`                        | tiny   | docs      | 1     | 0        | 10 (none)                                | `950f66fa` |
-| `leynos/ortho-config#673`                    | tiny   | config    | 1     | 1        | 14 (10 inconclusive)                     | `c7d49f1a` |
-| `leynos/podbot#326`                          | tiny   | config    | 1     | 1        | 14 (none)                                | `220846ce` |
-| `leynos/wireframe#1078`                      | tiny   | docs      | 1     | 1        | 14 (none)                                | `6ed49109` |
-| `leynos/axinite#841`                         | small  | python    | 5     | 1        | 14 (2 failed, 1 inconclusive, 1 warning) | `a5ab9067` |
-| `leynos/bash-completions-rpm#9`              | small  | python    | 3     | 8        | 14 (2 failed, 1 warning)                 | `26fa5cfb` |
-| `leynos/ccnag#100`                           | small  | python    | 3     | 1        | 14 (1 failed)                            | `0cd6f881` |
-| `leynos/ccnag#101`                           | small  | python    | 3     | 7        | 14 (2 failed, 2 warning)                 | `8ac4f175` |
-| `leynos/chutoro#502`                         | small  | docs      | 2     | 1        | 14 (none)                                | `c91e3b53` |
-| `leynos/dbar#145`                            | small  | rust      | 4     | 1        | 14 (10 inconclusive)                     | `7eedd9c3` |
-| `leynos/femtologging#707`                    | small  | python    | 4     | 0        | 14 (none)                                | `21a78ecf` |
-| `leynos/ishiban#46`                          | small  | docs      | 4     | 2        | 14 (1 failed)                            | `39966b27` |
-| `leynos/mornington#52`                       | small  | rust      | 5     | 1        | 14 (none)                                | `a8692979` |
-| `leynos/rentaneko#180`                       | small  | docs      | 4     | 1        | 14 (1 failed)                            | `ef515d2a` |
-| `leynos/rstest-bdd#994`                      | small  | docs      | 2     | 1        | 14 (2 failed, 1 warning)                 | `9973d46d` |
-| `leynos/splitters#76`                        | small  | rust      | 3     | 1        | 14 (10 inconclusive)                     | `ed3c2bae` |
-| `leynos/axinite#726`                         | medium | python    | 20    | 1        | 15 (3 failed, 2 warning)                 | `982cbbb7` |
-| `leynos/cabochon#119`                        | medium | docs      | 8     | 0        | 14 (2 failed)                            | `e7d538a3` |
-| `leynos/chutoro#413`                         | medium | python    | 8     | 1        | 14 (2 failed, 1 warning)                 | `f1b8fc20` |
-| `leynos/concordat#440`                       | medium | python    | 19    | 9        | 4 (none)                                 | `1ac038a7` |
-| `leynos/create-labels#187`                   | medium | docs      | 6     | 0        | 14 (2 failed)                            | `508a3ed4` |
-| `leynos/ddlint#453`                          | medium | rust      | 6     | 1        | 14 (10 inconclusive)                     | `c71c1703` |
-| `leynos/df12-www#199`                        | medium | python    | 8     | 0        | 14 (1 failed, 1 warning)                 | `8cf4b800` |
-| `leynos/diesel-cte-ext#236`                  | medium | docs      | 6     | 0        | 14 (2 failed)                            | `7f436ce8` |
-| `leynos/fingermouse#200`                     | medium | docs      | 6     | 0        | 14 (2 failed)                            | `2e2f06b4` |
-| `leynos/frankie#211`                         | medium | rust      | 14    | 1        | 14 (10 inconclusive)                     | `9e70030b` |
-| `leynos/gauss#303`                           | medium | rust      | 8     | 2        | 15 (3 failed, 1 warning)                 | `9698a4b5` |
-| `leynos/lille#406`                           | medium | rust      | 12    | 3        | 15 (2 failed, 2 warning)                 | `b8449931` |
-| `leynos/makeutil#110`                        | medium | docs      | 15    | 1        | 14 (none)                                | `c2b470e0` |
-| `leynos/malarky#83`                          | medium | rust      | 14    | 1        | 14 (none)                                | `4a7da409` |
-| `leynos/mdast-check#158`                     | medium | docs      | 6     | 0        | 14 (1 failed)                            | `e42640c6` |
-| `leynos/shared-actions#743`                  | medium | python    | 7     | 0        | 14 (2 failed, 1 warning)                 | `a56dbb46` |
-| `leynos/chutoro#507`                         | large  | rust      | 28    | 1        | 14 (2 warning)                           | `ae07723c` |
-| `leynos/comenq#317`                          | large  | rust      | 60    | 16       | 14 (2 failed, 1 warning)                 | `02ae91b0` |
-| `leynos/concordat#433`                       | large  | python    | 22    | 5        | 4 (none)                                 | `dfc0330f` |
-| `leynos/frankie#208`                         | large  | rust      | 33    | 3        | 14 (none)                                | `817243d7` |
-| `leynos/gauss#338`                           | large  | rust      | 52    | 7        | 14 (1 warning)                           | `91f4590e` |
-| `leynos/lading#430`                          | large  | python    | 35    | 2        | 14 (1 failed)                            | `cd09ba1c` |
-| `leynos/mriya#219`                           | large  | rust      | 26    | 7        | 15 (3 failed, 3 warning)                 | `8acad26d` |
-| `leynos/mriya#322`                           | large  | rust      | 33    | 2        | 14 (2 warning)                           | `3bccb483` |
-| `leynos/netsuke#1247`                        | large  | python    | 26    | 1        | 14 (1 inconclusive)                      | `1637f963` |
-| `leynos/odw-lint#20`                         | large  | docs      | 99    | 2        | 14 (none)                                | `c8b2a34f` |
-| `leynos/ortho-config#664`                    | large  | rust      | 27    | 8        | 15 (3 failed, 3 warning)                 | `501ab831` |
-| `leynos/weaver#489`                          | large  | rust      | 26    | 2        | 14 (none)                                | `47bb1b00` |
-| `leynos/whitaker#699`                        | large  | rust      | 42    | 1        | 14 (2 failed, 1 warning)                 | `4a75baaa` |
-| `leynos/wildside-engine#277`                 | large  | rust      | 23    | 2        | 14 (1 failed, 1 inconclusive, 1 warning) | `30afe701` |
+<!-- rounds-table:start -->
 
-_Table: the 50 rounds. Findings counts inline findings in the round's review.
+| Round                                        | Size   | Toolchain  | Files | Findings | Pre-merge checks (not passed)            | Head       |
+| -------------------------------------------- | ------ | ---------- | ----- | -------- | ---------------------------------------- | ---------- |
+| `leynos/agent-template-typescript-mockup#10` | tiny   | python     | 1     | 5        | 14 (1 failed)                            | `648022f4` |
+| `leynos/css-view#105`                        | tiny   | python     | 1     | 7        | 14 (2 failed, 1 warning)                 | `4f9b88e9` |
+| `leynos/df12-documentation-skills#25`        | tiny   | python     | 1     | 0        | 14 (2 failed, 3 warning)                 | `99c05685` |
+| `leynos/msgspec-crockford#77`                | tiny   | config     | 1     | 0        | 14 (1 warning)                           | `823c147a` |
+| `leynos/netsuke#1274`                        | tiny   | docs       | 1     | 0        | 10 (none)                                | `950f66fa` |
+| `leynos/ortho-config#673`                    | tiny   | config     | 1     | 1        | 14 (10 inconclusive)                     | `c7d49f1a` |
+| `leynos/podbot#326`                          | tiny   | config     | 1     | 1        | 14 (none)                                | `220846ce` |
+| `leynos/wireframe#1078`                      | tiny   | docs       | 1     | 1        | 14 (none)                                | `6ed49109` |
+| `leynos/axinite#841`                         | small  | python     | 5     | 1        | 14 (2 failed, 1 inconclusive, 1 warning) | `a5ab9067` |
+| `leynos/bash-completions-rpm#9`              | small  | python     | 3     | 8        | 14 (2 failed, 1 warning)                 | `26fa5cfb` |
+| `leynos/ccnag#100`                           | small  | python     | 3     | 1        | 14 (1 failed)                            | `0cd6f881` |
+| `leynos/ccnag#101`                           | small  | python     | 3     | 7        | 14 (2 failed, 2 warning)                 | `8ac4f175` |
+| `leynos/chutoro#502`                         | small  | docs       | 2     | 1        | 14 (none)                                | `c91e3b53` |
+| `leynos/dbar#145`                            | small  | rust       | 4     | 1        | 14 (10 inconclusive)                     | `7eedd9c3` |
+| `leynos/femtologging#707`                    | small  | python     | 4     | 0        | 14 (none)                                | `21a78ecf` |
+| `leynos/ishiban#46`                          | small  | docs       | 4     | 2        | 14 (1 failed)                            | `39966b27` |
+| `leynos/mornington#52`                       | small  | rust       | 5     | 1        | 14 (none)                                | `a8692979` |
+| `leynos/rentaneko#180`                       | small  | docs       | 4     | 1        | 14 (1 failed)                            | `ef515d2a` |
+| `leynos/rstest-bdd#994`                      | small  | docs       | 2     | 1        | 14 (2 failed, 1 warning)                 | `9973d46d` |
+| `leynos/simulacat-core#74`                   | small  | typescript | 5     | 2        | 15 (none)                                | `d9d81d2e` |
+| `leynos/splitters#76`                        | small  | rust       | 3     | 1        | 14 (10 inconclusive)                     | `ed3c2bae` |
+| `leynos/axinite#726`                         | medium | python     | 20    | 1        | 15 (3 failed, 2 warning)                 | `982cbbb7` |
+| `leynos/cabochon#119`                        | medium | docs       | 8     | 0        | 14 (2 failed)                            | `e7d538a3` |
+| `leynos/chutoro#413`                         | medium | python     | 8     | 1        | 14 (2 failed, 1 warning)                 | `f1b8fc20` |
+| `leynos/concordat#440`                       | medium | python     | 19    | 9        | 4 (none)                                 | `1ac038a7` |
+| `leynos/create-labels#187`                   | medium | docs       | 6     | 0        | 14 (2 failed)                            | `508a3ed4` |
+| `leynos/ddlint#453`                          | medium | rust       | 6     | 1        | 14 (10 inconclusive)                     | `c71c1703` |
+| `leynos/df12-www#199`                        | medium | python     | 8     | 0        | 14 (1 failed, 1 warning)                 | `8cf4b800` |
+| `leynos/diesel-cte-ext#236`                  | medium | docs       | 6     | 0        | 14 (2 failed)                            | `7f436ce8` |
+| `leynos/digitalpuddle#84`                    | medium | javascript | 9     | 6        | 15 (3 failed, 3 warning)                 | `83713b08` |
+| `leynos/fingermouse#200`                     | medium | docs       | 6     | 0        | 14 (2 failed)                            | `2e2f06b4` |
+| `leynos/frankie#211`                         | medium | rust       | 14    | 1        | 14 (10 inconclusive)                     | `9e70030b` |
+| `leynos/gauss#303`                           | medium | rust       | 8     | 2        | 15 (3 failed, 1 warning)                 | `9698a4b5` |
+| `leynos/lille#406`                           | medium | rust       | 12    | 3        | 15 (2 failed, 2 warning)                 | `b8449931` |
+| `leynos/makeutil#110`                        | medium | docs       | 15    | 1        | 14 (none)                                | `c2b470e0` |
+| `leynos/malarky#83`                          | medium | rust       | 14    | 1        | 14 (none)                                | `4a7da409` |
+| `leynos/mdast-check#158`                     | medium | docs       | 6     | 0        | 14 (1 failed)                            | `e42640c6` |
+| `leynos/shared-actions#743`                  | medium | python     | 7     | 0        | 14 (2 failed, 1 warning)                 | `a56dbb46` |
+| `leynos/simulacat-core#106`                  | medium | javascript | 10    | 2        | 15 (1 failed)                            | `60316b4c` |
+| `leynos/simulacat-core#141`                  | medium | typescript | 17    | 1        | 14 (2 failed, 3 warning)                 | `7268b125` |
+| `leynos/chutoro#507`                         | large  | rust       | 28    | 1        | 14 (2 warning)                           | `ae07723c` |
+| `leynos/comenq#317`                          | large  | rust       | 60    | 16       | 14 (2 failed, 1 warning)                 | `02ae91b0` |
+| `leynos/concordat#433`                       | large  | python     | 22    | 5        | 4 (none)                                 | `dfc0330f` |
+| `leynos/digitalpuddle#101`                   | large  | typescript | 60    | 9        | 15 (2 failed, 1 inconclusive, 3 warning) | `4bce0a81` |
+| `leynos/frankie#208`                         | large  | rust       | 33    | 3        | 14 (none)                                | `817243d7` |
+| `leynos/gauss#338`                           | large  | rust       | 52    | 7        | 14 (1 warning)                           | `91f4590e` |
+| `leynos/lading#430`                          | large  | python     | 35    | 2        | 14 (1 failed)                            | `cd09ba1c` |
+| `leynos/mriya#219`                           | large  | rust       | 26    | 7        | 15 (3 failed, 3 warning)                 | `8acad26d` |
+| `leynos/mriya#322`                           | large  | rust       | 33    | 2        | 14 (2 warning)                           | `3bccb483` |
+| `leynos/netsuke#1247`                        | large  | python     | 26    | 1        | 14 (1 inconclusive)                      | `1637f963` |
+| `leynos/odw-lint#20`                         | large  | docs       | 99    | 2        | 14 (none)                                | `c8b2a34f` |
+| `leynos/ortho-config#664`                    | large  | rust       | 27    | 8        | 15 (3 failed, 3 warning)                 | `501ab831` |
+| `leynos/simulacat-core#121`                  | large  | typescript | 96    | 9        | 15 (1 failed, 4 warning)                 | `c7f68a5a` |
+| `leynos/velocetty#217`                       | large  | typescript | 22    | 4        | 15 (3 failed, 5 warning)                 | `3f2cd1ae` |
+| `leynos/velocetty#252`                       | large  | typescript | 61    | 21       | 14 (4 failed, 3 warning)                 | `eba7c7e8` |
+| `leynos/weaver#489`                          | large  | rust       | 26    | 2        | 14 (none)                                | `47bb1b00` |
+| `leynos/whitaker#699`                        | large  | rust       | 42    | 1        | 14 (2 failed, 1 warning)                 | `4a75baaa` |
+| `leynos/wildside-engine#277`                 | large  | rust       | 23    | 2        | 14 (1 failed, 1 inconclusive, 1 warning) | `30afe701` |
+
+<!-- rounds-table:end -->
+
+_Table: the 58 rounds. Findings counts inline findings in the round's review.
 Pre-merge checks gives the number of checks and those that did not pass._
