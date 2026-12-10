@@ -434,13 +434,16 @@ decision criteria respect that.
   pre-merge check statuses (passed, warning, failed, or inconclusive) are the
   per-check reference. Both are already recorded, with the review URL, commit,
   and submission time.
-- Two adjudicators classify each CodeRabbit inline finding, and each accepted
-  Dakar finding in every arm, as real or not, blind to the tool and the arm.
-  Dakar findings that CodeRabbit did not report are included, because precision
-  counts them. A third adjudicator resolves disagreements, and agreement is
-  recorded. A finding is real if a maintainer would accept it as a valid
-  concern on the pinned commit. The outcome is written to each round record's
-  `adjudication` field.
+- Adjudication follows the corpus's
+  [adjudication protocol](../../evals/coderabbit-rounds/adjudication-protocol.md):
+  a single judge or a heterogeneous panel, blind to the tool and the arm,
+  calibrated against a human-labelled gold subset, with agreement recorded. It
+  classifies each CodeRabbit inline finding and each accepted Dakar finding in
+  every arm, including Dakar findings that CodeRabbit did not report, because
+  precision counts them. A finding is real if a maintainer would accept it as a
+  valid concern on the pinned commit; partially valid findings count towards
+  recall. Each round is judged against the current review configuration. The
+  outcome is written to each round record's `adjudication` field.
 - Attribute an inline finding to a check only where the CodeRabbit check
   status named it, or where a check's text clearly covers the finding. Record
   such attributions as adjudicator judgements.

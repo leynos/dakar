@@ -128,7 +128,9 @@ Each `<repository>-pr-<number>.json` file holds one round:
 - `coderabbit.premergeChecks`: one entry per check, with `name`, `status`
   (`passed`, `warning`, `failed` or `inconclusive`), and the full `explanation`
   and `resolution` text.
-- `adjudication`: `null` until the findings and check results are adjudicated.
+- `adjudication`: `null` until the findings and check results are adjudicated
+  under the [adjudication protocol](adjudication-protocol.md), which defines
+  the field's shape.
 
 The explanations and resolutions are CodeRabbit's own text, quoted verbatim.
 They are excluded from the spelling gate, because they are third-party data in
