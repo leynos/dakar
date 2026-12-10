@@ -543,8 +543,8 @@ about USD 115 over 759 runs: 174 runs for `inline` at up to USD 0.124, 174 runs
 each for `grouped` and `relevant-grouped` at up to USD 0.141, and 174 runs for
 `relevant` and 63 for `per-check` at up to USD 0.188.
 
-No round in the current corpus needs the secondary condition. 56 rounds ran
-the 10 df12 organization checks, and the two `leynos/concordat` rounds ran
+No round in the current corpus needs the secondary condition. 56 rounds ran the
+10 df12 organization checks, and the two `leynos/concordat` rounds ran
 CodeRabbit's built-in checks only, so no repository has a policy of its own
 that differs from the df12 policy. The secondary condition runs arm `relevant`
 only, because it needs a verdict per check and no grouping of another
@@ -612,9 +612,11 @@ The decision is recorded as a new ADR. Its number is allocated at acceptance;
 ## Risks
 
 - **Corpus bias.** The df12 policy's conventions on testing, documentation, and
-  architecture may not match other repositories. An arm may then look better or
-  worse for reasons unrelated to dispatch. The secondary condition and
-  reporting by toolchain partly mitigate this.
+  architecture may not match other repositories. Every round comes from a
+  `leynos/*` repository that ran the df12 organization checks or none, so an
+  arm may look better or worse for reasons that do not transfer. Reporting by
+  toolchain partly mitigates this now, and the secondary condition will once
+  the corpus includes a repository with checks of its own.
 - **CodeRabbit non-determinism and cost.** CodeRabbit's output varies across
   runs and rounds, and its spend is not visible to this benchmark. Recall is
   reported against CodeRabbit's findings, not against ground truth.
