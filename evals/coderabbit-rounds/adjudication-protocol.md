@@ -737,7 +737,7 @@ quoted rate for any provider.
 
 _Table 4: illustrative volumes. A "run set" is one arm and one repeat._
 
-RFC 0001 estimates its own worst-case benchmark spend at about USD 196. Full
+RFC 0001 estimates its own worst-case benchmark spend at about USD 115. Full
 panel adjudication of every item would cost several times that, which bears out
 FAGI's warning that judge cost can rival production cost. The cost controls
 below bring it down.
