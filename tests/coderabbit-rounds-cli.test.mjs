@@ -277,28 +277,48 @@ describe('tag', () => {
     assert.deepEqual(result.requests, ['tags', 'createRef', 'createRef'])
   })
 
-  test('refuses when a workflow would run on the tag, before reading or writing tags', () => {
+  /** Each refusal must hold with and without `--dry-run`. */
+  const modes = [[[]], [['--dry-run']]]
+
+  test.each(modes)('refuses when a workflow would run on the tag, before any GitHub request (flags %j)', (flags) => {
     const box = sandbox({ workflow: 'on: create\njobs: {}\n' })
     recorded(box)
 
-    const result = runCli(box, roundFixtures(box), ['tag', '--round', `${REPO}#${PR}`])
+    const result = runCli(box, roundFixtures(box), ['tag', ...flags, '--round', `${REPO}#${PR}`])
 
     assert.notEqual(result.status, 0)
     assert.match(result.stderr, /would trigger workflows:\n\.github\/workflows\/ci\.yml: create runs on every tag creation/u)
     assert.deepEqual(result.requests, [])
   })
 
-  test('refuses when an existing tag points at another commit', () => {
+  test.each(modes)('refuses when an existing tag points at another commit (flags %j)', (flags) => {
     const box = sandbox()
     recorded(box)
     const fixtures = roundFixtures(box)
     fixtures.tags.repository.refs.nodes = [{ name: 'pr-7-base', target: { oid: box.later } }]
 
-    const result = runCli(box, fixtures, ['tag', '--round', `${REPO}#${PR}`])
+    const result = runCli(box, fixtures, ['tag', ...flags, '--round', `${REPO}#${PR}`])
 
     assert.notEqual(result.status, 0)
     assert.match(result.stderr, new RegExp(`pr-7-base already points at ${box.later}`, 'u'))
     assert.ok(!result.requests.includes('createRef'))
+  })
+
+  test.each(modes)('names the repository and the failed command when the workflows cannot be listed (flags %j)', (flags) => {
+    const box = sandbox()
+    recorded(box)
+    const clone = join(box.work, REPO.replace('/', '__'))
+    rmSync(clone, { recursive: true, force: true })
+    mkdirSync(clone)
+
+    const result = runCli(box, roundFixtures(box), ['tag', ...flags, '--round', `${REPO}#${PR}`])
+
+    assert.notEqual(result.status, 0)
+    assert.match(
+      result.stderr,
+      /^example\/widget: could not read the workflows on the default branch: git ls-tree --name-only failed \(exit 128\): fatal: not a git repository/u,
+    )
+    assert.deepEqual(result.requests, [])
   })
 
   test('a failed workflow listing throws instead of reporting no workflows', () => {

@@ -553,6 +553,25 @@ export function triggeringWorkflows(cloneDir, tag) {
 }
 
 /**
+ * Find the workflows a round's tag would trigger, naming the repository when
+ * they cannot be read.
+ *
+ * @param {RoundReference} round - the round.
+ * @param {string} workDir - the directory holding clones.
+ * @param {string} tag - the tag name, without `refs/tags/`.
+ * @returns {string[]} one line per triggering workflow and reason.
+ */
+function workflowBlockers(round, workDir, tag) {
+  try {
+    return triggeringWorkflows(ensureClone(round.repo, workDir), tag)
+  } catch (error) {
+    throw new Error(`${round.repo}: could not read the workflows on the default branch: ${error.message}`, {
+      cause: error,
+    })
+  }
+}
+
+/**
  * Read the `dakar-eval` tags a repository already has.
  *
  * @param {RoundReference} round - any round in the repository.
@@ -596,7 +615,7 @@ function tagRound(paths, reference, workDir, dryRun) {
   const round = parseRoundReference(reference)
   const record = JSON.parse(readFileSync(recordPath(paths, round), 'utf8'))
   const names = roundTags(round.pr)
-  const blockers = triggeringWorkflows(ensureClone(round.repo, workDir), names.head.slice('refs/tags/'.length))
+  const blockers = workflowBlockers(round, workDir, names.head.slice('refs/tags/'.length))
   if (blockers.length > 0) {
     throw new Error(`${reference}: a dakar-eval tag would trigger workflows:\n${blockers.join('\n')}`)
   }
