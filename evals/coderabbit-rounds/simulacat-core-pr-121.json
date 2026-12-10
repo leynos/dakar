@@ -139,6 +139,7 @@
       "url": "https://github.com/leynos/simulacat-core/pull/121#issuecomment-6269301446",
       "roundStartedAt": "2026-10-19T16:44:24Z",
       "nextRoundStartedAt": "2026-10-19T18:34:18Z",
+      "supersededAt": "2026-10-20T10:39:50Z",
       "revisionEditedAt": "2026-10-19T18:08:16Z"
     },
     "premergeChecks": [
@@ -146,90 +147,105 @@
         "name": "Testing (Overall)",
         "status": "failed",
         "explanation": "The tests do not guard all changed behaviour. `src/utils.ts` adds and exports `getOpenApiDocument`, including rejection of non-`.json` files, but `tests/utils.test.ts` only tests `getSchema`; no test references the new helper. A faulty helper that accepts GraphQL input would pass the current tests. `convertRepositoryToGraphql` also changed from using `repo.node_id` to always deriving the canonical ID, but the test fixture sets `node_id` to that same canonical value. Retaining the old implementation would therefore pass the test.",
+        "explanationSource": "details",
         "resolution": "Add direct `getOpenApiDocument` tests for valid OpenAPI JSON, non-JSON rejection, and invalid OpenAPI content. Change the GraphQL converter fixture to use a deliberately different `node_id`, then assert that conversion returns the canonical owner-qualified ID. Add coverage for the changed URL error branch if null URL metadata remains a supported runtime input."
       },
       {
         "name": "User-Facing Documentation",
         "status": "warning",
         "explanation": "The PR changes user-facing extension behaviour in `src/store/index.ts`: `extendStore` actions are now merged with built-in actions last, so built-in actions override caller actions on name collisions. `docs/users-guide.md` only states that `extend.extendStore` adds actions and does not explain the precedence. The guide has no entry for this breaking change, and no migration document was added.",
+        "explanationSource": "details",
         "resolution": "Document the action-name collision rule in `docs/users-guide.md` under Configuration and extensions. Add a pre-1.0 n+1 migration document that explains the changed precedence and how consumers must rename or adjust colliding actions. Link the migration document from the users guide and README."
       },
       {
         "name": "Developer Documentation",
         "status": "warning",
         "explanation": "The PR documents the Oxlint plug-ins in `docs/developers-guide.md` and records their decision in `docs/adr-001-linting-strategy.md`. It does not document the changed build requirement in `tsconfig.json`: the TypeScript library changes from `ES2022` to `ES2023`. The branch adds `toSorted()` and `toReversed()` usage, so this is an introduced compiler-library requirement. The developer guide contains no `ES2023`, `tsconfig`, or ECMAScript library guidance.",
+        "explanationSource": "details",
         "resolution": "Update `docs/developers-guide.md` with the TypeScript build requirement. State that `tsconfig.json` uses the `DOM` and `ES2023` libraries while the emit target remains `ES2022`, and explain that the library setting supports the new `toSorted()` and `toReversed()` usage. Also name the pinned `oxlint-tsgolint` type-aware backend in the tooling workflow, with the ADR as the version reference."
       },
       {
         "name": "Domain Architecture",
         "status": "warning",
         "explanation": "Remove the new Zod dependency from the domain reducer. `src/store/actions/repository.ts` is labelled a pure policy module, but the PR adds `import {z} from 'zod'` and calls `safeParse` inside `applyRepositoryUpdate`. This makes domain logic depend on an external validation concern and parses untrusted input inside the reducer. The repository architecture guidance requires Zod parsing in the adapter before commands reach the reducer.",
+        "explanationSource": "details",
         "resolution": "Remove `z` and `writableFieldValueSchema` from `src/store/actions/repository.ts`. Keep `applyRepositoryUpdate` limited to pure whitelist application over `UpdateRepositoryCommand`. Validate request values in `src/rest/repository-patch.ts` or the shared use-case adapter before command construction. If defensive runtime filtering remains necessary, use a local primitive check without an external validation dependency. Keep tests for adapter parsing separate from pure reducer tests."
       },
       {
         "name": "Observability",
         "status": "warning",
         "explanation": "The PR introduces an unobserved GraphQL reliability failure. `src/graphql/converters/early-entities.ts:13-17` now throws when commit, issue, or pull-request URL projection returns `null` or `undefined`; `src/graphql/converters/repository.ts:123-127` adds the same failure for repositories. These exceptions can turn a GraphQL response into an error, but the changed code records no bounded metric or structured log. Existing URL observability covers request-origin selection and unknown GraphQL typenames only (`src/http/url-observability.ts:79-123`), and `src/graphql/to-graphql.ts:29-32` observes only the typename path. The `/metrics` route exposes those existing counters (`src/extend-api.ts:67-72`), so maintainers cannot detect or diagnose this new projection-failure mode from production signals.",
+        "explanationSource": "details",
         "resolution": "Add a bounded GraphQL projection-failure observation at each new throw. Record entity kind and a stable failure reason only; use the existing request transport and request ID for correlation, and do not add owner, repository, SHA, URL, or other unbounded values as metric labels. Expose the counter through `/metrics`, emit an optional structured diagnostic at the failure boundary, and add tests for the counter and its bounded Prometheus labels."
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title accurately identifies the main change: enabling the Unicorn and deslop Oxlint plug-ins. No roadmap or issue reference is required because the description states that none applies.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description directly covers the lint plug-ins, dependency pinning, remediation work, documentation, validation results, and related changes.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Docstring Coverage",
         "status": "passed",
         "explanation": "Docstring coverage is 100.00% which is sufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff. Analyzed 21 functions across 50 files. (45 skipped: 7 unsupported, 38 over the file limit.)",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "passed",
         "explanation": "PASS — All changed JavaScript and TypeScript modules have a leading JSDoc block with `@file`. The headers state each module's purpose and role, and the multi-line headers describe relationships where needed, for example `src/extend-api.ts`, `src/graphql/handler.ts`, `src/store/actors.ts`, and `src/utils.ts`. The repository's module rule requires this form. The only tracked module without such documentation is the pre-existing generated `src/__generated__/resolvers-types.ts`, which the Oxlint configuration excludes and which this pull request does not change.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "passed",
         "explanation": "Pass the testing check. The pull request adds meaningful coverage at the correct boundaries. `tests/run-audit.test.mjs` covers malformed reports, expiry errors, partition invariants, and runs the real CLI with a fake `bun` process. `tests/relay.test.ts` covers pagination mappings, empty pages, invalid cursors, negative limits, and generated-window invariants. `tests/request-url.test.ts` covers invalid origins, fallback resolution, failures, observations, and generated URL properties. GraphQL converter and REST tests cover URL projection, repository edge cases, scoped entity lookups, and response schemas. `tests/repository-write.test.ts` exercises PATCH persistence through REST and GraphQL, malformed payloads, and observability. `tests/store-actions.test.ts` covers FIFO ordering, independent keys, failure retention, batching, and runtime-invalid values. The remaining changes are type-only, lint remediation, documentation, or explicit `void` handling with no changed observable behaviour requiring additional end-to-end coverage.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "passed",
         "explanation": "PASS. The changed behaviour with range-based invariants has fast-check coverage. `tests/relay.test.ts:16-124` checks pagination across generated node lists and cursor arguments after the `applyRelayPagination` changes. `tests/request-url.test.ts:248-257` and `tests/urls.test.ts:358-420` check URL derivation across generated hosts, roots and ref names. `tests/store-actions.test.ts:66-145` checks repository-update idempotence, determinism and whitelist preservation for generated commands. `tests/run-audit.test.mjs:151-171` checks audit partitioning across generated advisories and orderings. The remaining changes are configuration, type refactors, finite-field validation, or behaviour-preserving lint remediations. No introduced lemma or formal proof assumption requires an exhaustive proof.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "passed",
         "explanation": "PASS — TypeScript compile-time coverage exists through the strict `bunx tsc --noEmit` gate, which includes `src/**/*.ts` and `tests/**/*.ts`, plus `tests/documented-surface.test-d.ts` and `tests/public-actions.test-d.ts` with exact-type and `@ts-expect-error` assertions. The changed `applyRelayPagination` overload forms are compiled and exercised in `tests/relay.test.ts`. Structured output has focused assertions and existing snapshots for audit output, GraphQL errors, metrics, and Oxlint diagnostics. Snapshot data uses fixed inputs and normalises the Oxlint workspace path.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "passed",
         "explanation": "No explicit Unit Architecture failure is introduced. GraphQL converters and REST GET handlers read through the supplied store and selectors; they do not dispatch writes or access network clients. The repository PATCH path makes mutation explicit through `buildUpdateRepositoryCommand` and `updateRepositoryUseCase(simulationStore, command)`, with write observation at the handler boundary. The new `getOpenApiDocument` helper isolates filesystem loading and JSON validation, documents its thrown failures, and is called during REST setup rather than through a pure query path. The change removes the `new Date(0)` query fallback. Process execution and environment access remain in command or adapter boundaries, with injected dependencies retained in `scripts/run-audit.mjs`. The changed tests continue to use store doubles and schema validation at the relevant seams.",
+        "explanationSource": "details",
         "resolution": null
       }
     ]

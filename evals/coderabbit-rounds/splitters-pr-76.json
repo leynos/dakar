@@ -49,91 +49,106 @@
       "url": "https://github.com/leynos/splitters/pull/76#issuecomment-6876727284",
       "roundStartedAt": "2026-11-14T11:40:37Z",
       "nextRoundStartedAt": "2026-11-14T12:45:43Z",
-      "revisionEditedAt": "2026-11-14T12:19:26Z"
+      "supersededAt": "2026-11-14T11:51:07Z",
+      "revisionEditedAt": "2026-11-14T11:44:28Z"
     },
     "premergeChecks": [
       {
         "name": "Testing (Overall)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title \"Disable the Cranelift development default\" matches the main change: the development-profile Cranelift selection is commented out and LLVM becomes the default backend. It omits the roadmap or issue reference the requirements may call for, but the title requirements only mention such references where a roadmap task or GitHub issue is referenced in the description or execplan. Neither applies here, so the title meets the requirements.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description states that Cranelift is disabled estate-wide in the development profile, that LLVM is the default backend, and that the unstable key, component and opt-in route remain. It also gives a review date and a validation gate. It relates directly to the changeset.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       }
     ]

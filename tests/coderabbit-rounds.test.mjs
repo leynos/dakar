@@ -36,13 +36,14 @@ import {
   parseFindingHeader,
   parsePremergeChecks,
   renderRoundsTable,
+  namesCommit,
   reviewRange,
   roundRevision,
   sizeTier,
   tagTriggerReasons,
   toolchainOf,
 } from '../scripts/coderabbit-rounds.mjs'
-import { describeDiff, parseRoundReference, withRoundsTable } from '../scripts/coderabbit-rounds-cli.mjs'
+import { describeDiff, laterThan, parseRoundReference, withRoundsTable } from '../scripts/coderabbit-rounds-cli.mjs'
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..')
 const RECORDS_DIR = join(ROOT, 'evals', 'coderabbit-rounds')
@@ -113,6 +114,32 @@ describe('roundRevision', () => {
     assert.equal(position.revision, JSON.parse('null'))
   })
 
+  test('closes the window at the first revision that names a later commit', () => {
+    const paused = `${firstTable}\n> - Last reviewed commit: ${HEAD}\n> - Latest commit, not reviewed: ${NEXT_HEAD}`
+    const reassessed = tableRevision([['Testing (Overall)', 'Passed', `Tests at head ${NEXT_HEAD.slice(0, 7)}.`]])
+    const history = [
+      { editedAt: '2026-12-01T10:01:00Z', body: startMarker(BASE, HEAD) },
+      { editedAt: '2026-12-01T10:05:00Z', body: firstTable },
+      { editedAt: '2026-12-01T10:30:00Z', body: paused },
+      { editedAt: '2026-12-01T10:40:00Z', body: reassessed },
+    ]
+
+    const position = roundRevision(history, HEAD, [NEXT_HEAD])
+
+    assert.equal(position.supersededAt, '2026-12-01T10:30:00Z')
+    assert.equal(position.nextRoundStartedAt, JSON.parse('null'))
+    assert.equal(position.revision.editedAt, '2026-12-01T10:05:00Z')
+    assert.equal(roundRevision(history, HEAD).revision.editedAt, '2026-12-01T10:40:00Z')
+  })
+
+  test('names a commit by its full identifier or a seven-digit abbreviation', () => {
+    assert.ok(namesCommit(`at ${NEXT_HEAD}`, [NEXT_HEAD]))
+    assert.ok(namesCommit('the head (ccccccc) passes', [NEXT_HEAD]))
+    assert.ok(!namesCommit('the head (cccccc) passes', [NEXT_HEAD]))
+    assert.ok(!namesCommit(`hash ${'c'.repeat(7)}d`, [NEXT_HEAD]))
+    assert.ok(!namesCommit(`at ${NEXT_HEAD}`, []))
+  })
+
   test('reads the reviewed range only from full commit identifiers', () => {
     assert.deepEqual(reviewRange(startMarker(BASE, HEAD)), { base: BASE, head: HEAD })
     assert.equal(reviewRange('between abc1234 and def5678'), undefined)
@@ -155,12 +182,39 @@ Add a test.
         name: 'Testing (Overall)',
         status: 'failed',
         explanation: 'The change adds behaviour without a test.\nIt needs one.',
+        explanationSource: 'details',
         resolution: 'Add a test.',
       },
-      { name: 'Title check', status: 'passed', explanation: 'The title fits.', resolution: JSON.parse('null') },
-      { name: 'Observability', status: 'warning', explanation: 'Logs are thin.', resolution: JSON.parse('null') },
-      { name: 'Unit Architecture', status: 'inconclusive', explanation: 'Could not decide.', resolution: JSON.parse('null') },
+      {
+        name: 'Title check',
+        status: 'passed',
+        explanation: 'The title fits.',
+        explanationSource: 'table',
+        resolution: JSON.parse('null'),
+      },
+      {
+        name: 'Observability',
+        status: 'warning',
+        explanation: 'Logs are thin.',
+        explanationSource: 'table',
+        resolution: JSON.parse('null'),
+      },
+      {
+        name: 'Unit Architecture',
+        status: 'inconclusive',
+        explanation: 'Could not decide.',
+        explanationSource: 'table',
+        resolution: JSON.parse('null'),
+      },
     ])
+  })
+
+  test('reads full details whose summary has no strong element', () => {
+    const plain = details.replace('<summary><strong>Full details: Testing (Overall)</strong></summary>', '<summary>Full details: Testing (Overall)</summary>')
+    const [check] = parsePremergeChecks(tableRevision([['Testing (Overall)', 'Error', 'The change adds…']], plain))
+
+    assert.equal(check.explanationSource, 'details')
+    assert.equal(check.resolution, 'Add a test.')
   })
 
   test('keeps a check once when the table is rendered twice', () => {
@@ -304,6 +358,7 @@ describe('records', () => {
   const position = {
     roundStartedAt: '2026-12-01T10:01:00Z',
     nextRoundStartedAt: JSON.parse('null'),
+    supersededAt: JSON.parse('null'),
     recordedBase: BASE,
     revision: { editedAt: '2026-12-01T10:06:00Z', body: tableRevision([['Title check', 'Passed', 'Fine.']]) },
   }
@@ -389,6 +444,8 @@ describe('describeDiff', () => {
     assert.equal(diff.base, forkPoint)
     assert.deepEqual(diff.paths, ['lib.rs', 'notes.md'])
     assert.match(diff.shortstat, /2 files changed/u)
+    const absent = 'f'.repeat(40)
+    assert.deepEqual(laterThan(repo, head, [forkPoint, movedTip, absent]), [movedTip, absent])
   })
 })
 
@@ -405,6 +462,15 @@ describe('committed corpus', () => {
       assert.equal(file, `${record.repo.split('/')[1]}-pr-${record.pr}.json`)
       const matches = corpus.filter((entry) => entry.repo === record.repo && entry.pr === record.pr)
       assert.deepEqual(matches, [corpusEntryFor(record)], file)
+    }
+  })
+
+  test('no recorded check explanation is drawn from a revision that names a later commit', () => {
+    for (const { file, record } of records) {
+      const { revisionEditedAt, supersededAt, nextRoundStartedAt } = record.coderabbit.summaryComment
+      for (const end of [supersededAt, nextRoundStartedAt].filter(Boolean)) {
+        assert.ok(revisionEditedAt < end, file)
+      }
     }
   })
 

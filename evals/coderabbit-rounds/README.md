@@ -36,13 +36,23 @@ When a review starts, CodeRabbit rewrites the comment to say it is reviewing
 the files that changed "between" two commits. That revision still carries the
 previous round's pre-merge table. The table is replaced once the checks finish.
 A round's checks are therefore taken from the last revision that is edited
-after the round's start marker, before the next round's start marker, and is
-not itself a start marker. Each record keeps the revision's edit time and the
-round's start and next-start times, so the choice can be checked against the
-edit history.
+after the round's start marker and is not itself a start marker.
+
+The window closes at the next round's start marker, or earlier, at the first
+revision that names a commit pushed after the round's head. When CodeRabbit
+pauses or rate-limits a review, it notes the "latest commit, not reviewed" and
+reassesses the pre-merge checks on the new push without writing a start marker,
+so a later table can describe code the round's head does not contain. 41 rounds
+were cut short this way. A commit counts as pushed later when it is one of the
+pull request's commits, or the head of a force push made after the review, and
+is not an ancestor of the round's head. Each record keeps the revision's edit
+time and the round's start, superseded and next-start times, so the choice can
+be checked against the edit history.
 
 The table cells truncate their text, so each explanation and resolution is
-taken from the check's "Full details" section in the same revision.
+taken from the check's "Full details" section in the same revision. Some
+revisions have no such section for a check; the table cell is then used, and
+the check's `explanationSource` is `table` rather than `details`.
 
 ## Harvesting rounds
 
@@ -123,11 +133,15 @@ Each `<repository>-pr-<number>.json` file holds one round:
   are not copied; the URL leads to them. Replies CodeRabbit posted into earlier
   threads are excluded.
 - `coderabbit.summaryComment`: the summary comment's identifier and URL, the
-  round's start and next-start times, and the edit time of the revision the
-  checks came from.
+  round's start time, the time the comment first named a later commit
+  (`supersededAt`), the next round's start time, and the edit time of the
+  revision the checks came from.
 - `coderabbit.premergeChecks`: one entry per check, with `name`, `status`
-  (`passed`, `warning`, `failed` or `inconclusive`), and the full `explanation`
-  and `resolution` text.
+  (`passed`, `warning`, `failed` or `inconclusive`), `explanation`,
+  `explanationSource`, and `resolution`. An explanation from the `details`
+  source is CodeRabbit's full text. One from the `table` source is the table
+  cell, which CodeRabbit may have cut short with an ellipsis; 211 explanations
+  come from the table, and 31 of them are visibly cut short.
 - `adjudication`: `null` until the findings and check results are adjudicated
   under the [adjudication protocol](adjudication-protocol.md), which defines
   the field's shape.
@@ -144,8 +158,11 @@ American English.
   report CodeRabbit's Docstring Coverage check. The two `leynos/concordat`
   rounds report only the built-in checks, and one `leynos/netsuke` revision
   lists only the 10 organization checks.
-- **Inconclusive checks.** 54 of the 799 check results are `inconclusive`.
-  They are CodeRabbit's own outcome, not a recovery failure.
+- **Inconclusive checks.** 75 of the 799 check results are `inconclusive`.
+  They are CodeRabbit's own outcome, not a recovery failure. 70 of them say
+  that the pull request's inputs changed after the check was assessed, so
+  CodeRabbit withdrew the verdict for the round's head. The record keeps that
+  final outcome rather than an earlier verdict CodeRabbit had withdrawn.
 - **Not ground truth.** CodeRabbit's findings and check results are a
   reference to compare against. Adjudication decides which of them are real.
 - **First rounds only.** Later rounds review an incremental push, which
@@ -171,7 +188,7 @@ American English.
 | `leynos/ccnag#101`                           | small  | python     | 3     | 7        | 14 (2 failed, 2 warning)                 | `8ac4f175` |
 | `leynos/chutoro#502`                         | small  | docs       | 2     | 1        | 14 (none)                                | `c91e3b53` |
 | `leynos/dbar#145`                            | small  | rust       | 4     | 1        | 14 (10 inconclusive)                     | `7eedd9c3` |
-| `leynos/femtologging#707`                    | small  | python     | 4     | 0        | 14 (none)                                | `21a78ecf` |
+| `leynos/femtologging#707`                    | small  | python     | 4     | 0        | 14 (1 warning)                           | `21a78ecf` |
 | `leynos/ishiban#46`                          | small  | docs       | 4     | 2        | 14 (1 failed)                            | `39966b27` |
 | `leynos/mornington#52`                       | small  | rust       | 5     | 1        | 14 (none)                                | `a8692979` |
 | `leynos/rentaneko#180`                       | small  | docs       | 4     | 1        | 14 (1 failed)                            | `ef515d2a` |
@@ -184,7 +201,7 @@ American English.
 | `leynos/concordat#440`                       | medium | python     | 19    | 9        | 4 (none)                                 | `1ac038a7` |
 | `leynos/create-labels#187`                   | medium | docs       | 6     | 0        | 14 (2 failed)                            | `508a3ed4` |
 | `leynos/ddlint#453`                          | medium | rust       | 6     | 1        | 14 (10 inconclusive)                     | `c71c1703` |
-| `leynos/df12-www#199`                        | medium | python     | 8     | 0        | 14 (1 failed, 1 warning)                 | `8cf4b800` |
+| `leynos/df12-www#199`                        | medium | python     | 8     | 0        | 14 (1 failed)                            | `8cf4b800` |
 | `leynos/diesel-cte-ext#236`                  | medium | docs       | 6     | 0        | 14 (2 failed)                            | `7f436ce8` |
 | `leynos/digitalpuddle#84`                    | medium | javascript | 9     | 6        | 15 (3 failed, 3 warning)                 | `83713b08` |
 | `leynos/fingermouse#200`                     | medium | docs       | 6     | 0        | 14 (2 failed)                            | `2e2f06b4` |
@@ -196,13 +213,13 @@ American English.
 | `leynos/mdast-check#158`                     | medium | docs       | 6     | 0        | 14 (1 failed)                            | `e42640c6` |
 | `leynos/shared-actions#743`                  | medium | python     | 7     | 0        | 14 (2 failed, 1 warning)                 | `a56dbb46` |
 | `leynos/simulacat-core#106`                  | medium | javascript | 10    | 2        | 15 (1 failed)                            | `60316b4c` |
-| `leynos/simulacat-core#141`                  | medium | typescript | 17    | 1        | 14 (2 failed, 3 warning)                 | `7268b125` |
+| `leynos/simulacat-core#141`                  | medium | typescript | 17    | 1        | 14 (10 inconclusive)                     | `7268b125` |
 | `leynos/chutoro#507`                         | large  | rust       | 28    | 1        | 14 (2 warning)                           | `ae07723c` |
 | `leynos/comenq#317`                          | large  | rust       | 60    | 16       | 14 (2 failed, 1 warning)                 | `02ae91b0` |
 | `leynos/concordat#433`                       | large  | python     | 22    | 5        | 4 (none)                                 | `dfc0330f` |
 | `leynos/digitalpuddle#101`                   | large  | typescript | 60    | 9        | 15 (2 failed, 1 inconclusive, 3 warning) | `4bce0a81` |
 | `leynos/frankie#208`                         | large  | rust       | 33    | 3        | 14 (none)                                | `817243d7` |
-| `leynos/gauss#338`                           | large  | rust       | 52    | 7        | 14 (1 warning)                           | `91f4590e` |
+| `leynos/gauss#338`                           | large  | rust       | 52    | 7        | 14 (1 failed, 3 warning)                 | `91f4590e` |
 | `leynos/lading#430`                          | large  | python     | 35    | 2        | 14 (1 failed)                            | `cd09ba1c` |
 | `leynos/mriya#219`                           | large  | rust       | 26    | 7        | 15 (3 failed, 3 warning)                 | `8acad26d` |
 | `leynos/mriya#322`                           | large  | rust       | 33    | 2        | 14 (2 warning)                           | `3bccb483` |
@@ -211,8 +228,8 @@ American English.
 | `leynos/ortho-config#664`                    | large  | rust       | 27    | 8        | 15 (3 failed, 3 warning)                 | `501ab831` |
 | `leynos/simulacat-core#121`                  | large  | typescript | 96    | 9        | 15 (1 failed, 4 warning)                 | `c7f68a5a` |
 | `leynos/velocetty#217`                       | large  | typescript | 22    | 4        | 15 (3 failed, 5 warning)                 | `3f2cd1ae` |
-| `leynos/velocetty#252`                       | large  | typescript | 61    | 21       | 14 (4 failed, 3 warning)                 | `eba7c7e8` |
-| `leynos/weaver#489`                          | large  | rust       | 26    | 2        | 14 (none)                                | `47bb1b00` |
+| `leynos/velocetty#252`                       | large  | typescript | 61    | 21       | 14 (11 inconclusive, 1 warning)          | `eba7c7e8` |
+| `leynos/weaver#489`                          | large  | rust       | 26    | 2        | 14 (2 failed, 3 warning)                 | `47bb1b00` |
 | `leynos/whitaker#699`                        | large  | rust       | 42    | 1        | 14 (2 failed, 1 warning)                 | `4a75baaa` |
 | `leynos/wildside-engine#277`                 | large  | rust       | 23    | 2        | 14 (1 failed, 1 inconclusive, 1 warning) | `30afe701` |
 

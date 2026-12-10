@@ -48,91 +48,106 @@
       "url": "https://github.com/leynos/rstest-bdd/pull/994#issuecomment-7241825740",
       "roundStartedAt": "2026-11-28T16:22:21Z",
       "nextRoundStartedAt": null,
-      "revisionEditedAt": "2026-11-28T16:57:12Z"
+      "supersededAt": "2026-11-28T16:57:12Z",
+      "revisionEditedAt": "2026-11-28T16:24:47Z"
     },
     "premergeChecks": [
       {
         "name": "Testing (Overall)",
         "status": "failed",
         "explanation": "The PR changes behaviour without adding a test that guards it. **Changed behaviour.** The diff (`Makefile`, `docs/developers-guide.md`) changes `stage-published-gpui-e2e`. The recipe now passes `--target-dir target/published-gpui-e2e-package` to `cargo package` and extracts the `.crate` files from that directory, not from `target/package`. This changes which directory the staging step reads and writes, so it is a behavioural change for the check. **No test in the change.** The PR changes only `Makefile` and `docs/developers-guide.md`. No test file is added or modified. The PR description and the author's comments state that no regression test was added. The author cites a manual run with `CARGO_TARGET_DIR=&lt;elsewhere&gt;` as the evidence. **No existing test covers the recipe.** The nearest suite is `scripts/tests/test_published_gpui_e2e_lockfile_contract.py`. It checks only the target's prerequisites and that the rule line mentions `stage-published-gpui-e2e` (lines 169 and 190). It does not run the recipe or check the staging directory. The original `target/package` bug would still pass that suite, so it does not guard the fix. **Applicability.** The exemption for third-party tools does not apply. The check covers repository wiring that depends on Cargo's target-directory behaviour, and the Makefile now encodes that choice. Repository-owned Makefile contract tests already exist in `scripts/tests/`, so a test is practical. **Requirement.** The check requires substantive tests for new behavioural changes. It requires that the tests fail for plausible incorrect implementations. The manual run is not a repeatable test, and it does not protect the change against regression. The owner's preference against text-pinning tests does not remove this requirement. A text-pinning test would also be weak under the check, so the required test should exercise the recipe. **Mitigating context.** The fix is small and the docs are accurate. The author reports a passing manual run and a passing local gate. These points do not replace a test in the change.",
+        "explanationSource": "details",
         "resolution": "Add an automated test that runs the real `stage-published-gpui-e2e` recipe and checks the staged output. A workable approach: ~~~ 1. Create a temporary CARGO_TARGET_DIR outside the workspace. 2. Create a stub cargo executable. Pass it to make as CARGO=&lt;stub&gt;. 3. The stub parses --target-dir (or falls back to CARGO_TARGET_DIR, then ./target), then writes a fake &lt;package&gt;-0.7.0.crate tar under &lt;dir&gt;/package/ for each requested --package. 4. Run make stage-published-gpui-e2e with CARGO_TARGET_DIR set to that temporary path. 5. Assert make exits 0 and every expected crate is extracted into target/published-gpui-e2e. 6. Assert the stub received --target-dir target/published-gpui-e2e-package. ~~~ Place the test in `scripts/tests/` beside the existing Makefile contract tests. Verify that the test fails when the recipe reverts to `target/package`. Optionally, add a second case that sets `build.target-dir` in a temporary `.cargo/config.toml`, because the linked issue `#802` lists that case as an acceptance criterion."
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "failed",
         "explanation": "The pull request changes command-line behaviour without adding an end-to-end test for it. What changed (committed diff, `Makefile` and `docs/developers-guide.md` only): - `stage-published-gpui-e2e` now passes `--target-dir target/published-gpui-e2e-package` to each `cargo package` call. - The `tar -xzf` extraction now reads from `$(PUBLISHED_GPUI_E2E_PACKAGE_TARGET)/package/`. This changes how `make stage-published-gpui-e2e` behaves when `CARGO_TARGET_DIR` or `build.target-dir` redirects Cargo's target directory. That is a command-line workflow, so the check expects end-to-end coverage. Test evidence in the repository: - No file in the diff adds or changes a test. - `scripts/tests/test_published_gpui_e2e_lockfile_contract.py` (`run_staged_fixture_gate`, lines 73–82) runs `make check-published-gpui-e2e-lock`. That target depends on the staging recipe. The call inherits the caller's environment and does not set `CARGO_TARGET_DIR`. So it covers only the default target directory. - A search of `scripts/tests` and `tests/workflow_contracts` finds no test that sets `CARGO_TARGET_DIR` for the staging path. The repository does have a precedent: `scripts/tests/test_whitaker_lint_gate.py` (line 61) sets `CARGO_TARGET_DIR` when it runs a Makefile target. - The only evidence for the fix is the author's manual run: `CARGO_TARGET_DIR=&lt;elsewhere&gt; make stage-published-gpui-e2e`. That run is not automated and does not persist as a regression guard. - The linked issue `#802` also asks for coverage of the `.cargo/config.toml` (`build.target-dir`) case. The author reports no test or run for that case. The author states that the repository owner ruled out tests that pin Makefile text or run a real `cargo package`. That position does not remove the check's requirement. The check requires end-to-end coverage where command-line behaviour changes. A test that only asserts Makefile text would not exercise the behaviour, so it would not satisfy the check. Scope: the Makefile edit itself is small and the author's reasoning is sound. This verdict concerns only the missing automated coverage for the changed behaviour.",
+        "explanationSource": "details",
         "resolution": "Add an automated end-to-end test that runs `make stage-published-gpui-e2e` (or `make check-published-gpui-e2e-lock`) under each redirected target-directory case: 1. `CARGO_TARGET_DIR` set to a temporary path outside the workspace. 2. `build.target-dir` set in a temporary `.cargo/config.toml`, which the test passes to Cargo through the working directory or `CARGO_HOME`. For each case, assert that the recipe exits with status 0 and that all five `rstest-bdd-*` crate directories exist under `target/published-gpui-e2e/`. Follow the environment-override pattern in `scripts/tests/test_whitaker_lint_gate.py`. Keep the existing default-directory run in `run_staged_fixture_gate`. If the repository owner still rules out tests that run a real `cargo package`, record that decision in the pull request and the developer guide, and obtain an explicit exemption from this check. Do not treat the manual run as coverage."
       },
       {
         "name": "Title check",
         "status": "warning",
         "explanation": "The title states the main change: staging the published GPUI fixture no longer depends on the Cargo target directory. It matches the changeset, which gives cargo package its own --target-dir and extracts from there. The title does not cite a roadmap item or an issue number, and the requirements only call for those when a roadmap task or issue is referenced. The PR description references issue `#802`, so the title should include (`#802`) to meet the stated requirement.",
+        "explanationSource": "details",
         "resolution": "Add the issue number to the title, for example: \"Stage the published GPUI fixture whatever the Cargo target directory (`#802`)\"."
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description explains the problem, the change to use a dedicated --target-dir for cargo package, and the manual checks run. It relates directly to the Makefile and documentation changes, and it links issue `#802`.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "[`#802`] The reviewed head Makefile sets `PUBLISHED_GPUI_E2E_PACKAGE_TARGET := target/published-gpui-e2e-package` and passes `--target-dir $(PUBLISHED_GPUI_E2E_PACKAGE_TARGET)` to each `cargo package` call. The extraction now reads `$(PUBLISHED_GPUI_E2E_PACKAGE_TARGET)/package/...`, so packaging and extraction share one explicit path. Cargo gives `--target-dir` precedence over `CARGO_TARGET_DIR` and `build.target-dir`, so the path holds for the default, environment-variable, and `.cargo/config.toml` cases. The author ran only the `CARGO_TARGET_DIR` case. The config-file case is established by Cargo's precedence rules, not by a recorded run. The `--target-dir` approach differs from the issue's proposed `cargo metadata` resolution, but it meets the stated acceptance behaviour. The issue's suggested contract test is not added. The repository owner ruled out Makefile-text tests, and the developer guide records five other literal paths, including `target/%/$(APP)`. These are not coding requirements that this PR must complete. The diff tool was unavailable, so the base-to-head change was confirmed from the reviewed head Makefile and the PR summary only.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "The Makefile change is limited to `stage-published-gpui-e2e` and its new variable. It adds the explicit package target directory and updates the extraction path, which directly implements `#802`. The developer guide change documents the new packaging directory and the remaining literal paths. This supports the Makefile change and is not unrelated. No unrelated code changes appear in the reviewed evidence. The diff tool was unavailable, so the full changed file list was not confirmed against the base revision.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "passed",
         "explanation": "The check is not applicable to this pull request, so it passes. The check covers new or changed user-facing functionality or behaviour, meaning functionality that API consumers or end users see. The changed-file inventory (`git diff --name-status refs/coderabbit/pre-merge-check/base refs/coderabbit/pre-merge-check/head`) shows two files: `Makefile` and `docs/developers-guide.md`. - The `Makefile` diff changes only the internal `stage-published-gpui-e2e` recipe. It adds `PUBLISHED_GPUI_E2E_PACKAGE_TARGET := target/published-gpui-e2e-package`, passes `--target-dir` to `cargo package`, and changes the `tar` extraction path. This recipe is a test-fixture staging step. It runs under `make publish-check`, `make test` and the `e2e-published-gpui` target. No library API, published crate behaviour or end-user tool behaviour changes. - The only other changed file is `docs/developers-guide.md`. It is a contributor document, not a user-facing one. Its update describes this internal Makefile prerequisite. - The repository's `docs/users-guide.md` exists. This pull request does not change any behaviour that it should describe. Other references to `stage-published-gpui-e2e` appear in `scripts/` and tests. They are internal and unchanged. Because the change affects only maintainer tooling, the user's guide requirement does not apply. No migration-document signposting applies either, since nothing is renamed, moved or made breaking for users.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
         "status": "passed",
         "explanation": "The PR changes a build recipe and its developer documentation, and the guide covers the change. - **Tooling change:** `stage-published-gpui-e2e` now passes `--target-dir target/published-gpui-e2e-package` to `cargo package` and extracts from that directory (Makefile, hunk at lines 219–262 of the diff). The new variable has an explanatory Makefile comment. - **Developer guide:** `docs/developers-guide.md` (around lines 713–719, in the `publish-check` section) now states that `stage-published-gpui-e2e` packages into `target/published-gpui-e2e-package` via `--target-dir`. It also states that this works under `CARGO_TARGET_DIR` and `build.target-dir`. It keeps the restriction that the other Makefile paths, including `target/%/$(APP)`, still need the default target directory. - **Remaining text:** Other guide passages are unchanged and do not contradict the change. The e2e section (around lines 2224–2236) describes the staged artefacts under `target/published-gpui-e2e/`, which is still accurate. The disk-usage passage (line 119) mentions `target/package` for the `publish-check` compile step, which this PR does not alter. The recipe uses `--no-verify`, so it does not compile in the new directory. - **Other categories:** The PR adds no new internal API, architectural boundary, ADR-level decision or roadmap item. No execplan is touched. The guide's claims about the change match the diff. The author's manual check with `CARGO_TARGET_DIR` is not a documentation requirement, so it does not affect this verdict.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "passed",
         "explanation": "The check applies to modules. The changed-file inventory for the reviewed range contains only two modified files: `Makefile` and `docs/developers-guide.md` (`git diff --name-status refs/coderabbit/pre-merge-check/base refs/coderabbit/pre-merge-check/head`). Neither file is a module, and the PR adds or modifies no source modules. The check is therefore inapplicable and passes. The PR changes the GPUI staging recipe to use an explicit `--target-dir`, and it updates the developer guide to match. Neither change introduces a module that needs a module-level docstring.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "passed",
         "explanation": "The check is not applicable to this pull request. It asks for property-based or proof-based tests only when the change introduces an invariant over a range of inputs, states, orderings, or transitions. The diff is a build-wiring fix. Inspection of the committed range (`refs/coderabbit/pre-merge-check/base` to `head`) shows two modified files: - `Makefile`: adds `PUBLISHED_GPUI_E2E_PACKAGE_TARGET := target/published-gpui-e2e-package`, passes it as `--target-dir` to `cargo package`, and extracts the `.crate` files from that directory. - `docs/developers-guide.md`: documents the new behaviour. The change sets one fixed directory path. It adds no parser, algorithm, state machine, or input domain for which a generative test or proof would add confidence. The PR relies on a manual run with `CARGO_TARGET_DIR` set elsewhere. The linked issue `#802` asks for regression coverage of the default, environment-variable, and `.cargo/config.toml` cases. That is a concrete testing request, but the custom check does not cover it. This check governs property and proof tests only, so the gap does not trigger a FAIL here.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "passed",
         "explanation": "The check is not applicable to this pull request. The changed-file inventory has two files: `Makefile` and `docs/developers-guide.md`. Neither file adds or changes Rust or TypeScript compile-time behaviour, so no trybuild test is required. The Makefile diff (`stage-published-gpui-e2e`) adds an explicit `--target-dir target/published-gpui-e2e-package` to `cargo package` and changes the `tar -xzf` path to match. This is build-wiring shell logic. It does not produce UI, structured, or multi-variant text output that would need a snapshot test. The documentation change describes the same path and does not change any generated output. Note for the author: the linked issue `#802` asks for checks across the default, `CARGO_TARGET_DIR`, and `.cargo/config.toml` cases. That requirement comes from the issue, not from this custom check, so it does not affect this verdict.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "passed",
         "explanation": "The Unit Architecture check applies to code units: queries, commands, fallible operations, dependencies, responsibilities and tests. The diff for PR `#994` changes only build wiring and documentation. - Makefile: the `stage-published-gpui-e2e` recipe now passes `--target-dir target/published-gpui-e2e-package` to `cargo package`. It also extracts the `.crate` files from that same directory. The new variable is a literal path, so the target directory is now explicit rather than implicit. - docs/developers-guide.md: the prose now describes the new packaging directory and the remaining five literal paths. No function, type, module, or service is added or changed. The diff introduces no new query path with hidden writes, no new hidden fallible work, and no new hard-coded client or clock. It does not mix responsibilities in one unit. The visibility of the target directory and the fallibility of the extraction are unchanged or more explicit. The contributor's manual redirected-target run is recorded in the PR description. The check's failure conditions are not met.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "passed",
         "explanation": "The check does not apply to this pull request. It changes only two files: `Makefile` and `docs/developers-guide.md`. The Makefile diff adds `PUBLISHED_GPUI_E2E_PACKAGE_TARGET := target/published-gpui-e2e-package`, passes it as `--target-dir` to `cargo package`, and extracts the `.crate` files from that path. The documentation diff describes the same behaviour. Neither file contains domain logic, entities, commands, repositories, or adapters. The custom check covers domain-model segregation from adapter and infrastructure concerns. No domain code was added or changed, so no boundary can be violated. Build tooling and documentation fall outside the check's scope.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "passed",
         "explanation": "The Observability check applies to changes that introduce or alter operational behaviour, such as production logging, metrics, tracing and alerts. This pull request does not meet that condition. The diff changes two files: - `Makefile`: the `stage-published-gpui-e2e` recipe now passes `cargo package` a `--target-dir` of `target/published-gpui-e2e-package`. It then extracts the `.crate` files from that directory. The change adds one Make variable and one comment, and it affects only a developer and CI build or test staging step. - `docs/developers-guide.md`: the guide now describes the new packaging directory. The change adds no runtime code, service, queue, network call, storage access, retry logic, or alert. The recipe runs `cargo package --no-verify`, so it does not compile the crates. The failure mode that the change fixes is a build-time path mismatch, which the existing `make` error output already reports. The change does not add a new production failure mode that needs logs, metrics, traces or alerts. No observability criterion in the custom check applies, so the check passes.",
+        "explanationSource": "details",
         "resolution": null
       }
     ]

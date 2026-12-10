@@ -49,6 +49,7 @@
       "url": "https://github.com/leynos/axinite/pull/726#issuecomment-6708438768",
       "roundStartedAt": "2026-11-07T15:48:30Z",
       "nextRoundStartedAt": null,
+      "supersededAt": null,
       "revisionEditedAt": "2026-11-07T15:52:11Z"
     },
     "premergeChecks": [
@@ -56,90 +57,105 @@
         "name": "Testing (Overall)",
         "status": "failed",
         "explanation": "Add tests for the new repository-owned docstring gate. `Makefile:244–252` adds status propagation and a `MISSED`-row guard, but the changed test files add only docstrings. The existing Make contract tests check Cargo and Whitaker routing, not this gate. Removing or inverting the guard would leave those tests passing. The reported successful local run exercises only the passing case.",
+        "explanationSource": "details",
         "resolution": "Test the Make recipe with controlled reports and exit statuses. Assert that a clean report passes, a non-zero tool status fails, and a `MISSED` row fails even when the tool returns zero. Include a long report to exercise the full-read behaviour. Verify that `lint` and the code-style workflow invoke the gate."
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "failed",
         "explanation": "Add end-to-end tests for the new command-line gate. `Makefile:243-256` adds `make interrogate` and makes it a `lint` prerequisite, but the PR adds no tests for its outcomes. The CI step at `.github/workflows/code_style.yml:127-128` checks only the current clean tree. The existing `lint` contract uses a dry run and checks Cargo routing, not the gate (`tests/workflow_contracts/build_standard_make_test.py:42-49,89-100`).",
+        "explanationSource": "details",
         "resolution": "Exercise `make interrogate` at its command-line boundary with documented and undocumented Python fixtures. Verify success, failure for a missing docstring even when the reported percentage rounds to 100%, and failure propagation when interrogate fails. Verify that `lint` includes the gate."
       },
       {
         "name": "Unit Architecture",
         "status": "failed",
         "explanation": "The new coverage command hides a fallible report read. In `Makefile:245-252`, a `grep` error follows the same path as no match, so `make interrogate` succeeds. If `grep` is unavailable, the gate can report success without checking for `MISSED` rows.",
+        "explanationSource": "details",
         "resolution": "Handle `grep` status 0, 1 and errors separately. Return a failure for errors. Add tests for a match, no match and a `grep` error."
       },
       {
         "name": "Description check",
         "status": "warning",
         "explanation": "The description explains the change and validation, but omits most required template sections.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
         "status": "warning",
         "explanation": "Document the new lint requirement in the developer’s guide. `Makefile:229-256` adds `make interrogate` to `make lint`, using uv, Python 3.14 and interrogate 1.7.0 to check docstring coverage. `docs/developers-guide.md:1847-1851` still describes only the two Rust lint targets and does not mention the new gate.",
+        "explanationSource": "details",
         "resolution": "Update `docs/developers-guide.md` to describe `make interrogate`, its uv and Python requirements, its default scope and coverage threshold, and its role in `make lint` and CI."
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title describes the main change: enforcing docstring coverage with Interrogate.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Docstring Coverage",
         "status": "passed",
         "explanation": "Docstring coverage is 100.00% which is sufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff with cyclomatic complexity of at least 2. Documentation-only edits and deletions within surviving functions are included; unchanged diff context and fully deleted functions are excluded. Analyzed 26 functions across 18 files. (2 skipped: 2 unsupported.)",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "passed",
         "explanation": "The change affects contributor linting and CI, not application behaviour. `Makefile:229-256` adds the docstring gate; the other source changes add test docstrings. No user-guide or migration update is required.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "passed",
         "explanation": "All changed Python modules retain their existing module docstrings. The diff adds function and class docstrings without changing module behaviour or removing module documentation.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "passed",
         "explanation": "The new gate checks the Interrogate exit status and the presence of a MISSED row (Makefile:243–252). These cases are small enough to audit without a property test. The other changes add docstrings or invoke the gate in CI; they introduce no proof assumptions.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "passed",
         "explanation": "The changes introduce no Rust or TypeScript compile-time behaviour. The Makefile gate passes through Interrogate’s report and adds one fixed error message; it does not introduce output that needs a snapshot. The remaining changes add Python docstrings and a CI step.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "passed",
         "explanation": "The change does not affect domain architecture. The diff adds a docstring coverage gate to the Makefile and CI workflow, and adds docstrings to test code. It does not change domain commands, policies, adapters or repositories.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "passed",
         "explanation": "The PR changes the lint and CI checks, and adds test docstrings. It does not change production operational behaviour. The observability requirements therefore do not apply.",
+        "explanationSource": "table",
         "resolution": null
       }
     ]

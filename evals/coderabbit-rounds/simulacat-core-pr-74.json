@@ -61,6 +61,7 @@
       "url": "https://github.com/leynos/simulacat-core/pull/74#issuecomment-5562954502",
       "roundStartedAt": "2026-09-06T23:23:37Z",
       "nextRoundStartedAt": null,
+      "supersededAt": null,
       "revisionEditedAt": "2026-09-06T23:28:13Z"
     },
     "premergeChecks": [
@@ -68,90 +69,105 @@
         "name": "Title check",
         "status": "passed",
         "explanation": "The title accurately identifies the two main changes: formatting the test files and resolving dependency advisories. No roadmap item or issue number is required by the provided context.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description directly explains the formatting fixes, dependency override updates, documentation change, affected advisories, and verification results. It relates clearly to the changeset.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Docstring Coverage",
         "status": "passed",
         "explanation": "No functions found in the changed files to evaluate docstring coverage. Skipping docstring coverage check. Docstring coverage is scoped to functions touched by this diff. Analyzed 0 functions across 2…",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Overall)",
         "status": "passed",
         "explanation": "Pass the testing check. The commit changes no source files or public behaviour. The request URL and REST URL test cases already exist in HEAD^; the committed test diff only reformats those cases. The …",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "passed",
         "explanation": "PASS: Treat this PR as maintenance, not new user-facing functionality. The committed diff changes only dependency overrides and the lockfile, adds contributor guidance in `docs/development.md`, and re…",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
         "status": "passed",
         "explanation": "Pass the check. Treat `docs/development.md` as the repository's developer guide: `README.md` links to it as the Development guide, and the file documents the changed `bun audit` gate, `package.json` o…",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "passed",
         "explanation": "PASS. The pull request does not add a module without documentation. The two changed TypeScript modules already start with clear module docstrings: `Unit tests for request-derived simulator base URLs` …",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "passed",
         "explanation": "PASS. The changed test cases only reformat existing scenarios; the patch does not change assertions, inputs, control flow, or coverage. `tests/request-url.test.ts` already verifies normal derivation, …",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "passed",
         "explanation": "Treat the property-test check as passed. The PR changes dependency overrides, the lockfile, documentation, and test formatting. It does not change source behaviour or introduce a new invariant, lemma,…",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "passed",
         "explanation": "Pass this check. The pull request changes no Rust or TypeScript source, declaration, or configuration files. The TypeScript test changes are formatting-only; the non-whitespace diff retains the same c…",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "passed",
         "explanation": "Accept the change. The pull-request diff contains no production unit, query, command, dependency-injection, or side-effect implementation change. The two TypeScript test files are token-identical to t…",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "passed",
         "explanation": "Pass the Domain Architecture check. The commit changes no `src/**` files and introduces no domain, adapter, transport, persistence, or command logic. The `package.json` and `bun.lock` edits update tra…",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "passed",
         "explanation": "Pass the Observability check. The commit changes no runtime source paths. It updates dependency override metadata, adds contributor documentation, and reformats tests. The test diff preserves the exis…",
+        "explanationSource": "table",
         "resolution": null
       }
     ]

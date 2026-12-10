@@ -50,91 +50,106 @@
       "url": "https://github.com/leynos/frankie/pull/211#issuecomment-6864358837",
       "roundStartedAt": "2026-11-13T20:39:43Z",
       "nextRoundStartedAt": null,
-      "revisionEditedAt": "2026-11-13T20:56:37Z"
+      "supersededAt": "2026-11-13T20:56:37Z",
+      "revisionEditedAt": "2026-11-13T20:44:15Z"
     },
     "premergeChecks": [
       {
         "name": "Testing (Overall)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title names the two main changes: the move to the pinned nightly, with Cranelift as the development default, and the release build on that nightly. It matches the changeset and the stated objectives. No roadmap item or issue number is referenced in the PR description, so none is required by the title requirements. The title does not mention the MSRV declaration, the test contract removals or the Whitaker lint changes, but it covers the main change.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description states that it is part of DF12-102 and summarises the changes: the Cranelift dev profile, the release workflow, the make lint and Whitaker command, the rust-version declaration with the msrv job, the removed contract tests, and the documentation updates. It also gives test evidence and release-proof limits. It is directly related to the changeset.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       }
     ]

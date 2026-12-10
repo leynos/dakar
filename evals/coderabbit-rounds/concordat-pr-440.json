@@ -138,6 +138,7 @@
       "url": "https://github.com/leynos/concordat/pull/440#issuecomment-7234281013",
       "roundStartedAt": "2026-11-28T06:13:26Z",
       "nextRoundStartedAt": "2026-11-28T06:33:44Z",
+      "supersededAt": "2026-11-28T06:33:44Z",
       "revisionEditedAt": "2026-11-28T06:21:49Z"
     },
     "premergeChecks": [
@@ -145,24 +146,28 @@
         "name": "Description Check",
         "status": "passed",
         "explanation": "Check skipped - CodeRabbit’s high-level summary is enabled.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title names the nested-cargo-test-builds rule and its NC-011, NC-012, and NC-013 findings. The changeset adds that rule: a reader, a policy, fixtures, documentation, and the registry entry. The title is specific and matches the main change, so it passes.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       }
     ]

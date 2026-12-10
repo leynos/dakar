@@ -50,91 +50,106 @@
       "url": "https://github.com/leynos/ddlint/pull/453#issuecomment-6877835426",
       "roundStartedAt": "2026-11-14T13:15:56Z",
       "nextRoundStartedAt": null,
-      "revisionEditedAt": "2026-11-14T14:32:33Z"
+      "supersededAt": "2026-11-14T14:06:17Z",
+      "revisionEditedAt": "2026-11-14T13:19:28Z"
     },
     "premergeChecks": [
       {
         "name": "Testing (Overall)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title names the main change: disabling the Cranelift development selection and making LLVM the standard. The changeset comments out the Cranelift selection in .cargo/config.toml and updates the docs and Makefile to match. The title does not mention a roadmap item or issue number, and the requirements do not appear to call for one here.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description summarises the change. It states that the [profile.dev] Cranelift selection is commented out, that LLVM is used, and that the docs and decision record are updated. It also lists validation commands, so it is related to the changeset.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       }
     ]

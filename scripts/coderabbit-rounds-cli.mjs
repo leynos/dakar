@@ -121,6 +121,19 @@ function firstCodeRabbitReview(reviews) {
 }
 
 /**
+ * Report whether a pull request merged into the default branch of an active
+ * public repository.
+ *
+ * @param {object} pullRequest - a search result node.
+ * @returns {boolean} whether its target qualifies for the public corpus.
+ */
+function isEligibleTarget(pullRequest) {
+  const repository = pullRequest.repository
+  const active = repository?.visibility === 'PUBLIC' && !repository.isArchived
+  return active && pullRequest.baseRefName === repository.defaultBranchRef?.name
+}
+
+/**
  * Turn one search result into a candidate round, if it qualifies.
  *
  * @param {object} pullRequest - a search result node.
@@ -129,12 +142,11 @@ function firstCodeRabbitReview(reviews) {
  *   or never reviewed on a recorded commit.
  */
 function candidateFrom(pullRequest) {
-  const repository = pullRequest.repository
   const review = firstCodeRabbitReview(pullRequest.reviews?.nodes ?? [])
-  const intoDefault = pullRequest.baseRefName === repository?.defaultBranchRef?.name
-  if (!review || !intoDefault || repository.isArchived || repository.visibility !== 'PUBLIC') {
+  if (!review || !isEligibleTarget(pullRequest)) {
     return
   }
+  const repository = pullRequest.repository
   return {
     round: `${repository.nameWithOwner}#${pullRequest.number}`,
     title: pullRequest.title,
@@ -171,6 +183,10 @@ query($owner: String!, $name: String!, $number: Int!) {
       number url title baseRefName
       repository { defaultBranchRef { name } }
       comments(first: 50) { nodes { id databaseId url author { login } body } }
+      commits(last: 250) { nodes { commit { oid } } }
+      timelineItems(first: 100, itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT]) {
+        nodes { ... on HeadRefForcePushedEvent { createdAt afterCommit { oid } } }
+      }
       reviews(first: 30) {
         nodes {
           databaseId url state submittedAt author { login } commit { oid }
@@ -253,11 +269,42 @@ function findingFrom(comment) {
 }
 
 /**
+ * Find CodeRabbit's summary comment on a pull request.
+ *
+ * @param {object} pullRequest - the pull request node.
+ * @returns {object | undefined} the summary comment node.
+ */
+function summaryCommentOf(pullRequest) {
+  return pullRequest.comments.nodes.find(
+    (node) => node.author?.login === BOT && node.body.includes('summarize by coderabbit'),
+  )
+}
+
+/**
+ * List commits that may have been pushed after a round's head.
+ *
+ * These are the pull request's current commits and the heads of force pushes
+ * made after the review. Commits that are ancestors of the head are removed
+ * later, against a clone.
+ *
+ * @param {object} pullRequest - the pull request node.
+ * @param {object} review - CodeRabbit's first review node.
+ * @returns {string[]} candidate commit identifiers, without the head.
+ */
+function pushedCommits(pullRequest, review) {
+  const current = pullRequest.commits.nodes.map((node) => node.commit.oid)
+  const forced = pullRequest.timelineItems.nodes
+    .filter((event) => event.afterCommit && event.createdAt > review.submittedAt)
+    .map((event) => event.afterCommit.oid)
+  return [...new Set([...current, ...forced])].filter((oid) => oid !== review.commit.oid)
+}
+
+/**
  * Fetch what GitHub records about one round.
  *
  * @param {RoundReference} round - the round.
- * @returns {object} the pull request, review, findings, summary comment, and
- *   the round's position in the comment's edit history.
+ * @returns {object} the pull request, review, findings, summary comment, its
+ *   revisions, and the commits that may post-date the round's head.
  */
 export function fetchRound(round) {
   const data = graphql(ROUND_QUERY, { owner: round.owner, name: round.name, number: round.pr }).repository
@@ -266,16 +313,9 @@ export function fetchRound(round) {
   }
   const pullRequest = data.pullRequest
   const reviewNode = firstCodeRabbitReview(pullRequest.reviews.nodes)
-  const summary = pullRequest.comments.nodes.find(
-    (node) => node.author?.login === BOT && node.body.includes('summarize by coderabbit'),
-  )
+  const summary = summaryCommentOf(pullRequest)
   if (!reviewNode || !summary) {
     throw new Error(`${round.repo}#${round.pr} has no CodeRabbit review on a commit, or no summary comment`)
-  }
-  const head = reviewNode.commit.oid
-  const position = roundRevision(summaryRevisions(summary.id), head)
-  if (!position.revision) {
-    throw new Error(`${round.repo}#${round.pr}: no pre-merge table found for the round on ${head}`)
   }
   return {
     pullRequest: { repo: round.repo, pr: round.pr, url: pullRequest.url, title: pullRequest.title },
@@ -284,12 +324,36 @@ export function fetchRound(round) {
       url: reviewNode.url,
       state: reviewNode.state,
       submittedAt: reviewNode.submittedAt,
-      commit: head,
+      commit: reviewNode.commit.oid,
     },
     findings: reviewNode.comments.nodes.filter((comment) => !comment.replyTo).map((comment) => findingFrom(comment)),
     summaryComment: { id: summary.databaseId, url: summary.url },
-    position,
+    revisions: summaryRevisions(summary.id),
+    pushedCommits: pushedCommits(pullRequest, reviewNode),
   }
+}
+
+/**
+ * Keep the commits that are not the head's ancestors.
+ *
+ * A commit absent from the clone cannot be an ancestor of a head the clone
+ * holds, so it is kept.
+ *
+ * @param {string} cloneDir - a clone holding the head.
+ * @param {string} head - the round's head.
+ * @param {string[]} commits - candidate commits.
+ * @returns {string[]} the commits pushed after the head.
+ */
+export function laterThan(cloneDir, head, commits) {
+  if (!hasCommit(cloneDir, head)) {
+    spawnSync('git', ['fetch', '--quiet', 'origin', head], { cwd: cloneDir })
+  }
+  if (!hasCommit(cloneDir, head)) {
+    throw new Error(`commit ${head} is not available from the repository`)
+  }
+  return commits.filter(
+    (oid) => spawnSync('git', ['merge-base', '--is-ancestor', oid, head], { cwd: cloneDir }).status !== 0,
+  )
 }
 
 /**
@@ -384,9 +448,14 @@ function updateCorpus(record) {
 function recordRound(reference, workDir) {
   const round = parseRoundReference(reference)
   const fetched = fetchRound(round)
+  const head = fetched.review.commit
   const cloneDir = ensureClone(round.repo, workDir)
-  const diff = describeDiff(cloneDir, fetched.position.recordedBase, fetched.review.commit)
-  const record = buildRoundRecord({ ...fetched, diff })
+  const position = roundRevision(fetched.revisions, head, laterThan(cloneDir, head, fetched.pushedCommits))
+  if (!position.revision) {
+    throw new Error(`${reference}: no pre-merge table found for the round on ${head}`)
+  }
+  const diff = describeDiff(cloneDir, position.recordedBase, head)
+  const record = buildRoundRecord({ ...fetched, position, diff })
   mkdirSync(RECORDS_DIR, { recursive: true })
   writeFileSync(recordPath(round), jsonText(record))
   updateCorpus(record)
@@ -503,6 +572,47 @@ const OPTIONS = {
 }
 
 /**
+ * Each command, keyed by name, given the parsed options and the clone directory.
+ */
+const COMMANDS = new Map([
+  [
+    'candidates',
+    (values) => {
+      const text = jsonText(findCandidates(values.search ?? ''))
+      if (values.out) {
+        writeFileSync(values.out, text)
+      } else {
+        process.stdout.write(text)
+      }
+    },
+  ],
+  [
+    'record',
+    (values, workDir) => {
+      for (const reference of values.round ?? []) {
+        const record = recordRound(reference, workDir)
+        process.stderr.write(`recorded ${reference}: ${record.round.sizeTier}, ${record.round.toolchain}\n`)
+      }
+    },
+  ],
+  [
+    'tag',
+    (values, workDir) => {
+      for (const reference of values.round ?? []) {
+        process.stdout.write(`${tagRound(reference, workDir, values['dry-run'] === true).join('\n')}\n`)
+      }
+    },
+  ],
+  [
+    'table',
+    () => {
+      const readme = readFileSync(README_PATH, 'utf8')
+      writeFileSync(README_PATH, withRoundsTable(readme, loadRecords()))
+    },
+  ],
+])
+
+/**
  * Run one command.
  *
  * @param {string[]} argv - command-line arguments after the script path.
@@ -510,28 +620,12 @@ const OPTIONS = {
 function main(argv) {
   const { positionals, values } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true })
   const [command] = positionals
-  const workDir = nodePath.resolve(values.work ?? nodePath.join(tmpdir(), 'dakar-coderabbit-rounds'))
-  if (command === 'candidates') {
-    const text = jsonText(findCandidates(values.search ?? ''))
-    if (values.out) {
-      writeFileSync(values.out, text)
-    } else {
-      process.stdout.write(text)
-    }
-  } else if (command === 'record') {
-    for (const reference of values.round ?? []) {
-      const record = recordRound(reference, workDir)
-      process.stderr.write(`recorded ${reference}: ${record.round.sizeTier}, ${record.round.toolchain}\n`)
-    }
-  } else if (command === 'tag') {
-    for (const reference of values.round ?? []) {
-      process.stdout.write(`${tagRound(reference, workDir, values['dry-run'] === true).join('\n')}\n`)
-    }
-  } else if (command === 'table') {
-    writeFileSync(README_PATH, withRoundsTable(readFileSync(README_PATH, 'utf8'), loadRecords()))
-  } else {
-    throw new TypeError(`unknown command ${command ?? '(none)'}; expected candidates, record, tag or table`)
+  const run = COMMANDS.get(command)
+  if (!run) {
+    throw new TypeError(`unknown command ${command ?? '(none)'}; expected ${[...COMMANDS.keys()].join(', ')}`)
   }
+  const defaultWorkDir = nodePath.join(tmpdir(), 'dakar-coderabbit-rounds')
+  run(values, nodePath.resolve(values.work ?? defaultWorkDir))
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === nodePath.resolve(process.argv[1])) {

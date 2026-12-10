@@ -88,6 +88,8 @@ const SIZE_TIERS = [
  * @typedef {object} RoundRevision Where a round sits in the edit history.
  * @property {string | null} roundStartedAt When CodeRabbit marked the round as started.
  * @property {string | null} nextRoundStartedAt When the next round started, if one did.
+ * @property {string | null} supersededAt When the comment first named a later
+ *   commit, which can happen before the next round starts.
  * @property {string | null} recordedBase The base CodeRabbit named for the round.
  * @property {SummaryRevision | null} revision The revision holding the round's final checks.
  */
@@ -105,37 +107,91 @@ export function reviewRange(body) {
 }
 
 /**
+ * Report whether a revision names any of the given commits.
+ *
+ * A commit counts as named by its full identifier or by an abbreviation of at
+ * least seven hexadecimal digits, as CodeRabbit's check explanations write
+ * them.
+ *
+ * @param {string} body - one summary-comment revision.
+ * @param {string[]} commits - full commit identifiers.
+ * @returns {boolean} whether the revision names one of them.
+ */
+export function namesCommit(body, commits) {
+  const tokens = body.match(/(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])/gu) ?? []
+  return tokens.some((token) => commits.some((commit) => commit.startsWith(token)))
+}
+
+/**
+ * Find the first revision after a round's start that ends its window.
+ *
+ * @param {{ revision: SummaryRevision, range?: CommitRange }[]} marked -
+ *   revisions in edit order, with their round-start ranges.
+ * @param {string} startedAt - when the round started.
+ * @param {(entry: { revision: SummaryRevision, range?: CommitRange }) => boolean} ends -
+ *   whether a revision ends the window.
+ * @returns {string | null} the ending revision's edit time, or `null`.
+ */
+function firstAfter(marked, startedAt, ends) {
+  const found = marked.find((entry) => entry.revision.editedAt > startedAt && ends(entry))
+  return found ? found.revision.editedAt : JSON_NULL
+}
+
+/**
+ * Take the earlier of two optional edit times.
+ *
+ * @param {string | null} left - an edit time, or `null`.
+ * @param {string | null} right - an edit time, or `null`.
+ * @returns {string | null} the earlier time, or `null` when both are absent.
+ */
+function earlier(left, right) {
+  if (left === JSON_NULL) {
+    return right
+  }
+  return right === JSON_NULL || left < right ? left : right
+}
+
+/**
  * Find the revision that holds a round's final pre-merge table.
  *
  * A round starts with a revision naming its range. That revision, and any
  * other range-naming revision, still shows the previous round's table, so the
- * round's own table is in the last later revision that names no range, before
- * the next round's start marker.
+ * round's own table is in the last later revision that names no range. The
+ * window closes at the next round's start marker, or earlier, at the first
+ * revision that names a later commit: when CodeRabbit pauses or rate-limits a
+ * review, it reassesses the pre-merge checks on a new push without writing a
+ * start marker.
  *
  * @param {SummaryRevision[]} revisions - every revision, in any order.
  * @param {string} head - the commit the round reviewed.
+ * @param {string[]} [laterCommits] - commits pushed after the head, which the
+ *   round's checks must not describe.
  * @returns {RoundRevision} the round's position and its final revision.
  */
-export function roundRevision(revisions, head) {
+export function roundRevision(revisions, head, laterCommits = []) {
   const ordered = revisions.toSorted((left, right) => left.editedAt.localeCompare(right.editedAt))
   const marked = ordered.map((revision) => ({ revision, range: reviewRange(revision.body) }))
   const start = marked.find(({ range }) => range?.head === head)
   if (!start) {
-    return { roundStartedAt: JSON_NULL, nextRoundStartedAt: JSON_NULL, recordedBase: JSON_NULL, revision: JSON_NULL }
+    return {
+      roundStartedAt: JSON_NULL,
+      nextRoundStartedAt: JSON_NULL,
+      supersededAt: JSON_NULL,
+      recordedBase: JSON_NULL,
+      revision: JSON_NULL,
+    }
   }
   const startedAt = start.revision.editedAt
-  const next = marked.find(({ revision, range }) => range && revision.editedAt > startedAt && range.head !== head)
-  const nextAt = next ? next.revision.editedAt : JSON_NULL
-  const final = marked.findLast(
-    ({ revision, range }) =>
-      !range &&
-      revision.editedAt >= startedAt &&
-      (nextAt === JSON_NULL || revision.editedAt < nextAt) &&
-      parsePremergeChecks(revision.body).length > 0,
-  )
+  const nextAt = firstAfter(marked, startedAt, ({ range }) => range !== undefined && range.head !== head)
+  const supersededAt = firstAfter(marked, startedAt, ({ revision }) => namesCommit(revision.body, laterCommits))
+  const endAt = earlier(nextAt, supersededAt)
+  const inWindow = ({ revision, range }) =>
+    !range && revision.editedAt >= startedAt && (endAt === JSON_NULL || revision.editedAt < endAt)
+  const final = marked.findLast((entry) => inWindow(entry) && parsePremergeChecks(entry.revision.body).length > 0)
   return {
     roundStartedAt: startedAt,
     nextRoundStartedAt: nextAt,
+    supersededAt,
     recordedBase: start.range.base,
     revision: final ? final.revision : JSON_NULL,
   }
@@ -164,6 +220,16 @@ function cellStatus(cell) {
 }
 
 /**
+ * Report whether a first cell belongs to a header or separator row.
+ *
+ * @param {string} cell - a row's first cell.
+ * @returns {boolean} whether the row carries no check.
+ */
+function isHeadingCell(cell) {
+  return /^[\s:-]*$/u.test(cell) || ['check name', 'check'].includes(cell.toLowerCase())
+}
+
+/**
  * Parse one Markdown table row of the pre-merge table.
  *
  * @param {string} line - a line of the summary comment.
@@ -177,8 +243,7 @@ function tableRow(line) {
   }
   const cells = match[1].split('|').map((cell) => cell.trim())
   const [first, statusCell, explanationCell] = cells
-  const isSeparator = /^[\s:-]*$/u.test(first)
-  if (cells.length < 2 || isSeparator || ['check name', 'check'].includes(first.toLowerCase())) {
+  if (cells.length < 2 || isHeadingCell(first)) {
     return
   }
   const status = cellStatus(statusCell)
@@ -217,7 +282,7 @@ function detailPart(section, label) {
  */
 function checkDetails(body) {
   const details = new Map()
-  const pattern = /<summary><strong>Full details: (.+?)<\/strong><\/summary>([\s\S]*?)<\/details>/gu
+  const pattern = /<summary>(?:<strong>)?Full details: (.+?)(?:<\/strong>)?<\/summary>([\s\S]*?)<\/details>/gu
   for (const match of body.matchAll(pattern)) {
     details.set(match[1].trim(), {
       explanation: detailPart(match[2], 'Explanation'),
@@ -242,7 +307,11 @@ function quoted(text) {
  * @typedef {object} PremergeCheck One pre-merge check result.
  * @property {string} name The check's name.
  * @property {string} status `passed`, `warning`, `failed`, `inconclusive` or `skipped`.
- * @property {string | null} explanation CodeRabbit's full explanation.
+ * @property {string | null} explanation CodeRabbit's explanation.
+ * @property {string} explanationSource `details` when the explanation is the
+ *   full text of the check's "Full details" section; `table` when the revision
+ *   had no such section, so the explanation is the table cell, which
+ *   CodeRabbit may have truncated.
  * @property {string | null} resolution CodeRabbit's suggested resolution, if any.
  */
 
@@ -275,6 +344,7 @@ export function parsePremergeChecks(body) {
       name: row.name,
       status: row.status,
       explanation: quoted(full.explanation || row.explanation),
+      explanationSource: full.explanation ? 'details' : 'table',
       resolution: quoted(full.resolution),
     }
   })
@@ -514,6 +584,7 @@ export function buildRoundRecord({ pullRequest, review, findings, summaryComment
         url: summaryComment.url,
         roundStartedAt: position.roundStartedAt,
         nextRoundStartedAt: position.nextRoundStartedAt,
+        supersededAt: position.supersededAt,
         revisionEditedAt: position.revision.editedAt,
       },
       premergeChecks: parsePremergeChecks(position.revision.body),

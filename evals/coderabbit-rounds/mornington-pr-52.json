@@ -49,91 +49,106 @@
       "url": "https://github.com/leynos/mornington/pull/52#issuecomment-6877872303",
       "roundStartedAt": "2026-11-14T13:19:11Z",
       "nextRoundStartedAt": null,
-      "revisionEditedAt": "2026-11-14T13:51:55Z"
+      "supersededAt": "2026-11-14T13:40:41Z",
+      "revisionEditedAt": "2026-11-14T13:33:45Z"
     },
     "premergeChecks": [
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title \"Disable the Cranelift development default\" matches the main change. The diff comments out the Cranelift development-profile selection in .cargo/config.toml, and the docs and contract tests are updated to match. The title does not reference a roadmap item or issue number, and the requirements only call for those where a roadmap task or issue is referenced, which the description does not do. The title is short but specific.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description states that the Cranelift development-profile selection is disabled estate-wide and that LLVM becomes the default, while the unstable key, component and opt-in route stay. It also gives the gate result and the review due date and links an ADR. These match the changed files: the Cargo config, developer and user guides, the contract test and the support check.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Overall)",
         "status": "passed",
         "explanation": "The behavioural change is the removal of the active `[profile.dev] codegen-backend = \"cranelift\"` setting in `.cargo/config.toml`. The PR updates the tests that guard this path. Evidence from the diff and the current files: - `tests/build_standard_support/cranelift.rs` now accepts an unset `[profile.dev]` backend or `\"llvm\"`. Any other value produces a problem. The parser (`table_value`) skips comment lines, so the commented-out line does not count as a selection. - `tests/build_standard_cranelift_contract.rs::development_builds_keep_cranelift_available_but_unselected` reads the real `.cargo/config.toml` through `include_str!`. It fails if the default is reselected, so it guards the new behaviour rather than a constant. - `cranelift_activation_mutations_are_refused` rewrites the exact commented line (`# codegen-backend = \"cranelift\"`) to an active line and asserts that `problems` is non-empty. This targets the most plausible regression, which is uncommenting the default. The mutation's `replacen` would not match silently. If the target line changed, the mutated config would still pass, the test would fail with \"the mutation passed\", so the mutation cannot pass vacuously. - The retained opt-in mutation (`codegen-backend = true` removed) and the missing-component mutation still exercise the other parts of the activation path. The old positive test was replaced by a negative contract, and its mutation case was inverted to match. This is consistent with the behaviour change. The tests check repository configuration logic, not Cargo's own default behaviour, which the check does not require. The docs changes carry no testable behaviour. No explicit failure condition applies. The new functionality is guarded by substantive tests that would fail for the plausible incorrect implementation.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "passed",
         "explanation": "The PR changes the development build default from Cranelift to LLVM. The change touches `.cargo/config.toml` and the Rust Build Standard in `docs/users-guide.md`. Evidence: - `docs/users-guide.md` (lines 36-41 in the diff) now states that development builds use \"LLVM, the default, for debug code generation\". The old Cranelift wording is removed. The users guide covers generated projects, so this section is the user-facing description of the build standard. It is accurate against the `.cargo/config.toml` change, which comments out `codegen-backend = \"cranelift\"` under `[profile.dev]`. - `docs/developers-guide.md` documents the opt-in route: the commented setting, environment-variable selection, the caught-panic limitation, and the release-profile use. - The change does not alter how a user runs the tool or generated project. The `make` gates and the `-Zthreads=8` and mold settings are unchanged. It is a default change in the build configuration, not a breaking API or workflow change. - The repository has no migration or changelog document (`fd` found no matching `.md` file). The n+1 migration rule applies to breaking changes or new functionality that changes how users work. This change does neither, so a migration entry is not required by this check. No user-facing behaviour change is left undocumented in the users guide.",
+        "explanationSource": "details",
         "resolution": "None required. Optional: if the maintainers treat a default backend change as a notable change for generated projects, add a short note to the next release notes. This is not required by the check."
       },
       {
         "name": "Developer Documentation",
         "status": "passed",
         "explanation": "**Summary:** The PR changes a tooling and build requirement, and it documents that change in `docs/developers-guide.md`. No other part of the check applies. **Evidence:** - The PR changes five files. The change to the development build standard is the commenting-out of `[profile.dev] codegen-backend = \"cranelift\"` in `.cargo/config.toml`. - `docs/developers-guide.md` now states that development builds use LLVM by default. The `### Cranelift` section (lines 188–200) records: - the estate-wide decision and its review date (14 May 2027); - a link to the concordat decision record; - how to opt in persistently, which requires an update to `tests/build_standard_support/cranelift.rs`; - the one-off `--config` route and the inherited `CARGO_PROFILE_*_CODEGEN_BACKEND` route; - the Cranelift non-unwinding limitation; - the explicit LLVM selection for coverage. - `docs/users-guide.md` (Rust Build Standard) reflects the LLVM default. - A repository-wide search for `cranelift` found no stale documentation claiming Cranelift is the development default. The remaining hits are in `rust-toolchain.toml`, test fixtures, CI contract tests and the component-checking script. These keep the opt-in component and CI route, which the PR states are retained. - No new architecture or system design change appears in the diff. `docs/mornington-design.md` and `docs/repository-layout.md` have no build-profile content that the change makes stale. No execplan is present in the repository. The roadmap has no Cranelift item. - Locale directories are absent, so no translation sync applies. **Limitation:** The decision record, `adr-0004-cranelift-is-not-part-of-the-rust-build-standard.md`, lives in the external `leynos/concordat` repository. Both lookups failed, so its content and status remain unverified. This check accepts an ADR, and the PR links one. This verdict therefore depends on that external record existing as cited. The local repository holds no ADR for this decision. The check does not require one for a tooling change that the developer's guide already documents.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "passed",
         "explanation": "Summary: The check passes. The PR changes five files and adds no new module. Two of them are Rust modules, and both already carry module-level docstrings (`//!`). Evidence (ref `refs/coderabbit/pre-merge-check/head`): - Changed files: `.cargo/config.toml`, `docs/developers-guide.md`, `docs/users-guide.md`, `tests/build_standard_cranelift_contract.rs`, `tests/build_standard_support/cranelift.rs`. All are `M` (modified). None is `A` (added). - `tests/build_standard_cranelift_contract.rs` line 1: `//! Contracts for Cargo's development-profile Cranelift activation path.` It also imports the support module through `#[path = \"build_standard_support/cranelift.rs\"]`, so the relationship to that support module is visible in the file. - `tests/build_standard_support/cranelift.rs` line 1: `//! Reader for Cargo's actual development-profile Cranelift activation path.` Its item-level docs describe the `CONFIG` and `TOOLCHAIN` constants and the rustup component, which set out its links to `.cargo/config.toml` and `rust-toolchain.toml`. Scope: The check covers modules. I did not assess the Markdown documents as modules. I also did not assess unchanged modules, because the PR does not introduce or alter their documentation. Observation, outside this check: The item-level doc on `CONFIG` in `cranelift.rs` still says the Cargo configuration \"development profile selects the backend\". The PR disables that selection, so the wording is now stale. This does not affect the module-level docstring requirement.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "passed",
         "explanation": "**Summary:** The PR changes build configuration, so it needs contract-level test updates. It updates the existing tests to match the new default and keeps them meaningful. The check does not set an explicit FAIL condition. The gaps below are recommendations, not blockers. **Evidence gathered (diff `refs/coderabbit/pre-merge-check/base..head`):** - `tests/build_standard_cranelift_contract.rs`: the real-config test now asserts that `[profile.dev]` leaves the backend unset or selects LLVM. The mutation test now checks that uncommenting `codegen-backend = \"cranelift\"` is refused. The removed-component and disabled-opt-in mutations remain. The previous \"removed default\" mutation no longer applies, so the author replaced it with a meaningful inverse mutation. - `tests/build_standard_support/cranelift.rs`: `problems()` accepts `None` or `\"llvm\"` and rejects other values. The real config exercises the `None` branch. The mutation test exercises the rejection path for `\"cranelift\"`. - `tests/build_standard_make_contract.rs`, `tests/build_standard_ci_scope_contract.rs` and `tests/build_standard_support/ci_steps.rs`: these already assert LLVM for coverage and CI. Their `cranelift` strings are fixtures for rejection, so they still hold. **Gaps (non-blocking):** 1. The new accepted branch `Some(\"\\\"llvm\\\"\")` in `problems()` has no positive test. Add a case that passes an explicit `codegen-backend = \"llvm\"` under `[profile.dev]`. 2. The documented opt-in routes (uncommenting the line, `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`, and `--config`) have no behavioural test. The PR relies on a manual gate: `cargo build -v` selects no Cranelift backend. The repository uses config-reading contract tests for this area, so this is consistent with local practice. An end-to-end check of the selected backend would strengthen the coverage of the external build behaviour. **Verdict basis:** The changed tests cover the changed configuration and the regression path. The untested `\"llvm\"` branch and the untested opt-in routes are real gaps, but they do not match an explicit failure condition in the check. **Recommended follow-up (imperative):** ~~~ Add a unit case to tests/build_standard_support/cranelift.rs or tests/build_standard_cranelift_contract.rs that passes codegen-backend = \"llvm\" under [profile.dev] and asserts no problems. Add an end-to-end or behavioural check that runs cargo build -v and asserts that no Cranelift backend is selected by default. ~~~",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "passed",
         "explanation": "**Summary:** The check does not apply to this pull request. It introduces no invariant over a broad range of inputs, states, orderings or transitions, and no lemma or proof assumption. **Evidence (diff against `refs/coderabbit/pre-merge-check/base`):** - `.cargo/config.toml`: the `[profile.dev] codegen-backend = \"cranelift\"` line is commented out. This is a configuration change, not new logic. - `tests/build_standard_support/cranelift.rs`: `problems` now accepts `None` or `\"llvm\"` for `profile.dev.codegen-backend`. This is a membership check over a two-value set. A small parameterized table covers it completely, so a property test would add no clarity. - `tests/build_standard_cranelift_contract.rs`: the contract test checks one real config. The mutation test uses three fixed, named mutations. These are complete, small tables that communicate the contract well, which the check says to keep. - `docs/developers-guide.md` and `docs/users-guide.md` changed prose only. No new proof, lemma or bounded-model-checking assumption appears in the diff. The Verus, LemmaScript, proptest, Hypothesis, fast-check and Kani recommendations therefore do not trigger.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "passed",
         "explanation": "The check is inapplicable to this pull request, so it passes. Evidence: - The changed-file inventory has five modified files: `.cargo/config.toml`, two documentation files, `tests/build_standard_cranelift_contract.rs` and `tests/build_standard_support/cranelift.rs`. No file adds or changes Rust macros, type definitions, or compiler diagnostics. - The Cargo change comments out `codegen-backend = \"cranelift\"` under `[profile.dev]`. This changes which code generation backend the build selects. It does not change Rust language-level compile-time behaviour that a trybuild compile-fail or compile-pass test would cover. - The repository has no trybuild dependency in `Cargo.toml`, and the search found no compile-fail UI tests. - The changed Rust tests check Cargo configuration text through the `problems()` helper. They do not compare rendered output with snapshots. The new `problems()` rule accepts an unset or `\"llvm\"` value. The mutation test refuses a selected Cranelift default. These are direct behavioural assertions, so snapshot tests are not required for this change. Residual note: the contract tests cover the new configuration rule. No new text output or user-visible diagnostic was added, so no snapshot is required.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "passed",
         "explanation": "## Unit Architecture: PASS **Summary:** The PR changes configuration, documentation and contract-test code. It disables the Cranelift development-profile selection and makes LLVM the default. It adds no new units, dependencies, side-effects, or fallible operations. No explicit failure condition in the check is introduced. **Evidence from the diff (base...head, 5 files modified):** - `.cargo/config.toml`: the `[profile.dev] codegen-backend = \"cranelift\"` line is commented out, with a comment recording the date and how to opt back in. This is a static configuration change. - `tests/build_standard_support/cranelift.rs`: `problems(config, toolchain)` remains a pure function over string inputs. Its only change is the accepted value set for `[profile.dev] codegen-backend`, which now allows unset or `\"llvm\"`. It performs no I/O and holds no state. Its inputs stay explicit. - `tests/build_standard_cranelift_contract.rs`: the test renames and the mutation case now check that uncommenting the development default is refused. The test still passes its inputs explicitly, through `CONFIG`, `TOOLCHAIN` and `problems`. It does not add hidden dependencies or new responsibilities. - `docs/*.md`: documentation only. **Check against the criteria:** - Query/command separation: unchanged. No new read path performs writes, and no new command path mixes concerns. - Fallibility: the existing `Result&lt;_, String&gt;` return shape is unchanged. - Dependency injection: no new hard-coded clients, clocks, environment access or global state. - Responsibilities: no unit gains a new reason to change. The contract test still checks one configuration rule. - Visibility: the change does not make fallibility, mutation, dependencies or responsibilities less visible. The new comment in `config.toml` and the updated mutation description make the opt-in path more explicit. The check targets application-code architecture. This PR does not change that architecture. Nothing requires refactoring before merge.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "passed",
         "explanation": "The check does not apply to this pull request. The changed-file inventory (`git diff --name-status` between the review base and head) contains five files only: `.cargo/config.toml`, `docs/developers-guide.md`, `docs/users-guide.md`, `tests/build_standard_cranelift_contract.rs` and `tests/build_standard_support/cranelift.rs`. None of them contains domain logic, models, commands, repositories or adapters. The change comments out the Cranelift `[profile.dev]` codegen-backend selection, updates the related documentation, and adapts the build-standard contract test and its support helper. The test helper accepts an unset or `\"llvm\"` backend. It does not express a business invariant or a command that claims to enforce one, so the \"honest command units\" criterion does not reach it. No domain-architecture failure condition is introduced.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "passed",
         "explanation": "The Observability check applies to changes that introduce or alter operational (production) behaviour. This pull request does not do that. Evidence: - The changed-file inventory has five files: `.cargo/config.toml`, `docs/developers-guide.md`, `docs/users-guide.md`, `tests/build_standard_cranelift_contract.rs` and `tests/build_standard_support/cranelift.rs`. - The only functional change is in `.cargo/config.toml`. The `[profile.dev]` setting `codegen-backend = \"cranelift\"` is commented out, so development builds now use the default LLVM backend. The diff confirms this. - The remaining changes are documentation and contract-test updates. None of them touch runtime code, services, request paths, queues, retries, or metrics. No logging, metrics, tracing or alerting is needed for a change to the development build default. The check does not apply, so it passes.",
+        "explanationSource": "details",
         "resolution": null
       }
     ]

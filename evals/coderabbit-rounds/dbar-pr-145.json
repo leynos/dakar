@@ -49,91 +49,106 @@
       "url": "https://github.com/leynos/dbar/pull/145#issuecomment-6876723148",
       "roundStartedAt": "2026-11-14T11:40:16Z",
       "nextRoundStartedAt": "2026-11-14T12:45:46Z",
-      "revisionEditedAt": "2026-11-14T12:19:28Z"
+      "supersededAt": "2026-11-14T12:19:28Z",
+      "revisionEditedAt": "2026-11-14T11:44:29Z"
     },
     "premergeChecks": [
       {
         "name": "Testing (Overall)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "inconclusive",
         "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title \"Disable the Cranelift development default\" matches the main change. The PR removes Cranelift selection from the development profile in .cargo/config.toml, updates the docs, and flips the SELECTED constant to false. The title does not reference a roadmap item or issue number, and the requirements only call for those where a roadmap task or issue is referenced, which the description does not do. The title is specific and accurate, so it passes.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description explains the change: Cranelift selection is disabled estate-wide, LLVM becomes the default backend, the unstable key, component and opt-in route remain, and a review date of 14 May 2027 is set with links to the related PR and ADR-0004. It also states the verification gate. It is related to the changeset and passes the lenient check.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       }
     ]

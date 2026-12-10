@@ -50,91 +50,106 @@
       "url": "https://github.com/leynos/simulacat-core/pull/141#issuecomment-7110765173",
       "roundStartedAt": "2026-11-23T18:52:03Z",
       "nextRoundStartedAt": null,
-      "revisionEditedAt": "2026-11-24T02:49:25Z"
+      "supersededAt": "2026-11-23T19:15:57Z",
+      "revisionEditedAt": "2026-11-23T18:57:46Z"
     },
     "premergeChecks": [
       {
         "name": "Testing (Overall)",
-        "status": "failed",
-        "explanation": "The PR changes several validation behaviours in the repository schemas, and only one new regression test covers them. What is covered: - `tests/entities.test.ts` (lines 201-209, \"gives each parsed fixture its own nested default objects\") checks that `security_and_analysis`, `advanced_security` and `permissions` are new objects per parse. It also checks the `'enabled'` default. This test would fail if the `.prefault(...)` calls in `src/store/entities/repository.ts` (lines 43, 243) and `src/store/entities/shared.ts` (line 19) reverted to `.default(...)`. This regression test is substantive. What is not covered: - `src/store/entities/installation.ts` lines 34-35 now use `z.iso.datetime()` for `updated_at` and `created_at`. The PR description says minute-precision UTC timestamps such as `2024-01-01T12:00Z` are now rejected. The only datetime test (`tests/entities.test.ts` lines 374-378) uses `'not-a-date'`. No test pins the accepted or rejected input set. An unresolved CodeRabbit thread on the same lines reports that `2024-01-01T06:15Z` now fails. No test exposes this. - `z.url()` replaces `z.string().url()` in the issue, organization and entity schemas. The PR description says output values are now trimmed and stripped of tabs and newlines. No test checks the normalised output. - `z.email()` replaces `z.string().email()` in `src/store/entities/commit.ts` (line 33). The PR description says leading, trailing or consecutive dots are now rejected. No test covers this. - `z.number().int()` and `z.number()` now reject integers above `Number.MAX_SAFE_INTEGER` and `Infinity`. No test covers this. - The `.passthrough()` to `.loose()` changes in `src/rest/repository-patch.ts` and `src/rest/repository-handlers.ts` are described as changing the parsed output. No test asserts the output for unknown keys. - The `.optional().default({})` to `.prefault({})` changes on the commit author, committer and tree objects (`src/store/entities/commit.ts` lines 37, 68) are only partly exercised. The existing \"uses deterministic commit defaults\" test checks SHA and date stability, not that an omitted author or committer receives the parsed default fields. The PR description states that the tests needed no change. That is not sufficient for behavioural changes that the repository schemas introduce. The check does not require tests of Zod itself. These tests would check the repository's own schema choices and the input set it accepts, which are local configuration. Those choices change behaviour, so they need guarding tests. Because of the above, the changed behaviour is not guarded for several validators. A plausible incorrect implementation, such as reverting the datetime rule or the URL normalisation, would still pass the suite.",
-        "resolution": "Add substantive tests for the changed behaviour, then re-run the check. 1. In `tests/entities.test.ts`, add cases for `githubAppInstallationSchema`: - Accept `updated_at` and `created_at` with seconds, such as `2024-01-01T12:00:00Z`. - Decide and pin the behaviour for minute-precision UTC input, such as `2024-01-01T06:15Z`. If the PR must preserve Zod 3 behaviour, change the schema to accept it and test that it passes. If the PR accepts the stricter rule, test that it is rejected and document it. 2. Add tests that pin the URL output of `githubIssueSchema` pull-request links and `githubOrganizationSchema`. Use an input with surrounding whitespace and check the stored value. 3. Add tests for `githubCommitSchema` actor emails. Include a valid address and a rejected form, such as a leading or consecutive dot. 4. Add a test that omits `commit.author` and `commit.committer`. Assert that `name` and `email` take their defaults, so the `.prefault({})` behaviour is exercised. 5. Add a test for `githubRepositorySchema` or `githubBranchSchema` that checks the `.loose()` output for unknown keys, to match the intended behaviour. 6. Add tests that reject `Infinity` and integers above `Number.MAX_SAFE_INTEGER` where the schemas now reject them. For each test, confirm that it fails when the matching implementation is reverted. Then resolve or answer the open CodeRabbit thread on `src/store/entities/installation.ts`."
-      },
-      {
-        "name": "Testing (Unit And Behavioural)",
-        "status": "failed",
-        "explanation": "**Summary:** The PR changes several Zod 4 validators in ways that alter what is accepted or rejected. It adds one unit regression test. The changed edge cases and error paths have no test coverage. **Evidence of the added test:** - `tests/entities.test.ts:201-209` checks that each parsed repository fixture gets fresh nested `security_and_analysis` and `permissions` objects. This covers the `.prefault()` regression. It is a meaningful unit test. **Evidence of changed behaviour without tests:** - `src/store/entities/installation.ts:34-35` uses `z.iso.datetime()`. The PR description states that minute-precision UTC timestamps such as `2024-01-01T12:00Z` are now rejected. An open CodeRabbit thread (unresolved) reports the same regression for `2024-01-01T06:15Z`. The existing tests at `tests/entities.test.ts:374-377` cover only `not-a-date` and a future-dated millisecond timestamp. No test covers the minute-precision boundary. - `src/store/entities/issue.ts:24-30` and `src/store/entities/organization.ts:33` use `z.url()`. The PR description states that the value is now trimmed and that embedded tabs and newlines are removed. No test covers this normalisation. - `src/store/entities/commit.ts:33` uses `z.email()`. The PR description states that leading, trailing or consecutive dots are now rejected. No test covers these edge cases. - `src/store/entities/issue.ts:61` and `src/store/entities/pull-request.ts:120-122` use `z.number().int()`. The PR description states that integers above `Number.MAX_SAFE_INTEGER` are now rejected. No test covers this boundary. - The PR description states that `Infinity` is now rejected in plain `z.number()` fields such as repository `id`. No test covers this error path. - The PR description states that `z.record` now rejects class instances. No test covers this error path. - The PR description states that `error.errors` is removed and callers must use `error.issues`. No test covers the builder error path. - `src/rest/repository-patch.ts:34-41` changes to `.loose()`. The parsed output may now retain unknown keys. The test file contains no assertion for this behaviour. **Assessment:** The test edits in the PR are type-annotation and `.loose()` renames. The existing suite passes without them. The PR author reports that the existing tests pass (498 or 499 tests). Passing existing tests does not show that the new strictness edges are correct. The check requires edge cases and error paths for the changed behaviour, and these are absent. **Limitation:** The local checkout has no usable pre-migration base. The migration commit `8e346a8` is a root commit, and `4dad4f5` has the same tree. The changed lines were therefore confirmed from the current source and the PR description, not from a diff. **Prior failure:** The previous FAIL recorded no details. This verdict is a fresh assessment against the current tree.",
-        "resolution": "~~~ Add unit tests in tests/entities.test.ts (or the matching schema test files) for each changed validator edge case: 1. githubAppInstallationSchema: accept a minute-precision UTC timestamp such as 2024-01-01T06:15Z for updated_at and created_at, or decide to reject it and assert the rejection. Assert the chosen behaviour for both fields. Keep the existing optional and default behaviour. 2. issue and organization URL fields: assert the normalised output for a value with surrounding whitespace and embedded tabs or newlines. 3. commit author and committer email: assert rejection for a leading dot, a trailing dot and consecutive dots in the local part. 4. Issue and pull request number: assert acceptance at Number.MAX_SAFE_INTEGER and rejection above it. 5. Repository id: assert rejection of Infinity. 6. Repository license record: assert rejection of a class instance. 7. Builder error path: assert that a thrown ZodError exposes error.issues with the expected message. 8. repository-patch body: assert that unknown keys do not reach the command changes. Resolve or respond to the open CodeRabbit thread on src/store/entities/installation.ts before merge. ~~~"
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
       },
       {
         "name": "User-Facing Documentation",
-        "status": "warning",
-        "explanation": "**Summary:** This PR changes behaviour that API consumers of `simulacat-core` can observe. `docs/users-guide.md` does not document these changes, and the PR does not touch any documentation file. **Ev…",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
-        "status": "warning",
-        "explanation": "**Summary:** The developer's guide is out of date for a tooling and build requirement that this PR adds. The PR adds a second time-bound audit exception, but `docs/developers-guide.md` does not descri…",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
-        "status": "warning",
-        "explanation": "The check asks for a property-based test recommendation when a change introduces an invariant over a range of inputs. This PR does that. What the PR changes: - The PR description lists several validat…",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title \"Migrate zod from 3 to 4\" names the main change: the zod dependency moves from 3.25 to 4.x and the schema code is updated to match. The title is specific and matches the changeset. The title check's requirements (roadmap item number, issue number, execplan prefix) do not apply because the PR does not reference a roadmap item or a GitHub issue, and it contains no new execplan.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose (migrating zod from 3.25 to 4.6.7 to clear GHSA-mrhx-c7xc-m3w5). It lists the code changes (recursive JSON schema generics, .prefault({}), .loose(), 'custom' issue code) and the validator changes (url, email, datetime). It also gives verification results. It is directly related to the changeset.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
-        "resolution": null
-      },
-      {
-        "name": "Description check",
-        "status": "passed",
-        "explanation": "The description explains the migration of zod from 3.25 to 4.6.7, the affected schema call sites (.passthrough() to .loose(), .optional().default() to .prefault(), ZodIssueCode.custom to 'custom', url/email/datetime validator changes), the verification run, and the behavioural differences. It is specific and directly related to the changeset, so it passes the lenient check.",
-        "resolution": null
-      },
-      {
-        "name": "Module-Level Documentation",
-        "status": "passed",
-        "explanation": "Every module that the PR touches carries a leading documentation block. The checked files include package.json (not a module), scripts/run-audit.mjs, and the TypeScript modules under src/ and tests/. Each one opens with a `/** @file ... */` header or a multi-line `@file` JSDoc block. Examples: - `src/store/entities/commit.ts`: \"Git commit fixture schema and canonical commit keys.\" - `src/rest/repository-patch.ts`: \"REST request parsing for the repository metadata PATCH endpoint.\" - `src/store/entities/installation.ts`: a multi-line block that explains that the module normalizes seeded installation fixtures. - `scripts/run-audit.mjs`: a multi-line block that explains the audit exception ledger gate. A scan of every `.ts`, `.tsx` and `.mjs` file under `src/`, `scripts/` and `tests/` found no module without a leading comment block. The PR changes only dependency and validator API usage in these modules. It adds no new module. The headers state each module's purpose. Several headers are one line and do not describe relationships to other components. The relationships are clear from the import paths and the file locations, so the check's relationship clause does not apply. The check does not require a longer header, so no failure condition is met. Limitation: the sandbox clone is shallow, so I could not diff the PR's header edits against the base. The evaluation covers the current header content of the changed modules.",
-        "resolution": null
-      },
-      {
-        "name": "Testing (Compile-Time / Ui)",
-        "status": "passed",
-        "explanation": "**Summary:** The check passes. The PR does not add or change a compile-time behaviour that needs a new type-level test, and the PR's own summary records no altered public declarations. **Evidence gathered:** - The repository already has a TypeScript compile-time test convention: `tests/documented-surface.test-d.ts` and `tests/public-actions.test-d.ts`. These assert builder return and parameter types and `@ts-expect-error` contracts. The PR's file list does not include either file, so the PR does not change their assertions. The author reports that `make all`, including typecheck, passes. - Every file entry in the raw summary states \"Alterations to the declarations of exported or public entities: None\". The compile-time changes are internal. They are `ZodType&lt;T, ZodTypeDef, unknown&gt;` → `ZodType&lt;T&gt;` in test helpers, `z.ZodIssueCode.custom` → `'custom'`, and `.passthrough()` → `.loose()`. These do not change a public declaration. - The zod 4 behaviour changes (URL normalisation, email pattern, `z.iso.datetime()`, number limits, `error.errors` removal) are runtime validation changes. They are not compile-time behaviour in this repository. - The `prefault` regression test is a runtime test. It is not a compile-time test, so it does not fall under this check. **Recommendations (not required by the check):** - The validation error text changes, for example `Required` → `Invalid input: expected string, received undefined`. This is text-based output. The check recommends snapshot tests for such output where appropriate. The PR does not add one. A focused, redacted snapshot or an assertion on `error.issues` codes would encode the new behaviour. - The removal of `ZodError.errors` changes the compile-time surface for external TypeScript callers. A short `.test-d.ts` assertion on the `ZodError` shape for `buildRepositoryFixture()` would make that contract explicit. **Limitation:** The full PR diff was not available in the linked checkout. The verdict relies on the file list and summary in the PR record.",
-        "resolution": null
-      },
-      {
-        "name": "Unit Architecture",
-        "status": "passed",
-        "explanation": "The check is passed. The pull request is a Zod 3 to Zod 4 dependency migration. It does not add a unit, service, handler, or dependency, and it does not change where side-effects occur. Evidence: - The raw summary lists 15 changed files. Each change is a one-line or small schema API swap: `.passthrough()` to `.loose()`, `z.string().url()` to `z.url()`, `z.string().email()` to `z.email()`, `z.string().datetime()` to `z.iso.datetime()`, `ZodIssueCode.custom` to `'custom'`, and `.optional().default({...})` to `.prefault({...})`. The summary states that none of these change exported or public entities. - No new function, type, module, or I/O path is described. No clock, environment, network, or file-system access is added. - The `.prefault({})` change alters when defaults are parsed. It does not add a side-effect or hidden state. The PR adds a regression test for fresh nested default objects. - The behavioural changes in the PR description, such as URL normalisation, stricter email, numeric limits, `error.issues`, and minute-precision timestamps, change validation strictness. They do not change query/command separation, fallibility visibility, or dependency injection. Limitations: - The PR head is not available in the local checkout. The diff stat was empty, so I checked the per-file summary and PR description rather than the raw patch. - The CodeRabbit thread on minute-precision UTC timestamps is a data-integrity and compatibility concern. It does not match any failure condition in the Unit Architecture check. Observation, not a failure: the PR makes validation errors thrown by `buildRepositoryFixture()` and related builders read through `error.issues`. This is the existing fallible surface, and it is not made less visible by this change.",
-        "resolution": null
-      },
-      {
-        "name": "Domain Architecture",
-        "status": "passed",
-        "explanation": "The Domain Architecture check passes. The pull request migrates the existing Zod 3 usage to Zod 4 and does not change module layering. Evidence: - The provider-reported summary lists about 17 touched files. Each change is a one-line or small API swap: `.passthrough()` to `.loose()`, `z.string().url()` to `z.url()`, `z.string().datetime()` to `z.iso.datetime()`, `z.ZodIssueCode.custom` to `'custom'`, and generic type-argument cleanup in tests. - Zod is already imported across `src/`, including domain-facing entity schemas (`src/store/entities/*.ts`), `src/store/builders.ts`, `src/utils.ts`, and `src/rest/*`. The PR does not add a new adapter or framework dependency to the domain. - The `.optional().default()` to `.prefault()` changes (`src/store/entities/commit.ts`, `branch.ts`, `shared.ts`, `repository.ts`) keep defaults inside the existing schemas. They add no new infrastructure concern. - The validation behaviour changes (URL normalisation, email strictness, minute-precision timestamps, safe-integer limits) alter what the schemas accept. They do not move business policy into a translation layer or make domain code depend on transport, storage, or environment details. Pre-existing observations, not introduced by this PR: - `src/store/builders.ts` and `src/index.ts` document that public builders throw `ZodError`. This exposes a vendor error shape at the public boundary. The PR only changes the alias (`error.errors` to `error.issues`) and the message text. It does not create this coupling. Limitations: - The base revision was not available in this checkout, so I could not diff the full patch. I relied on the summary and on current-tree inspection. The check does not require FAIL for a missing diff. - The CodeRabbit thread about minute-precision UTC timestamps concerns input acceptance and data integrity. It does not match a Domain Architecture failure condition. It is outside this check's scope.",
-        "resolution": null
-      },
-      {
-        "name": "Observability",
-        "status": "passed",
-        "explanation": "The Observability check is largely not applicable to this pull request. The change is a Zod 3 to Zod 4 migration. It updates schema APIs (`.passthrough()` to `.loose()`, `.optional().default()` to `.p…",
+        "explanationSource": "table",
         "resolution": null
       }
     ]

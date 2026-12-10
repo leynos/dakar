@@ -37,6 +37,7 @@
       "url": "https://github.com/leynos/diesel-cte-ext/pull/236#issuecomment-7228877811",
       "roundStartedAt": "2026-11-27T21:55:44Z",
       "nextRoundStartedAt": null,
+      "supersededAt": null,
       "revisionEditedAt": "2026-11-27T21:59:26Z"
     },
     "premergeChecks": [
@@ -44,84 +45,98 @@
         "name": "Testing (Overall)",
         "status": "failed",
         "explanation": "The PR changes behaviour without adding any test. The reviewed range (`refs/coderabbit/pre-merge-check/base..head`) has six files: `.github/actionlint.yaml` (added), `.github/workflows/ci.yml` (modified), `.yamllint-estate.yml` (added), `.yamllint.yml` (added), `Makefile` (modified) and `docs/developers-guide.md` (modified). None is a test file. The behavioural changes are: - `Makefile:138`: `lint` now depends on `yamllint actionlint` as well as `interrogate`, so `make lint` gates on both linters. - `Makefile:172-177`: the `yamllint` target runs under `bash` with `-eo pipefail -c`. It pipes `git ls-files -z '*.yml' '*.yaml'` into `xargs -0 -r $(YAMLLINT) --strict --`. The author states that a failing `git ls-files` must fail the target. Nothing in the PR checks this. - `Makefile:179-180`: the `actionlint` target is new. - `.github/workflows/ci.yml:73-74`: a new install step precedes `make lint`. The PR description says no test pins the Makefile wiring or the workflow text. Its evidence is manual: a malformed tracked file and a malformed workflow step on `leynos/nixie#90`. Those checks ran outside this repository and produce no artefact here. The `yamllint` and `actionlint` tools themselves do not need tests under the check. The local wiring does need one. The `pipefail` and `git ls-files` path is repository logic that builds on the tools, so the exemption does not cover it. The repository already has a close precedent. `tests/workflow_contracts/interrogate_gate_test.py` checks that `lint` depends on `interrogate` and that CI installs uv before `make lint`. It also runs `make interrogate` with the tool replaced by a stub. The new lint gate has no matching guard. Removing `yamllint actionlint` from the `lint` prerequisites, or removing `pipefail`, would not fail any test in the PR. The configuration copies and the documentation are not behaviour and need no tests.",
+        "explanationSource": "details",
         "resolution": "Add tests that exercise the new lint gate, following the pattern in `tests/workflow_contracts/interrogate_gate_test.py`: 1. Assert that `lint` lists `yamllint` and `actionlint` as prerequisites. Use `make -n lint` for this, not a text match alone, so the test checks the resolved recipe. 2. Stub the tool. Run `make -C &lt;repo&gt; yamllint YAMLLINT=&lt;stub&gt;` and `make ... ACTIONLINT=&lt;stub&gt;`. Check that a stub which exits non-zero fails the target, and that a stub which exits zero passes. 3. Stub `git` or move the target to a directory with no `.git`, so that `git ls-files` fails. Assert that `make yamllint` exits non-zero. This tests the `pipefail` claim directly. Without `pipefail`, the target would pass silently. 4. Assert that `make yamllint` with no tracked YAML files exits zero, which tests the `xargs -r` behaviour. 5. Register the new file under `make test-workflow-contracts`. Each test must fail if the prerequisite, the `pipefail` shell setting or the `-r` flag is removed. Run it against a mutated Makefile to confirm that. ~~~ In the repository leynos/diesel-cte-ext, add tests under tests/workflow_contracts/ for the yamllint and actionlint Makefile targets. Use the stub-tool pattern from interrogate_gate_test.py. Cover the lint prerequisites, a failing tool, a failing git ls-files under pipefail, and an empty tracked-file set. Confirm each test fails when its guarded element is removed. ~~~"
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "failed",
         "explanation": "The PR adds no automated tests. It changes command-line behaviour: the Makefile `lint` target now depends on new `yamllint` and `actionlint` targets, and `make yamllint` runs `git ls-files ... | xargs -0 -r $(YAMLLINT) --strict --` under `bash -eo pipefail`. CI now runs this gate. The check states that end-to-end tests should be added where a change affects command-line behaviour. No such test was added. The diff touches only `.github/actionlint.yaml`, `.github/workflows/ci.yml`, `.yamllint-estate.yml`, `.yamllint.yml`, `Makefile` and `docs/developers-guide.md`. The contributor says the failure paths were checked by hand on leynos/nixie#90 (malformed tracked YAML and a malformed workflow step each made the target exit 2). Manual checks in another repository do not give repeatable coverage in this repository. The repository already tests comparable Makefile and workflow behaviour: `tests/prepare_pg_worker_makefile.sh` runs through `test-prepare-pg-worker`, and `tests/workflow_contracts/*_test.py` runs through `test-workflow-contracts`. The contributor's cited \"estate ruling\" against pinning config or workflow text does not change this check. The check requires behavioural coverage of the command-line boundary, not text pinning. The new targets have no test for the exit status on malformed input, for the `pipefail` behaviour on a failing `git ls-files`, or for the empty-file-list case (`xargs -r`). Unit-level tests are not applicable to declarative configuration, so the gap is the missing behavioural or end-to-end coverage.",
+        "explanationSource": "details",
         "resolution": "Add an automated behavioural test for the new lint gate. Follow the existing `tests/prepare_pg_worker_makefile.sh` and `tests/workflow_contracts` pattern, and run it from `all` or a dedicated Makefile target. The test must exercise the command-line boundary, not the file text. Cover at least these cases: - `make yamllint` exits 0 for a clean tracked YAML file set. - `make yamllint` exits non-zero for a malformed tracked YAML file. - `make yamllint` exits non-zero when `git ls-files` fails (for example, in a non-Git directory), which proves `pipefail` applies. - `make actionlint` exits non-zero for a malformed workflow step. - `make -n lint` includes the `yamllint` and `actionlint` prerequisites. Use a temporary repository or fixture directory. Keep the test runnable in CI. Then update the PR description to cite the new test instead of the manual checks."
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title names the estate YAML lint baseline adoption, which matches the changeset: the estate yamllint base, the actionlint configuration, the new Makefile targets and the CI install step. It does not name a roadmap item or an issue, and the requirements do not clearly call for one here, so it passes.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description summarises the changes: copied yamllint and actionlint configuration, the new Makefile targets, the CI tool installation, the developers' guide section, and the manual failure-path checks. It is related to the changeset, so it passes.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "passed",
         "explanation": "The check is not triggered by this pull request. It requires new or changed user-facing functionality or behaviour to be documented in docs/users-guide.md. The changed files are developer tooling only: `.github/actionlint.yaml`, `.github/workflows/ci.yml`, `.yamllint-estate.yml`, `.yamllint.yml`, `Makefile`, and `docs/developers-guide.md`. The diff touches no Rust source and no Cargo.toml, so the library's public API and runtime behaviour are unchanged. The new `yamllint` and `actionlint` targets only affect contributors running `make lint` and the CI lint step. The contributor documented these in `docs/developers-guide.md`, which is the audience-appropriate guide for this change. `docs/users-guide.md` exists, and the README's existing `make lint` section (lines 108 to 117) already signposts the lint workflow at a high level. No migration document is required, because no breaking change or new end-user functionality was introduced.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
         "status": "passed",
         "explanation": "The check passes. The pull request adds new build and tooling requirements. These are the `yamllint` and `actionlint` Makefile targets, their prerequisite wiring into `make lint`, and the `install-yaml-lint` CI step. The diff documents them in `docs/developers-guide.md`, in a new \"YAML lint\" section (+22 lines, diff hunk at line 418 onward). That section covers: - what `make lint` runs; - which files `yamllint --strict` checks, and the configuration it reads; - the Helm template ignore behaviour; - the `actionlint` runner labels and ShellCheck coverage; - local install commands and pinned versions; - CI installation through `leynos/shared-actions`; - the `YAMLLINT` and `ACTIONLINT` overrides. The diff adds no new internal API, architectural boundary or abstraction. It changes no architecture or system design, so no design document update is required. The diff adds no new ADR and no new execplan. The diff does not check off roadmap items, and no roadmap item is evident in the changed files. No other-locale documentation is in the changed set. Two notes fall outside this check's criteria. `README.md` and `AGENTS.md` still describe `make lint` as beginning with `make interrogate` only. The check does not require those files to change. The pinned tool versions in the guide (yamllint 1.38.0, actionlint 1.7.12, shellcheck 0.11.0) were not checked against the shared action. That does not affect the documentation requirement.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "passed",
         "explanation": "The check is inapplicable. The reviewed range (refs/coderabbit/pre-merge-check/base to head) changes six files: `.github/actionlint.yaml` (added), `.github/workflows/ci.yml` (modified), `.yamllint-estate.yml` (added), `.yamllint.yml` (added), `Makefile` (modified) and `docs/developers-guide.md` (modified). None of these is a source module in a programming language such as Python or Rust, so no module-level docstring requirement applies. The new YAML and Makefile files carry explanatory comments, but the check does not assess comments in configuration files. No failure condition in the check is met.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "passed",
         "explanation": "The check is not applicable. The changed-file inventory contains no source, test or proof files. The pull request changes only configuration and tooling: `.github/actionlint.yaml`, `.github/workflows/ci.yml`, `.yamllint-estate.yml`, `.yamllint.yml`, `Makefile` and `docs/developers-guide.md`. The Makefile diff adds `yamllint` and `actionlint` targets. The `yamllint` target runs `git ls-files` piped to `yamllint --strict`, and the `actionlint` target runs the tool directly. The CI diff adds one install step. None of these introduce an invariant over a range of inputs, states, orderings or transitions that would need a property test, a bounded model checker or a proof. The PR description states that the estate ruling forbids tests that pin configuration, workflow or documentation text. That ruling sits outside this check, and the check does not require tests for configuration. Therefore no failure condition in the check is met.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "passed",
         "explanation": "The check is not applicable to this pull request. The reviewed range (refs/coderabbit/pre-merge-check/base..head) changes six files: `.github/actionlint.yaml`, `.github/workflows/ci.yml`, `.yamllint-estate.yml`, `.yamllint.yml`, `Makefile` and `docs/developers-guide.md`. None is a Rust or TypeScript source file, so no compile-time behaviour is introduced and no trybuild or equivalent test is required. The Makefile hunk adds `yamllint` and `actionlint` targets, a prerequisite change to `lint`, and two command variables. These are build wiring, not generated text, structured or UI output that the program produces. The snapshot recommendation therefore does not apply. The absence of tests that pin the configuration or workflow text does not match any failure condition in this check.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "passed",
         "explanation": "The Unit Architecture check does not apply to this pull request. The changed-file inventory contains no application or library code. It adds or changes only configuration and tooling files: `.github/actionlint.yaml`, `.github/workflows/ci.yml`, `.yamllint-estate.yml`, `.yamllint.yml`, `Makefile` and `docs/developers-guide.md`. The Makefile diff adds a `yamllint` target and an `actionlint` target, and makes them prerequisites of `lint`. These are build wiring, not code units with queries, commands, injectable dependencies, or responsibilities that the check governs. No function, type, module, handler or service changed, so there is no changed unit whose fallibility, state mutation, dependencies or responsibilities became less visible.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "passed",
         "explanation": "The Domain Architecture check does not apply to this pull request. The reviewed range changes six files: `.github/actionlint.yaml`, `.github/workflows/ci.yml`, `.yamllint-estate.yml`, `.yamllint.yml`, `Makefile` and `docs/developers-guide.md`. None of them contains domain logic, models, commands, repositories, or adapters. The changes add YAML lint configuration, Makefile lint targets, a CI install step and developer documentation. The check's failure conditions concern domain code leaking infrastructure concerns, and this change introduces no domain code. Therefore no explicit failure condition is introduced.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "passed",
         "explanation": "Observability is not applicable to this pull request. The changed files are developer and CI lint tooling only: - `.github/actionlint.yaml`, `.yamllint-estate.yml` and `.yamllint.yml` add lint configuration. - `Makefile` adds `yamllint` and `actionlint` targets as prerequisites of `make lint`. - `.github/workflows/ci.yml` adds one step that installs the lint tools before `make lint`. - `docs/developers-guide.md` adds a YAML lint section. The diff, checked with `git diff --name-status` over the review range, contains no production code, runtime service, queue, cache, retry or network path. The check covers operational behaviour in production. This change does not alter that behaviour, so no logging, metrics, tracing or alerting requirement is triggered. The Makefile failure paths exit non-zero and show their output in CI. That is adequate for a lint gate.",
+        "explanationSource": "details",
         "resolution": null
       }
     ]

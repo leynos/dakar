@@ -35,6 +35,7 @@
       "url": "https://github.com/leynos/netsuke/pull/1274#issuecomment-7513517288",
       "roundStartedAt": "2026-12-08T12:22:10Z",
       "nextRoundStartedAt": null,
+      "supersededAt": null,
       "revisionEditedAt": "2026-12-08T12:33:58Z"
     },
     "premergeChecks": [
@@ -42,60 +43,70 @@
         "name": "Testing (Overall)",
         "status": "passed",
         "explanation": "The check does not apply to this pull request. The check governs new functionality or behavioural changes. PR `#1274` changes only `docs/release-admission-canaries.md` (13 insertions, 3 deletions), which is a documentation update. Comparing the PR head `950f66f` with the merge commit `452c519` (`#1247`) shows no other changed files. The linker fix (`NETSUKE_PLATFORM_LINKER=1`) comes from `#1247`, which is already merged and is not part of this diff. The PR adds no code, configuration, or behaviour that needs tests, so the testing criteria do not apply. The verification in the PR description refers to Release Dry Run workflow runs, not to new unit or integration tests, and the check does not require new tests for documentation-only changes.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "passed",
         "explanation": "The check is not triggered by this pull request. It requires documentation of new or changed user-facing functionality or behaviour in `docs/users-guide.md`, with migration signposting for breaking or new functionality. Evidence: - The pull request head commit (`950f66f`, \"Scope canary linker note to observed image\") changes one file: `docs/release-admission-canaries.md`, with 8 insertions and 7 deletions. The parent commit is not available in this shallow checkout, so the diff was read from the commit's stat and patch against the PR description. - That guide is an internal maintainer and CI document. It describes how release-admission canaries build a release candidate. It records the `NETSUKE_PLATFORM_LINKER=1` requirement and the misleading `collect2: cannot find 'ld'` signature. - The behaviour change itself, the `NETSUKE_PLATFORM_LINKER` opt-out in the `.cargo/mold-linker` wrapper, landed in `#1247`. This pull request does not add or alter it. The PR description says that no installer, workflow, matrix, or failure-policy change is made. - No end-user command, option, output, or workflow changes in this pull request. The canary and linker topics do not concern end users of the `netsuke` tool. - `docs/users-guide.md` already covers the Linux `mold` prerequisite for local installs (around lines 357–378) and the hosted-runner note for the release-candidate action (around line 573). This pull request does not change either. Because no user-facing functionality or behaviour is new or changed, the documentation and migration requirements do not apply. No README or migration-document change is needed for this pull request.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Developer Documentation",
         "status": "passed",
         "explanation": "The check does not fail. The pull request changes one file: `docs/release-admission-canaries.md` (13 insertions, 3 deletions). `git diff --stat main HEAD` shows no other changes, so no code, installer, workflow, `.cargo` configuration, ADR, execplan or roadmap file changed. The change records the `NETSUKE_PLATFORM_LINKER=1` opt-out and the misleading `collect2: fatal error: cannot find 'ld'` signature in the canary guide. The opt-out itself came from `#1247`, which is already on `main`, so this PR does not introduce a new tooling or build requirement. The developer's guide already documents that requirement on `main`. `docs/developers-guide.md` lines 2141-2145 (the \"Release-admission tooling\" section) state that the installer sets `NETSUKE_PLATFORM_LINKER=1` to opt out of the `.cargo/mold-linker` wrapper, and that the build needs no `mold` on the runner. Lines 7441-7459 and 8089 cover the same variable in other sections. The check's other triggers do not apply. There is no new internal API, architectural boundary, ADR decision, design-document change, roadmap item or new execplan in the diff. Limitation: the local checkout has `HEAD` as a parentless commit, so I compared against the local `main` branch (452c519, the `#1247` merge commit) rather than the PR base. The stat still shows the complete change set between those revisions.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Module-Level Documentation",
         "status": "passed",
         "explanation": "The check is not applicable to this pull request. It changes no module source files. Evidence: - The pull request head is `950f66f`. Its base is `452c519`, the current `main` commit. - `git diff --name-status 452c519 HEAD` lists one changed file: `M docs/release-admission-canaries.md` (13 insertions, 3 deletions). - No Rust, shell, or other source module is added or modified. The `.cargo`, `.github`, and `src` trees are unchanged relative to `main`. - The raw diff that the commit history shows for the wider tree comes from a shallow clone. It is not part of this pull request. The name-status diff against `main` is the authoritative change set. The check requires module-level docstrings for modules. The pull request introduces no module. The existing repository modules are outside its scope, so the check passes.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "passed",
         "explanation": "The check is not applicable to this pull request. PR `#1274` (leynos/netsuke, head `issue-1248-downstream-canaries-fail-on-recent-prs-with-collect2-cannot-find-ld`, base `main`, author `leynos`) changes one file: `docs/release-admission-canaries.md` (13 insertions, 3 deletions). The change records the `NETSUKE_PLATFORM_LINKER=1` requirement and the misleading `collect2: fatal error: cannot find 'ld'` signature. No source, test, workflow, installer or `.cargo` file changes in the diff against `origin/main`. The Testing (Unit and Behavioural) criteria apply to code and behaviour changes. A documentation-only change introduces no new behaviour that needs unit, behavioural or end-to-end tests. The PR description also cites Release Dry Run evidence for the canary set. That evidence covers the installer change in `#1247`, not this documentation change, and it does not alter the applicability result.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "passed",
         "explanation": "The check is not applicable. The diff between main and the PR head changes one file, docs/release-admission-canaries.md (13 insertions, 3 deletions). No code, test, or executable file changes. The added prose describes Linux linker selection for the canary build. It explains that the NETSUKE_PLATFORM_LINKER=1 opt-out stops the .cargo/mold-linker wrapper from appending -fuse-ld=mold. It does not add a function, parser, state machine, or data transformation. It introduces no invariant over a range of inputs, states, orderings, or transitions. It also introduces no lemma or proof assumption. The described opt-out behaviour sits in the installer and wrapper, which this diff does not change. The custom check therefore does not require a property test, a bounded model check, or a proof for this PR. A parameterized or behavioural test would not change the outcome either. The check's triggers are absent. Scope note: the PR description reports canary runs and a local reproduction. Those results support the operational claim. They are not property or proof evidence, and the check does not assess them.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "passed",
         "explanation": "The Testing (Compile-time / UI) check does not apply to this pull request. The pull request is documentation-only. Its title, description and the \"Scope canary linker note to observed image\" commit all describe a note in `docs/release-admission-canaries.md`. I read lines 30–60 of that file. The added text covers the `NETSUKE_PLATFORM_LINKER=1` opt-out and the misleading `collect2: fatal error: cannot find 'ld'` signature. It contains no Rust macro, no compile-time behaviour and no text or UI output that a snapshot test would cover. The description also states that no installer, workflow, matrix or failure-policy change is made. Limitation: the local checkout has one squashed commit (`950f66f`) and no merge base with `main`, so I could not isolate the full PR diff. The verdict relies on the PR description and the doc content I read. Those sources agree that the change is documentation-only. The check's trybuild requirement applies only to compile-time behaviour, and its snapshot recommendation applies only to text, structured or UI output. Neither condition arises in this change, so no failure condition is met.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "passed",
         "explanation": "The Unit Architecture check does not apply to this pull request. The change only edits documentation. Comparing `origin/main` (452c519) with the head commit (950f66f) shows one changed file: `docs/release-admission-canaries.md` (13 insertions, 3 deletions). No source, workflow, installer, test, or `.cargo` file changes. The edited paragraph records that the candidate build selects the platform linker through `NETSUKE_PLATFORM_LINKER=1`. It also explains the misleading `collect2: fatal error: cannot find 'ld'` signature. This text does not add or change any query, command, dependency, fallible operation, side-effect, or responsibility boundary. The check therefore has no code under review. Its failure conditions do not match the documentation change. The primary author is `leynos`. No finding requires a refactor.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "passed",
         "explanation": "The check is not applicable to this pull request. The change is documentation only. Evidence: - The pull request targets `main` from `issue-1248-downstream-canaries-fail-on-recent-prs-with-collect2-cannot-find-ld`. The provider-reported author is `leynos`. - Comparing the head commit `950f66f` with `452c519` (the merge of `#1247`, the base the description names) shows one changed file: `docs/release-admission-canaries.md` (13 insertions, 3 deletions). - The edit adds prose on the `NETSUKE_PLATFORM_LINKER=1` opt-out and the misleading `collect2` diagnostic. It also removes no code. - The local history has no merge base with `main`, so the full commit listing is not usable. The comparison against `452c519` is the reliable diff evidence. The Domain Architecture criteria apply to domain code, adapters, repositories, commands and error models. The change touches none of these. It introduces no domain logic, adapter, transport, persistence or infrastructure coupling. No failure condition in the check applies.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "passed",
         "explanation": "The Observability check does not apply to this pull request, so it passes. Evidence: - The pull request title, description and linked issue `#1248` describe a documentation-only change. The description states that no installer, workflow, matrix, sparse-checkout or failure-policy change is made. - The head commit `950f66f` (\"Scope canary linker note to observed image\") changes only `docs/release-admission-canaries.md` (8 insertions, 7 deletions). - The parent commit `98ab6a2` (\"Document the canary platform-linker requirement\") shows a diff against the parent that also touches only `docs/release-admission-canaries.md`, adding the linker requirement text and the `collect2: fatal error: cannot find 'ld'` signature. - The checkout is shallow, so the full diff against `main` could not be computed. The available commit-level evidence and the stated scope both show documentation only. - The `NETSUKE_PLATFORM_LINKER` opt-out behaviour in `.cargo/mold-linker` predates this pull request, which merged in `#1247`. This pull request does not change that behaviour. Because the change does not introduce or alter operational behaviour (no runtime code, logging, metrics, tracing, alerts or workflow steps), the observability requirements do not apply. The documentation does help maintainers diagnose the misleading linker failure from the guide, but that is a documentation outcome, not an observability requirement under this check.",
+        "explanationSource": "details",
         "resolution": null
       }
     ]

@@ -58,97 +58,113 @@
       "url": "https://github.com/leynos/gauss/pull/303#issuecomment-6712450773",
       "roundStartedAt": "2026-11-07T20:12:31Z",
       "nextRoundStartedAt": null,
-      "revisionEditedAt": "2026-11-07T20:27:57Z"
+      "supersededAt": "2026-11-07T20:27:57Z",
+      "revisionEditedAt": "2026-11-07T20:17:26Z"
     },
     "premergeChecks": [
       {
         "name": "Testing (Overall)",
         "status": "failed",
         "explanation": "The source-edit behaviour lacks a regression test. The changed fixture no longer stages Python files, and `workflow_make_command_reaches_test_prerequisites` exercises only the spelling-test route with those files absent. A classifier that accepts missing files but still rejects edited files would pass that test. The checker, inventory pytest and Ruff routes also lack tests for edited source bodies.",
+        "explanationSource": "details",
         "resolution": "Add workspace-level tests that edit each of the four Python files and verify that the affected exact routes still resolve. Verify that changed or unknown command routes remain rejected."
       },
       {
         "name": "Module-Level Documentation",
         "status": "failed",
         "explanation": "The `tests` module documentation is inconsistent. `tests/build_standard/ci_reachability_make_tools.rs:253` still says that the module verifies Python source identities. The PR removes those tests from `ci_reachability_make_tools_tests.rs` and updates that file's module documentation to describe the remaining route tests.",
+        "explanationSource": "details",
         "resolution": "Update the `tests` module documentation in `ci_reachability_make_tools.rs` to describe the remaining tests."
       },
       {
         "name": "Testing (Unit And Behavioural)",
         "status": "failed",
         "explanation": "The changed CI reachability contract lacks an end-to-end regression test for edited Python sources. The PR removes the source-drift test and changes `resolve` to use `classify_production_words` (`ci_reachability_make_output.rs:372-375`). The remaining `make test` fixture contains no Python sources (`ci_reachability_tests.rs:63-95` and `ci_reachability_make_route_tests.rs:131-138`), so it does not verify that a docstring edit passes. The Whitaker rejection test calls the classifier directly (`ci_reachability_make_tools_tests.rs:57-72`), not the workflow boundary.",
+        "explanationSource": "details",
         "resolution": "Add a workflow-level regression test that edits the named Python sources and verifies that their reviewed routes still pass. Exercise the historical Whitaker route through the same boundary and verify that it is rejected."
       },
       {
         "name": "Developer Documentation",
         "status": "warning",
         "explanation": "Document the changed CI reachability boundary. `classify_production_words` no longer verifies the four Python source bodies, but still accepts their exact command routes (`tests/build_standard/ci_reachability_make_tools.rs:74-86`). The developer’s guide describes the build contract without this limitation (`docs/developers-guide.md:526-540`). The decision to remove source verification is not recorded in the build-standard ADR.",
+        "explanationSource": "details",
         "resolution": "Update the developer’s guide to describe the retained route checks and the removed source-identity checks. Record the decision and its consequences in a design document or a logged ADR addendum."
       },
       {
         "name": "Title check",
         "status": "passed",
         "explanation": "The title \"Drop the whole-file Git blob pins on the reviewed Python scripts\" matches the main change. The changeset removes the REVIEWED_PYTHON_BODIES pins, the GitBlobId and ReviewedSource types, Workspace source verification, and the related tests. The title is specific and describes the purpose of the PR. The title-requirements tag asks for a roadmap item or issue number only where the execplan or description references one. The description references DF12-104, which is not a roadmap number in the title format, so no number is required here.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Description check",
         "status": "passed",
         "explanation": "The description states that it removes REVIEWED_PYTHON_BODIES, the GitBlobId and ReviewedSource types, Workspace::verify_source, the git hash-object subprocess, the LF/CRLF staging helpers, and the identity and drift tests. It also explains what remains (the exact uv routes and the classify_production_words refusal) and lists local checks. This matches the raw summary of changes closely.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Docstring Coverage",
         "status": "passed",
         "explanation": "Docstring coverage is 100.00% which is sufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff with cyclomatic complexity of at least 2. Documentation-only edits and deletions within surviving functions are included; unchanged diff context and fully deleted functions are excluded. Analyzed 2 functions across 5 files.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Linked Issues check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "Out of Scope Changes check",
         "status": "passed",
         "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
         "resolution": null
       },
       {
         "name": "User-Facing Documentation",
         "status": "passed",
         "explanation": "The change removes source-identity checks from internal CI contract tests. It does not change Gauss user-facing functionality or require a user-guide or migration update. See `tests/build_standard/ci_reachability_make_tools.rs` and `tests/build_standard/contract.rs`.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Property / Proof)",
         "status": "passed",
         "explanation": "The change removes the source-identity invariant. It does not introduce a new invariant or proof assumption that requires a property test or exhaustive proof. The production classifier retains the existing exact-route and Whitaker checks in `tests/build_standard/ci_reachability_make_tools.rs:74-86`.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Testing (Compile-Time / Ui)",
         "status": "passed",
         "explanation": "The changes do not introduce compile-time behaviour or new structured or UI output. They remove runtime source-identity checks and retain focused assertions for route diagnostics in `tests/build_standard/ci_reachability_make_tools_tests.rs:64-102`. Neither trybuild nor snapshots are required for this change.",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Unit Architecture",
         "status": "passed",
         "explanation": "The change removes filesystem reads and Git process execution from command classification. `classify_production_words` uses explicit inputs and returns errors through `Result` (tests/build_standard/ci_reachability_make_tools.rs:74-86). The workflow boundary test and Whitaker rejection test remain (tests/build_standard/ci_reachability_make_route_tests.rs:131-139; tests/build_standard/ci_reachability_make_tools_tests.rs:64-72).",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Domain Architecture",
         "status": "passed",
         "explanation": "The change removes source identity checks from CI reachability tests. It does not change domain code or introduce a command that claims to enforce a domain invariant. `classify_production_words` still classifies exact routes and rejects the historical Whitaker route (`tests/build_standard/ci_reachability_make_tools.rs:74-86`).",
+        "explanationSource": "details",
         "resolution": null
       },
       {
         "name": "Observability",
         "status": "passed",
         "explanation": "The changes affect CI contract tests, not production operations. The diff removes source-identity checks and their subprocess; it does not introduce a production observability requirement.",
+        "explanationSource": "table",
         "resolution": null
       }
     ]
