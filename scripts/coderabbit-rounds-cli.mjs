@@ -227,8 +227,11 @@ function targetOf(pullRequest, repository) {
  */
 function candidateFrom(pullRequest) {
   const repository = pullRequest.repository
+  if (!repository || !isCorpusEligible(targetOf(pullRequest, repository))) {
+    return
+  }
   const review = firstReviewBy((pullRequest.reviews?.nodes ?? []).map((node) => reviewSummary(node)), BOT)
-  if (!repository || !review || !isCorpusEligible(targetOf(pullRequest, repository))) {
+  if (!review) {
     return
   }
   return {
