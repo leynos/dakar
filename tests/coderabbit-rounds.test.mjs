@@ -33,11 +33,16 @@ import {
   countFileKinds,
   fileKind,
   filterSelects,
+  firstReviewBy,
+  isCorpusEligible,
   parseFindingHeader,
   parsePremergeChecks,
+  pinCorpusEntry,
+  planTags,
   renderRoundsTable,
   namesCommit,
   reviewRange,
+  roundFindings,
   roundRevision,
   sizeTier,
   tagTriggerReasons,
@@ -143,6 +148,159 @@ describe('roundRevision', () => {
   test('reads the reviewed range only from full commit identifiers', () => {
     assert.deepEqual(reviewRange(startMarker(BASE, HEAD)), { base: BASE, head: HEAD })
     assert.equal(reviewRange('between abc1234 and def5678'), undefined)
+  })
+})
+
+describe('roundRevision properties', () => {
+  const commit = fc.stringMatching(/^[0-9a-f]{40}$/u)
+  /** One revision after the round starts: a table, a later-commit notice, or another round's start. */
+  const event = fc.constantFrom('table', 'empty', 'later', 'otherStart')
+  const history = fc.record({
+    before: fc.array(fc.constantFrom('table', 'empty'), { maxLength: 3 }),
+    after: fc.array(event, { maxLength: 12 }),
+    head: commit,
+    later: commit,
+    other: commit,
+    order: fc.array(fc.nat(), { minLength: 20, maxLength: 20 }),
+  })
+
+  /** Turn generated events into timestamped revisions. */
+  function revisionsOf({ before, after, head, later, other }) {
+    const bodies = [
+      ...before.map((kind) => (kind === 'table' ? tableRevision([['Title check', 'Passed', 'Earlier.']]) : 'Summary.')),
+      startMarker(BASE, head),
+      ...after.map((kind) =>
+        ({
+          table: tableRevision([['Title check', 'Passed', 'Fine.']]),
+          empty: 'Walkthrough only.',
+          later: `${tableRevision([['Title check', 'Failed', 'Later.']])}\nLatest commit, not reviewed: ${later}`,
+          otherStart: startMarker(BASE, other),
+        })[kind],
+      ),
+    ]
+    return bodies.map((body, index) => ({ editedAt: `2026-12-01T10:${String(index).padStart(2, '0')}:00Z`, body }))
+  }
+
+  test('the selected revision lies in the window, names no range or later commit, and has a table', () => {
+    fc.assert(
+      fc.property(history, (generated) => {
+        fc.pre(new Set([generated.head, generated.later, generated.other]).size === 3)
+        const revisions = revisionsOf(generated)
+        const position = roundRevision(revisions, generated.head, [generated.later])
+        if (position.revision === JSON.parse('null')) {
+          return true
+        }
+        const ends = [position.nextRoundStartedAt, position.supersededAt].filter(Boolean)
+        return (
+          position.revision.editedAt > position.roundStartedAt &&
+          ends.every((end) => position.revision.editedAt < end) &&
+          reviewRange(position.revision.body) === undefined &&
+          !namesCommit(position.revision.body, [generated.later]) &&
+          parsePremergeChecks(position.revision.body).length > 0
+        )
+      }),
+    )
+  })
+
+  test('the result does not depend on the order of the input', () => {
+    fc.assert(
+      fc.property(history, (generated) => {
+        const revisions = revisionsOf(generated)
+        const shuffled = revisions
+          .map((revision, index) => ({ revision, key: generated.order[index % generated.order.length] * 100 + index }))
+          .toSorted((left, right) => left.key - right.key)
+          .map(({ revision }) => revision)
+        const expected = roundRevision(revisions, generated.head, [generated.later])
+        assert.deepEqual(roundRevision(shuffled, generated.head, [generated.later]), expected)
+      }),
+    )
+  })
+
+  test('a commit is named by any prefix of seven or more digits, and never by a shorter one', () => {
+    fc.assert(
+      fc.property(commit, fc.integer({ min: 1, max: 40 }), (oid, length) => {
+        const prefix = oid.slice(0, length)
+        return namesCommit(`see ${prefix} here`, [oid]) === length >= 7
+      }),
+    )
+  })
+})
+
+describe('corpus policy', () => {
+  test.each([
+    [{ visibility: 'PUBLIC', isArchived: false, baseRef: 'main', defaultBranch: 'main' }, true],
+    [{ visibility: 'PRIVATE', isArchived: false, baseRef: 'main', defaultBranch: 'main' }, false],
+    [{ visibility: 'INTERNAL', isArchived: false, baseRef: 'main', defaultBranch: 'main' }, false],
+    [{ visibility: 'PUBLIC', isArchived: true, baseRef: 'main', defaultBranch: 'main' }, false],
+    [{ visibility: 'PUBLIC', isArchived: false, baseRef: 'feature', defaultBranch: 'main' }, false],
+  ])('eligibility of %j is %s', (target, eligible) => {
+    assert.equal(isCorpusEligible(target), eligible)
+  })
+
+  test('takes the reviewer\'s earliest review that recorded a commit', () => {
+    const reviews = [
+      { login: 'coderabbitai', submittedAt: '2026-12-01T12:00:00Z', commit: 'c2' },
+      { login: 'someone', submittedAt: '2026-12-01T09:00:00Z', commit: 'c0' },
+      { login: 'coderabbitai', submittedAt: '2026-12-01T10:00:00Z', commit: JSON.parse('null') },
+      { login: 'coderabbitai', submittedAt: '2026-12-01T11:00:00Z', commit: 'c1' },
+    ]
+
+    assert.equal(firstReviewBy(reviews, 'coderabbitai').commit, 'c1')
+    assert.equal(firstReviewBy(reviews, 'nobody'), undefined)
+  })
+
+  test('keeps top-level comments as findings and drops replies', () => {
+    const comment = {
+      id: 1,
+      url: 'u1',
+      path: 'src/a.rs',
+      startLine: 3,
+      line: 5,
+      body: '**Major** · **Security** · **Quick win**\n\n**Validate the input.**',
+      isReply: false,
+    }
+
+    assert.deepEqual(roundFindings([comment, { ...comment, id: 2, body: 'Resolved, thanks.', isReply: true }]), [
+      {
+        id: 1,
+        url: 'u1',
+        path: 'src/a.rs',
+        startLine: 3,
+        line: 5,
+        severity: 'major',
+        category: 'Security',
+        effort: 'Quick win',
+        title: 'Validate the input',
+      },
+    ])
+  })
+
+  test('appends a new round, replaces a round pin, and refuses another tier', () => {
+    const entry = { tier: 'cr-round-small', repo: 'o/r', pr: 1, base: 'b2', head: 'h2' }
+    const older = { ...entry, tier: 'cr-round-tiny', base: 'b1', head: 'h1' }
+    const other = { tier: 'skill', repo: 'o/x', pr: 9, base: 'b', head: 'h' }
+    const corpus = [other, older]
+
+    assert.deepEqual(pinCorpusEntry([other], entry), [other, entry])
+    assert.deepEqual(pinCorpusEntry(corpus, entry), [other, entry])
+    assert.deepEqual(corpus, [other, older])
+    assert.throws(() => pinCorpusEntry([{ ...entry, tier: 'skill-clean' }], entry), /already pinned under tier skill-clean$/u)
+  })
+
+  test('plans missing tags for creation, keeps matching tags, and refuses a moved tag', () => {
+    const wanted = [
+      ['refs/tags/dakar-eval/pr-1-base', 'b'],
+      ['refs/tags/dakar-eval/pr-1-head', 'h'],
+    ]
+
+    assert.deepEqual(planTags(wanted, new Map([['refs/tags/dakar-eval/pr-1-base', 'b']])), [
+      { name: 'refs/tags/dakar-eval/pr-1-base', oid: 'b', action: 'exists' },
+      { name: 'refs/tags/dakar-eval/pr-1-head', oid: 'h', action: 'create' },
+    ])
+    assert.throws(
+      () => planTags(wanted, new Map([['refs/tags/dakar-eval/pr-1-head', 'x']])),
+      /^Error: refs\/tags\/dakar-eval\/pr-1-head already points at x, not h$/u,
+    )
   })
 })
 

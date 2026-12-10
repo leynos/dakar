@@ -622,12 +622,25 @@ pre-merge table, how the table, its "Full details" sections, and finding
 headers parse, how a diff is classified, and whether a workflow would run for a
 `dakar-eval/` tag.
 
-`tests/coderabbit-rounds.test.mjs` covers those rules from inline fixtures and
-a throwaway Git repository, and checks that the committed records, the corpus
-entries, and the README table agree. It never contacts GitHub. When CodeRabbit
-changes its comment format, add the new format as a fixture before changing a
-parser, then rerun `record` over the existing rounds and confirm that the
-records change only where the new format applies.
+The command module only fetches and translates: the rules that decide which
+pull requests qualify (`isCorpusEligible`, `firstReviewBy`), which comments are
+findings (`roundFindings`), how the corpus is pinned (`pinCorpusEntry`), and
+which tags to create (`planTags`) are pure functions in the rules module. Every
+`git` and `gh` call goes through one helper that throws on failure, so a failed
+listing can never pass for "no triggering workflows", and the one GitHub write,
+`createRef`, goes through a separately named mutation function.
+
+`tests/coderabbit-rounds.test.mjs` covers the rules from inline fixtures,
+property tests of the round window, and a throwaway Git repository, and checks
+that the committed records, the corpus entries, and the README table agree.
+`tests/coderabbit-rounds-cli.test.mjs` runs the command module as a child
+process against a local source repository and a fake `gh` placed first on
+`PATH`, which answers from fixture data and logs every request. It covers each
+command and each refusal, and proves that `tag --dry-run` and refused tags send
+no mutation. Neither file contacts GitHub. When CodeRabbit changes its comment
+format, add the new format as a fixture before changing a parser, then rerun
+`record` over the existing rounds and confirm that the records change only
+where the new format applies.
 
 ## 4. Routed review conventions
 

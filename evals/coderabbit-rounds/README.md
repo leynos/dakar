@@ -60,7 +60,10 @@ the check's `explanationSource` is `table` rather than `details`.
 `scripts/coderabbit-rounds.mjs` holds the parsing and selection rules it
 applies. It talks to GitHub through `gh api graphql` with the caller's normal
 `gh` login, and verifies commits in blobless bare clones kept under the system
-temporary directory unless `--work` names another.
+temporary directory unless `--work` names another. `--records-dir` and
+`--corpus` write somewhere other than this directory and
+`scripts/live-corpus.json`, which is useful for a trial harvest. A failed `gh`
+or `git` command stops the run with the command's error.
 
 ```sh
 # List merged pull requests whose first CodeRabbit review recorded a commit.

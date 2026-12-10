@@ -632,6 +632,134 @@ export function corpusEntryFor(record) {
 }
 
 /**
+ * @typedef {object} RepositoryTarget Where a pull request was merged.
+ * @property {string} visibility `PUBLIC`, `PRIVATE` or `INTERNAL`.
+ * @property {boolean} isArchived Whether the repository is archived.
+ * @property {string} baseRef The branch the pull request targeted.
+ * @property {string | null} defaultBranch The repository's default branch.
+ */
+
+/**
+ * Decide whether a pull request's target qualifies for the public corpus.
+ *
+ * The corpus is published, so review text from private or internal
+ * repositories must not enter it. Archived repositories and pull requests
+ * that did not target the default branch are left out, so every round replays
+ * against a live mainline.
+ *
+ * @param {RepositoryTarget} target - the pull request's target.
+ * @returns {boolean} whether the pull request qualifies.
+ */
+export function isCorpusEligible({ visibility, isArchived, baseRef, defaultBranch }) {
+  return visibility === 'PUBLIC' && !isArchived && baseRef === defaultBranch
+}
+
+/**
+ * @typedef {object} ReviewSummary The parts of a review that select a round.
+ * @property {string | null} login The reviewer's login.
+ * @property {string} submittedAt When the review was submitted.
+ * @property {string | null} commit The commit the review was submitted
+ *   against, or `null` when GitHub recorded none.
+ */
+
+/**
+ * Pick a reviewer's first review that recorded a commit.
+ *
+ * @template {ReviewSummary} T
+ * @param {T[]} reviews - a pull request's reviews, in any order.
+ * @param {string} login - the reviewer's login, such as `coderabbitai`.
+ * @returns {T | undefined} the earliest matching review.
+ */
+export function firstReviewBy(reviews, login) {
+  return reviews
+    .filter((review) => review.login === login && review.commit)
+    .toSorted((left, right) => left.submittedAt.localeCompare(right.submittedAt))[0]
+}
+
+/**
+ * @typedef {object} ReviewComment An inline comment attached to a review.
+ * @property {number} id The comment's database identifier.
+ * @property {string} url The comment's URL.
+ * @property {string} path The file the comment is anchored to.
+ * @property {number | null} startLine The first line of a multi-line anchor.
+ * @property {number | null} line The anchored line.
+ * @property {string} body The comment's Markdown body.
+ * @property {boolean} isReply Whether the comment replies to an earlier thread.
+ */
+
+/**
+ * Turn a review's inline comments into the round's findings.
+ *
+ * GitHub attaches CodeRabbit's replies to earlier threads to the review that
+ * posted them, so replies are excluded: they answer other findings rather
+ * than raise new ones.
+ *
+ * @param {ReviewComment[]} comments - the review's inline comments.
+ * @returns {object[]} one finding per top-level comment, with its header.
+ */
+export function roundFindings(comments) {
+  return comments
+    .filter((comment) => !comment.isReply)
+    .map((comment) => ({
+      id: comment.id,
+      url: comment.url,
+      path: comment.path,
+      startLine: comment.startLine,
+      line: comment.line,
+      ...parseFindingHeader(comment.body),
+    }))
+}
+
+/**
+ * Add or replace a round's entry in the live corpus.
+ *
+ * A round may be recorded again, so an existing `cr-round-*` entry for the
+ * same pull request is replaced. An entry under any other tier was pinned for
+ * another purpose and is never overwritten.
+ *
+ * @param {CorpusEntry[]} corpus - the current corpus.
+ * @param {CorpusEntry} entry - the round's entry.
+ * @returns {CorpusEntry[]} the updated corpus; the input is not modified.
+ */
+export function pinCorpusEntry(corpus, entry) {
+  const index = corpus.findIndex((existing) => existing.repo === entry.repo && existing.pr === entry.pr)
+  if (index === -1) {
+    return [...corpus, entry]
+  }
+  if (!corpus[index].tier.startsWith('cr-round-')) {
+    throw new Error(`${entry.repo}#${entry.pr} is already pinned under tier ${corpus[index].tier}`)
+  }
+  return corpus.with(index, entry)
+}
+
+/**
+ * @typedef {object} TagAction What to do with one round tag.
+ * @property {string} name The full tag ref name.
+ * @property {string} oid The commit the tag must point at.
+ * @property {string} action `create` when the tag is missing, `exists` when it
+ *   already points at the commit.
+ */
+
+/**
+ * Plan the tags for a round against the tags that already exist.
+ *
+ * @param {[string, string][]} wanted - tag ref names and the commits they must name.
+ * @param {Map<string, string>} existing - existing tags, by full ref name.
+ * @returns {TagAction[]} one action per wanted tag.
+ * @throws {Error} when a tag already points at a different commit; moving it
+ *   would silently change what an earlier record pinned.
+ */
+export function planTags(wanted, existing) {
+  return wanted.map(([name, oid]) => {
+    const current = existing.get(name)
+    if (current !== undefined && current !== oid) {
+      throw new Error(`${name} already points at ${current}, not ${oid}`)
+    }
+    return { name, oid, action: current === undefined ? 'create' : 'exists' }
+  })
+}
+
+/**
  * Translate a GitHub Actions filter pattern into a regular expression.
  *
  * `*` matches within one path segment and `**` across segments; `?`, `+` and

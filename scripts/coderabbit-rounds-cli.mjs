@@ -5,17 +5,23 @@
  *
  * - `candidates --search <query> [--out <file>]` lists merged pull requests
  *   matching a GitHub search whose first CodeRabbit review recorded a commit.
- * - `record --round <owner/repo#pr> … [--work <dir>]` reconstructs each round,
- *   verifies its commits in a blobless clone, writes its record to
- *   `evals/coderabbit-rounds/`, and adds it to `scripts/live-corpus.json`.
- * - `tag --round <owner/repo#pr> … [--work <dir>] [--dry-run]` creates the
- *   `dakar-eval` tags for recorded rounds, after checking that no workflow in
- *   the repository runs on such a tag.
- * - `table` rewrites the round table in `evals/coderabbit-rounds/README.md`.
+ * - `record --round <owner/repo#pr> …` reconstructs each round, verifies its
+ *   commits in a blobless clone, writes its record, and pins it in the live
+ *   corpus.
+ * - `tag --round <owner/repo#pr> … [--dry-run]` creates the `dakar-eval` tags
+ *   for recorded rounds, after checking that no workflow in the repository
+ *   runs on such a tag.
+ * - `table` rewrites the round table in the records directory's `README.md`.
  *
- * GitHub access goes through `gh api graphql` with the caller's normal
- * authentication; Git access uses `git` on `PATH`. The parsing rules live in
- * `scripts/coderabbit-rounds.mjs`.
+ * `--work` names the directory holding clones; `--records-dir` and `--corpus`
+ * override `evals/coderabbit-rounds/` and `scripts/live-corpus.json`.
+ *
+ * This module is the adapter: it talks to GitHub through `gh api graphql`
+ * with the caller's normal authentication, and to Git through `git` on
+ * `PATH`, then translates what they return into plain values. Every rule about
+ * which rounds qualify and what a record holds lives in
+ * `scripts/coderabbit-rounds.mjs`. A failed `gh` or `git` command always
+ * throws, naming the command, so no safeguard can pass on missing evidence.
  *
  * @module
  */
@@ -31,54 +37,113 @@ import { load as loadYaml } from 'js-yaml'
 import {
   buildRoundRecord,
   corpusEntryFor,
-  parseFindingHeader,
+  firstReviewBy,
+  isCorpusEligible,
+  pinCorpusEntry,
+  planTags,
   renderRoundsTable,
+  roundFindings,
   roundRevision,
   roundTags,
   tagTriggerReasons,
 } from './coderabbit-rounds.mjs'
 
 const ROOT = nodePath.dirname(nodePath.dirname(fileURLToPath(import.meta.url)))
-const RECORDS_DIR = nodePath.join(ROOT, 'evals', 'coderabbit-rounds')
-const CORPUS_PATH = nodePath.join(ROOT, 'scripts', 'live-corpus.json')
-const README_PATH = nodePath.join(RECORDS_DIR, 'README.md')
 const TABLE_START = '<!-- rounds-table:start -->'
 const TABLE_END = '<!-- rounds-table:end -->'
 const BOT = 'coderabbitai'
 
+/** JSON `null`, for absent values the selection rules read. */
+const JSON_NULL = JSON.parse('null')
+
 /**
- * Run one GraphQL request through `gh`.
+ * @typedef {object} CorpusPaths Where the harvester reads and writes.
+ * @property {string} recordsDir The directory holding round records and the README.
+ * @property {string} corpus The live corpus file.
+ */
+
+/**
+ * The committed corpus locations, used unless options override them.
  *
- * @param {string} query - the GraphQL document.
- * @param {Record<string, string | number>} [variables] - query variables.
+ * @type {Readonly<CorpusPaths>}
+ */
+export const DEFAULT_PATHS = Object.freeze({
+  recordsDir: nodePath.join(ROOT, 'evals', 'coderabbit-rounds'),
+  corpus: nodePath.join(ROOT, 'scripts', 'live-corpus.json'),
+})
+
+/**
+ * Run a command and return its standard output, throwing when it fails.
+ *
+ * @param {string} command - the executable.
+ * @param {string[]} args - its arguments.
+ * @param {string} [cwd] - the working directory.
+ * @returns {string} standard output.
+ */
+function run(command, args, cwd) {
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  if (result.error) {
+    throw new Error(`${command} ${args[0]} could not start: ${result.error.message}`)
+  }
+  if (result.status !== 0) {
+    throw new Error(`${command} ${args.slice(0, 2).join(' ')} failed (exit ${result.status}): ${result.stderr.trim()}`)
+  }
+  return result.stdout
+}
+
+/**
+ * Send one GraphQL document through `gh`.
+ *
+ * @param {string} document - the query or mutation.
+ * @param {Record<string, string | number>} variables - its variables.
  * @returns {object} the response's `data`.
  */
-export function graphql(query, variables = {}) {
-  const args = ['api', 'graphql', '-f', `query=${query}`]
+function sendGraphql(document, variables) {
+  const args = ['api', 'graphql', '-f', `query=${document}`]
   for (const [name, value] of Object.entries(variables)) {
     args.push(Number.isInteger(value) ? '-F' : '-f', `${name}=${value}`)
   }
-  const result = spawnSync('gh', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
-  const payload = result.stdout ? JSON.parse(result.stdout) : {}
-  if (result.status !== 0 || payload.errors) {
-    throw new Error(`gh api graphql failed: ${JSON.stringify(payload.errors) || result.stderr.trim()}`)
+  const payload = JSON.parse(run('gh', args))
+  if (payload.errors) {
+    throw new Error(`gh api graphql returned errors: ${JSON.stringify(payload.errors)}`)
   }
   return payload.data
 }
 
 /**
- * Run `git` and return its standard output.
+ * Read from GitHub's GraphQL API. Never changes anything on GitHub.
+ *
+ * @param {string} query - a GraphQL query document.
+ * @param {Record<string, string | number>} [variables] - query variables.
+ * @returns {object} the response's `data`.
+ */
+export function graphqlQuery(query, variables = {}) {
+  if (/^\s*mutation\b/u.test(query)) {
+    throw new TypeError('graphqlQuery only reads; send mutations with graphqlMutation')
+  }
+  return sendGraphql(query, variables)
+}
+
+/**
+ * Change state on GitHub through a GraphQL mutation.
+ *
+ * @param {string} mutation - a GraphQL mutation document.
+ * @param {Record<string, string | number>} variables - mutation variables.
+ * @returns {object} the response's `data`.
+ */
+function graphqlMutation(mutation, variables) {
+  return sendGraphql(mutation, variables)
+}
+
+/**
+ * Run `git` and return its trimmed standard output.
  *
  * @param {string} cwd - the repository directory.
  * @param {string[]} args - Git arguments.
  * @returns {string} trimmed standard output.
  */
 function git(cwd, args) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(' ')} failed: ${result.stderr.trim()}`)
-  }
-  return result.stdout.trim()
+  return run('git', args, cwd).trim()
 }
 
 /**
@@ -90,6 +155,25 @@ function git(cwd, args) {
  */
 function hasCommit(cwd, sha) {
   return spawnSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd }).status === 0
+}
+
+/**
+ * Make sure a clone holds the given commits, fetching any that are missing.
+ *
+ * @param {string} cloneDir - the clone.
+ * @param {string[]} commits - full commit identifiers.
+ * @throws {Error} when the fetch fails or a commit is still missing.
+ */
+function ensureCommits(cloneDir, commits) {
+  const missing = commits.filter((sha) => !hasCommit(cloneDir, sha))
+  if (missing.length === 0) {
+    return
+  }
+  git(cloneDir, ['fetch', '--quiet', 'origin', ...missing])
+  const absent = missing.filter((sha) => !hasCommit(cloneDir, sha))
+  if (absent.length > 0) {
+    throw new Error(`commits not available from the repository after fetching: ${absent.join(', ')}`)
+  }
 }
 
 const SEARCH_QUERY = `
@@ -109,50 +193,50 @@ query($q: String!, $after: String) {
 }`
 
 /**
- * Pick CodeRabbit's first review that recorded a commit.
+ * Translate a GraphQL review node into the summary the selection rules read.
  *
- * @param {object[]} reviews - a pull request's review nodes.
- * @returns {object | undefined} the earliest CodeRabbit review with a commit.
+ * @param {object} node - a review node.
+ * @returns {object} the node, with `login` and `commit` as plain values.
  */
-function firstCodeRabbitReview(reviews) {
-  return reviews
-    .filter((review) => review.author?.login === BOT && review.commit)
-    .toSorted((left, right) => left.submittedAt.localeCompare(right.submittedAt))[0]
+function reviewSummary(node) {
+  return { ...node, login: node.author?.login ?? JSON_NULL, commit: node.commit?.oid ?? JSON_NULL }
 }
 
 /**
- * Report whether a pull request merged into the default branch of an active
- * public repository.
+ * Translate a pull request node into the target the eligibility rule reads.
  *
- * @param {object} pullRequest - a search result node.
- * @returns {boolean} whether its target qualifies for the public corpus.
+ * @param {object} pullRequest - a pull request node with its repository.
+ * @param {object} repository - the repository node.
+ * @returns {import('./coderabbit-rounds.mjs').RepositoryTarget} the target.
  */
-function isEligibleTarget(pullRequest) {
-  const repository = pullRequest.repository
-  const active = repository?.visibility === 'PUBLIC' && !repository.isArchived
-  return active && pullRequest.baseRefName === repository.defaultBranchRef?.name
+function targetOf(pullRequest, repository) {
+  return {
+    visibility: repository.visibility,
+    isArchived: repository.isArchived,
+    baseRef: pullRequest.baseRefName,
+    defaultBranch: repository.defaultBranchRef?.name ?? JSON_NULL,
+  }
 }
 
 /**
  * Turn one search result into a candidate round, if it qualifies.
  *
  * @param {object} pullRequest - a search result node.
- * @returns {object | undefined} the candidate, or `undefined` for pull
- *   requests that are archived, private, not merged into the default branch,
- *   or never reviewed on a recorded commit.
+ * @returns {object | undefined} the candidate, or `undefined` when the rules
+ *   in `isCorpusEligible` or `firstReviewBy` reject it.
  */
 function candidateFrom(pullRequest) {
-  const review = firstCodeRabbitReview(pullRequest.reviews?.nodes ?? [])
-  if (!review || !isEligibleTarget(pullRequest)) {
+  const repository = pullRequest.repository
+  const review = firstReviewBy((pullRequest.reviews?.nodes ?? []).map((node) => reviewSummary(node)), BOT)
+  if (!repository || !review || !isCorpusEligible(targetOf(pullRequest, repository))) {
     return
   }
-  const repository = pullRequest.repository
   return {
     round: `${repository.nameWithOwner}#${pullRequest.number}`,
     title: pullRequest.title,
     mergedAt: pullRequest.mergedAt,
     changedFiles: pullRequest.changedFiles,
-    reviewCommit: review.commit.oid,
+    reviewCommit: review.commit,
     inlineComments: review.comments.totalCount,
   }
 }
@@ -168,7 +252,7 @@ export function findCandidates(search) {
   const candidates = []
   let after
   do {
-    const data = graphql(SEARCH_QUERY, after ? { q: search, after } : { q: search }).search
+    const data = graphqlQuery(SEARCH_QUERY, after ? { q: search, after } : { q: search }).search
     candidates.push(...data.nodes.filter(Boolean).map((node) => candidateFrom(node)).filter(Boolean))
     after = data.pageInfo.hasNextPage ? data.pageInfo.endCursor : undefined
   } while (after)
@@ -178,10 +262,9 @@ export function findCandidates(search) {
 const ROUND_QUERY = `
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
-    visibility
+    visibility isArchived defaultBranchRef { name }
     pullRequest(number: $number) {
       number url title baseRefName
-      repository { defaultBranchRef { name } }
       comments(first: 50) { nodes { id databaseId url author { login } body } }
       commits(last: 250) { nodes { commit { oid } } }
       timelineItems(first: 100, itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT]) {
@@ -243,7 +326,7 @@ function summaryRevisions(commentNodeId) {
   const revisions = []
   let after
   do {
-    const data = graphql(EDITS_QUERY, after ? { id: commentNodeId, after } : { id: commentNodeId })
+    const data = graphqlQuery(EDITS_QUERY, after ? { id: commentNodeId, after } : { id: commentNodeId })
     const edits = data.node.userContentEdits
     revisions.push(...edits.nodes.map((node) => ({ editedAt: node.editedAt, body: node.diff ?? '' })))
     after = edits.pageInfo.hasNextPage ? edits.pageInfo.endCursor : undefined
@@ -252,19 +335,20 @@ function summaryRevisions(commentNodeId) {
 }
 
 /**
- * Describe one inline finding for a record.
+ * Translate a review comment node into the comment the finding rule reads.
  *
- * @param {object} comment - a review comment node.
- * @returns {object} the finding's location and header.
+ * @param {object} node - a review comment node.
+ * @returns {import('./coderabbit-rounds.mjs').ReviewComment} the comment.
  */
-function findingFrom(comment) {
+function reviewComment(node) {
   return {
-    id: comment.databaseId,
-    url: comment.url,
-    path: comment.path,
-    startLine: comment.startLine ?? comment.originalStartLine,
-    line: comment.line ?? comment.originalLine,
-    ...parseFindingHeader(comment.body),
+    id: node.databaseId,
+    url: node.url,
+    path: node.path,
+    startLine: node.startLine ?? node.originalStartLine,
+    line: node.line ?? node.originalLine,
+    body: node.body,
+    isReply: Boolean(node.replyTo),
   }
 }
 
@@ -288,7 +372,7 @@ function summaryCommentOf(pullRequest) {
  * later, against a clone.
  *
  * @param {object} pullRequest - the pull request node.
- * @param {object} review - CodeRabbit's first review node.
+ * @param {object} review - CodeRabbit's first review, as a summary.
  * @returns {string[]} candidate commit identifiers, without the head.
  */
 function pushedCommits(pullRequest, review) {
@@ -296,7 +380,7 @@ function pushedCommits(pullRequest, review) {
   const forced = pullRequest.timelineItems.nodes
     .filter((event) => event.afterCommit && event.createdAt > review.submittedAt)
     .map((event) => event.afterCommit.oid)
-  return [...new Set([...current, ...forced])].filter((oid) => oid !== review.commit.oid)
+  return [...new Set([...current, ...forced])].filter((oid) => oid !== review.commit)
 }
 
 /**
@@ -307,53 +391,33 @@ function pushedCommits(pullRequest, review) {
  *   revisions, and the commits that may post-date the round's head.
  */
 export function fetchRound(round) {
-  const data = graphql(ROUND_QUERY, { owner: round.owner, name: round.name, number: round.pr }).repository
-  if (data.visibility !== 'PUBLIC') {
-    throw new Error(`${round.repo} is not public; its review text cannot enter this public corpus`)
+  const repository = graphqlQuery(ROUND_QUERY, { owner: round.owner, name: round.name, number: round.pr }).repository
+  const pullRequest = repository?.pullRequest
+  if (!pullRequest) {
+    throw new Error(`${round.repo}#${round.pr} was not found`)
   }
-  const pullRequest = data.pullRequest
-  const reviewNode = firstCodeRabbitReview(pullRequest.reviews.nodes)
+  if (!isCorpusEligible(targetOf(pullRequest, repository))) {
+    throw new Error(`${round.repo}#${round.pr} is not a merge into the default branch of a public, active repository`)
+  }
+  const review = firstReviewBy(pullRequest.reviews.nodes.map((node) => reviewSummary(node)), BOT)
   const summary = summaryCommentOf(pullRequest)
-  if (!reviewNode || !summary) {
+  if (!review || !summary) {
     throw new Error(`${round.repo}#${round.pr} has no CodeRabbit review on a commit, or no summary comment`)
   }
   return {
     pullRequest: { repo: round.repo, pr: round.pr, url: pullRequest.url, title: pullRequest.title },
     review: {
-      id: reviewNode.databaseId,
-      url: reviewNode.url,
-      state: reviewNode.state,
-      submittedAt: reviewNode.submittedAt,
-      commit: reviewNode.commit.oid,
+      id: review.databaseId,
+      url: review.url,
+      state: review.state,
+      submittedAt: review.submittedAt,
+      commit: review.commit,
     },
-    findings: reviewNode.comments.nodes.filter((comment) => !comment.replyTo).map((comment) => findingFrom(comment)),
+    findings: roundFindings(review.comments.nodes.map((node) => reviewComment(node))),
     summaryComment: { id: summary.databaseId, url: summary.url },
     revisions: summaryRevisions(summary.id),
-    pushedCommits: pushedCommits(pullRequest, reviewNode),
+    pushedCommits: pushedCommits(pullRequest, review),
   }
-}
-
-/**
- * Keep the commits that are not the head's ancestors.
- *
- * A commit absent from the clone cannot be an ancestor of a head the clone
- * holds, so it is kept.
- *
- * @param {string} cloneDir - a clone holding the head.
- * @param {string} head - the round's head.
- * @param {string[]} commits - candidate commits.
- * @returns {string[]} the commits pushed after the head.
- */
-export function laterThan(cloneDir, head, commits) {
-  if (!hasCommit(cloneDir, head)) {
-    spawnSync('git', ['fetch', '--quiet', 'origin', head], { cwd: cloneDir })
-  }
-  if (!hasCommit(cloneDir, head)) {
-    throw new Error(`commit ${head} is not available from the repository`)
-  }
-  return commits.filter(
-    (oid) => spawnSync('git', ['merge-base', '--is-ancestor', oid, head], { cwd: cloneDir }).status !== 0,
-  )
 }
 
 /**
@@ -373,6 +437,24 @@ export function ensureClone(repo, workDir) {
 }
 
 /**
+ * Keep the commits that are not the head's ancestors.
+ *
+ * A commit absent from the clone cannot be an ancestor of a head the clone
+ * holds, so it is kept.
+ *
+ * @param {string} cloneDir - a clone holding, or able to fetch, the head.
+ * @param {string} head - the round's head.
+ * @param {string[]} commits - candidate commits.
+ * @returns {string[]} the commits pushed after the head.
+ */
+export function laterThan(cloneDir, head, commits) {
+  ensureCommits(cloneDir, [head])
+  return commits.filter(
+    (oid) => spawnSync('git', ['merge-base', '--is-ancestor', oid, head], { cwd: cloneDir }).status !== 0,
+  )
+}
+
+/**
  * Verify a round's commits and describe the reviewed diff.
  *
  * The base is the merge base of the head and the commit CodeRabbit recorded:
@@ -385,14 +467,7 @@ export function ensureClone(repo, workDir) {
  * @returns {import('./coderabbit-rounds.mjs').RoundDiff} the diff.
  */
 export function describeDiff(cloneDir, recordedBase, head) {
-  if (!hasCommit(cloneDir, head) || !hasCommit(cloneDir, recordedBase)) {
-    spawnSync('git', ['fetch', '--quiet', 'origin', head, recordedBase], { cwd: cloneDir })
-  }
-  for (const sha of [head, recordedBase]) {
-    if (!hasCommit(cloneDir, sha)) {
-      throw new Error(`commit ${sha} is not available from the repository`)
-    }
-  }
+  ensureCommits(cloneDir, [head, recordedBase])
   const base = git(cloneDir, ['merge-base', recordedBase, head])
   const paths = git(cloneDir, ['diff', '--name-only', base, head]).split('\n').filter(Boolean)
   const shortstat = git(cloneDir, ['diff', '--shortstat', base, head])
@@ -412,54 +487,48 @@ function jsonText(value) {
 /**
  * Name the record file for a round.
  *
+ * @param {CorpusPaths} paths - the corpus locations.
  * @param {RoundReference} round - the round.
  * @returns {string} the record's path.
  */
-function recordPath(round) {
-  return nodePath.join(RECORDS_DIR, `${round.repo.split('/')[1]}-pr-${round.pr}.json`)
+function recordPath(paths, round) {
+  return nodePath.join(paths.recordsDir, `${round.name}-pr-${round.pr}.json`)
 }
 
 /**
- * Add or replace a round's entry in `scripts/live-corpus.json`.
+ * Gather and verify everything a round's record needs.
  *
- * @param {object} record - the round record.
- */
-function updateCorpus(record) {
-  const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8'))
-  const entry = corpusEntryFor(record)
-  const index = corpus.findIndex((existing) => existing.repo === entry.repo && existing.pr === entry.pr)
-  if (index === -1) {
-    corpus.push(entry)
-  } else if (corpus[index].tier.startsWith('cr-round-')) {
-    corpus[index] = entry
-  } else {
-    throw new Error(`${entry.repo}#${entry.pr} is already pinned under tier ${corpus[index].tier}`)
-  }
-  writeFileSync(CORPUS_PATH, jsonText(corpus))
-}
-
-/**
- * Record one round: fetch it, verify its diff, and write its files.
- *
- * @param {string} reference - `owner/repo#number`.
+ * @param {RoundReference} round - the round.
  * @param {string} workDir - the directory holding clones.
- * @returns {object} the written record.
+ * @returns {object} the record.
  */
-function recordRound(reference, workDir) {
-  const round = parseRoundReference(reference)
+function buildRecord(round, workDir) {
   const fetched = fetchRound(round)
   const head = fetched.review.commit
   const cloneDir = ensureClone(round.repo, workDir)
   const position = roundRevision(fetched.revisions, head, laterThan(cloneDir, head, fetched.pushedCommits))
   if (!position.revision) {
-    throw new Error(`${reference}: no pre-merge table found for the round on ${head}`)
+    throw new Error(`${round.repo}#${round.pr}: no pre-merge table found for the round on ${head}`)
   }
   const diff = describeDiff(cloneDir, position.recordedBase, head)
-  const record = buildRoundRecord({ ...fetched, position, diff })
-  mkdirSync(RECORDS_DIR, { recursive: true })
-  writeFileSync(recordPath(round), jsonText(record))
-  updateCorpus(record)
-  return record
+  return buildRoundRecord({ ...fetched, position, diff })
+}
+
+/**
+ * Write a round's record and pin it in the live corpus.
+ *
+ * The corpus is checked before anything is written, so a refused pin leaves
+ * both files unchanged.
+ *
+ * @param {CorpusPaths} paths - the corpus locations.
+ * @param {RoundReference} round - the round.
+ * @param {object} record - the round's record.
+ */
+function writeRecord(paths, round, record) {
+  const corpus = pinCorpusEntry(JSON.parse(readFileSync(paths.corpus, 'utf8')), corpusEntryFor(record))
+  mkdirSync(paths.recordsDir, { recursive: true })
+  writeFileSync(recordPath(paths, round), jsonText(record))
+  writeFileSync(paths.corpus, jsonText(corpus))
 }
 
 /**
@@ -468,12 +537,11 @@ function recordRound(reference, workDir) {
  * @param {string} cloneDir - a bare clone of the repository.
  * @param {string} tag - the tag name, without `refs/tags/`.
  * @returns {string[]} one line per triggering workflow and reason.
+ * @throws {Error} when the workflows cannot be listed or read, so that a
+ *   failed listing never passes for "no triggering workflows".
  */
 export function triggeringWorkflows(cloneDir, tag) {
-  const listing = spawnSync('git', ['ls-tree', '--name-only', 'HEAD', '.github/workflows/'], {
-    cwd: cloneDir,
-    encoding: 'utf8',
-  }).stdout
+  const listing = git(cloneDir, ['ls-tree', '--name-only', 'HEAD', '.github/workflows/'])
   const files = listing.split('\n').filter((file) => /\.ya?ml$/u.test(file))
   return files.flatMap((file) => {
     const workflow = loadYaml(git(cloneDir, ['show', `HEAD:${file}`])) ?? {}
@@ -489,7 +557,7 @@ export function triggeringWorkflows(cloneDir, tag) {
  *   identifier and existing tags by full ref name.
  */
 function existingTags(round) {
-  const data = graphql(
+  const data = graphqlQuery(
     `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
        id refs(refPrefix: "refs/tags/dakar-eval/", first: 100) { nodes { name target { oid } } } } }`,
     { owner: round.owner, name: round.name },
@@ -499,37 +567,47 @@ function existingTags(round) {
 }
 
 /**
+ * Create one tag on GitHub. This is the harvester's only write to GitHub.
+ *
+ * @param {string} repositoryId - the repository's GraphQL node identifier.
+ * @param {string} name - the full tag ref name.
+ * @param {string} oid - the commit to tag.
+ */
+function createTag(repositoryId, name, oid) {
+  graphqlMutation(
+    'mutation($repo: ID!, $name: String!, $oid: GitObjectID!) { createRef(input: {repositoryId: $repo, name: $name, oid: $oid}) { ref { name } } }',
+    { repo: repositoryId, name, oid },
+  )
+}
+
+/**
  * Create a round's missing tags, refusing on conflicts or triggered workflows.
  *
+ * @param {CorpusPaths} paths - the corpus locations.
  * @param {string} reference - `owner/repo#number`.
  * @param {string} workDir - the directory holding clones.
  * @param {boolean} dryRun - when true, report without creating tags.
  * @returns {string[]} one line per tag describing what happened.
  */
-function tagRound(reference, workDir, dryRun) {
+function tagRound(paths, reference, workDir, dryRun) {
   const round = parseRoundReference(reference)
-  const record = JSON.parse(readFileSync(recordPath(round), 'utf8'))
+  const record = JSON.parse(readFileSync(recordPath(paths, round), 'utf8'))
   const names = roundTags(round.pr)
   const blockers = triggeringWorkflows(ensureClone(round.repo, workDir), names.head.slice('refs/tags/'.length))
   if (blockers.length > 0) {
     throw new Error(`${reference}: a dakar-eval tag would trigger workflows:\n${blockers.join('\n')}`)
   }
   const { id, tags } = existingTags(round)
-  return [
+  const wanted = [
     [names.base, record.round.base],
     [names.head, record.round.head],
-  ].map(([name, oid]) => {
-    if (tags.has(name)) {
-      if (tags.get(name) !== oid) {
-        throw new Error(`${reference}: ${name} already points at ${tags.get(name)}, not ${oid}`)
-      }
+  ]
+  return planTags(wanted, tags).map(({ name, oid, action }) => {
+    if (action === 'exists') {
       return `${round.repo} ${name}: exists`
     }
     if (!dryRun) {
-      graphql(
-        'mutation($repo: ID!, $name: String!, $oid: GitObjectID!) { createRef(input: {repositoryId: $repo, name: $name, oid: $oid}) { ref { name } } }',
-        { repo: id, name, oid },
-      )
+      createTag(id, name, oid)
     }
     return `${round.repo} ${name}: ${dryRun ? 'would create' : 'created'}`
   })
@@ -553,14 +631,15 @@ export function withRoundsTable(readme, records) {
 }
 
 /**
- * Load every committed round record.
+ * Load every round record.
  *
+ * @param {CorpusPaths} paths - the corpus locations.
  * @returns {object[]} the records.
  */
-function loadRecords() {
-  return readdirSync(RECORDS_DIR)
+function loadRecords(paths) {
+  return readdirSync(paths.recordsDir)
     .filter((file) => file.endsWith('.json'))
-    .map((file) => JSON.parse(readFileSync(nodePath.join(RECORDS_DIR, file), 'utf8')))
+    .map((file) => JSON.parse(readFileSync(nodePath.join(paths.recordsDir, file), 'utf8')))
 }
 
 const OPTIONS = {
@@ -568,16 +647,23 @@ const OPTIONS = {
   out: { type: 'string' },
   round: { type: 'string', multiple: true },
   work: { type: 'string' },
+  'records-dir': { type: 'string' },
+  corpus: { type: 'string' },
   'dry-run': { type: 'boolean' },
 }
 
 /**
- * Each command, keyed by name, given the parsed options and the clone directory.
+ * @typedef {object} CommandContext What every command receives.
+ * @property {Record<string, unknown>} values The parsed options.
+ * @property {string} workDir The directory holding clones.
+ * @property {CorpusPaths} paths The corpus locations.
  */
+
+/** Each command, keyed by name. */
 const COMMANDS = new Map([
   [
     'candidates',
-    (values) => {
+    ({ values }) => {
       const text = jsonText(findCandidates(values.search ?? ''))
       if (values.out) {
         writeFileSync(values.out, text)
@@ -588,26 +674,29 @@ const COMMANDS = new Map([
   ],
   [
     'record',
-    (values, workDir) => {
+    ({ values, workDir, paths }) => {
       for (const reference of values.round ?? []) {
-        const record = recordRound(reference, workDir)
+        const round = parseRoundReference(reference)
+        const record = buildRecord(round, workDir)
+        writeRecord(paths, round, record)
         process.stderr.write(`recorded ${reference}: ${record.round.sizeTier}, ${record.round.toolchain}\n`)
       }
     },
   ],
   [
     'tag',
-    (values, workDir) => {
+    ({ values, workDir, paths }) => {
       for (const reference of values.round ?? []) {
-        process.stdout.write(`${tagRound(reference, workDir, values['dry-run'] === true).join('\n')}\n`)
+        process.stdout.write(`${tagRound(paths, reference, workDir, values['dry-run'] === true).join('\n')}\n`)
       }
     },
   ],
   [
     'table',
-    () => {
-      const readme = readFileSync(README_PATH, 'utf8')
-      writeFileSync(README_PATH, withRoundsTable(readme, loadRecords()))
+    ({ paths }) => {
+      const readmePath = nodePath.join(paths.recordsDir, 'README.md')
+      const readme = readFileSync(readmePath, 'utf8')
+      writeFileSync(readmePath, withRoundsTable(readme, loadRecords(paths)))
     },
   ],
 ])
@@ -620,12 +709,16 @@ const COMMANDS = new Map([
 function main(argv) {
   const { positionals, values } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true })
   const [command] = positionals
-  const run = COMMANDS.get(command)
-  if (!run) {
+  const runCommand = COMMANDS.get(command)
+  if (!runCommand) {
     throw new TypeError(`unknown command ${command ?? '(none)'}; expected ${[...COMMANDS.keys()].join(', ')}`)
   }
   const defaultWorkDir = nodePath.join(tmpdir(), 'dakar-coderabbit-rounds')
-  run(values, nodePath.resolve(values.work ?? defaultWorkDir))
+  const paths = {
+    recordsDir: nodePath.resolve(values['records-dir'] ?? DEFAULT_PATHS.recordsDir),
+    corpus: nodePath.resolve(values.corpus ?? DEFAULT_PATHS.corpus),
+  }
+  runCommand({ values, workDir: nodePath.resolve(values.work ?? defaultWorkDir), paths })
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === nodePath.resolve(process.argv[1])) {
