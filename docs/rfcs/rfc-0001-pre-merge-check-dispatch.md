@@ -9,7 +9,7 @@
 ## Summary
 
 Dakar's policy file can declare custom pre-merge checks in the CodeRabbit
-format. Once pull request #39 lands, they are read from
+format. Since pull request #39, they are read from
 `reviews.pre_merge_checks.custom_checks`. A check with a `command` already runs
 as a deterministic gate before any model call. A check with only `instructions`
 is model-mediated: Dakar currently places every such check, as prose, into
@@ -39,25 +39,29 @@ six are `mode: warning`. Its current dispatch has three problems.
   block's size is not measured. Whether a long block dilutes the model's
   attention to the diff is a hypothesis for the benchmark to test, not a
   finding.
-- **Budget pressure.** At the ADR 0002 pricing table of 2026-07-18 and the
-  default £0.15 budget (USD 0.1905), admission reserves USD 0.1141 for the
-  Terra audit. That leaves USD 0.0764, which pays for four maximum-size Luna
-  Flex finder packs at USD 0.017875 each, and no more. Any check dispatch that
-  adds model calls competes for the same envelope.
+- **A shared envelope.** At the implemented pricing table of 2026-08-13
+  (`src/workflows/dakar-review/pricing.ts`) and the default £0.15 budget (USD
+  0.1905), admission reserves USD 0.10625 for the Terra audit. That leaves USD
+  0.08425, which pays for 19 maximum-size Luna Flex calls at USD 0.004325 each.
+  The four default finder packs use four of them, so the pack cap
+  (`maxLunaFlexCalls`), not the budget, limits today's route. Any check
+  dispatch that adds model calls competes for the remaining 15.
 
 ## Current state
 
-This section describes `origin/main`. Line references are to that state, which
-predates issue #37 and PR #39.
+This section describes `origin/main` at commit `8d5caf9`, which includes pull
+requests #28 and #39. Line references are to that state.
 
 The Open Dynamic Workflows (ODW) workflow receives a normalized policy from the
 host CLI.
 
-- **Parsing.** `scripts/review-config.mjs` reads a root `pre_merge_checks`
-  mapping (`ROOT_KEYS`, line 20). An omitted `mode` defaults to `error` (line
-  165), and `blocking` is `mode === 'error'` (line 177). The workflow schema in
-  `src/workflows/dakar-review/config.ts` (lines 33 to 39) carries `blocking`,
-  `command`, `gateId`, `instructions`, and `name`.
+- **Parsing.** `scripts/review-config.mjs` delegates to `readReviewPolicy` in
+  `scripts/review-policy.mjs`, which reads `reviews.pre_merge_checks` and
+  applies the defaults. An omitted `mode` means `warning`, `mode: off` drops
+  the check (line 113), and a check blocks only when its `mode` is `error`
+  (line 129). The workflow schema in `src/workflows/dakar-review/config.ts`
+  (lines 33 to 39) carries `blocking`, `command`, `gateId`, `instructions`, and
+  `name`.
 - **Command gates.** `scripts/deterministic-gates.mjs` executes only checks that
   have a `command`, in configuration order, before ODW starts. A blocking
   failure returns `stage: "deterministic-gates"`, as
@@ -75,9 +79,12 @@ host CLI.
   123). Neither schema has a check identifier.
 - **Deduplication and compaction.** `candidateKey` (`candidates.ts`, lines 27 to
   33) keys on path, line, and normalized title. Candidates have no category
-  field (`types.ts`). `compactForAudit` (`candidates.ts`, line 161) orders by
-  severity and caps the set at `maxAuditCandidates`, which defaults to 30
-  (`config.ts`, line 421). It does not deduplicate.
+  field (`types.ts`). `compactForAudit` (`candidates.ts`, line 161) first
+  removes candidates with a repeated `candidateKey`, then orders by severity
+  and caps the set at `maxAuditCandidates`, which defaults to 30 (`config.ts`,
+  line 421). Candidates beyond the cap are returned as `over_audit_cap`
+  discards, and `main.ts` (line 873) reports them in `evidenceDiscards`, so
+  they are excluded from the audit but not dropped silently.
 - **Finder packs.** `buildFlexFinderPlan` (`task-graph.ts`, line 209) groups
   changed files into packs of at most `transactionMaxFiles` (default 5), and
   caps the pack count at `min(maxTasks, maxLunaFlexCalls)`, where
@@ -88,11 +95,11 @@ host CLI.
   describes a `premerge-relevance` task in which a `gpt-5.5` medium model
   drafts and a `gpt-5.5` high model approves. No source file implements it. The
   design predates the deterministic-first rule in ADR 0002.
-- **In flight.** Issue #37 and PR #39, stacked on PR #28, read checks from the
-  v2 location, validate them against `schemas/dakar-review-policy.schema.json`,
-  default `mode` to `warning`, drop checks with `mode: off`, and keep inline
-  injection of instruction checks. This RFC assumes those changes land. None of
-  them is merged.
+- **Recently merged.** PR #28 refreshed the df12 policy. PR #39, for issue #37,
+  reads checks from the v2 location, validates them against
+  `schemas/dakar-review-policy.schema.json`, defaults `mode` to `warning`,
+  drops checks with `mode: off`, and keeps inline injection of instruction
+  checks. Both are merged, and this RFC builds on them.
 - **Evidence.** [The review skill design](../review-skill-design.md), section
   4.4, compares Dakar with CodeRabbit on four pre-review fixtures. At low
   reasoning, Dakar missed a functional-correctness finding that CodeRabbit
@@ -140,9 +147,10 @@ stays within `maxLunaFlexCalls`.
   multiplied by packs.
 - **Caching.** The check block follows the task-specific lines in `taskPrompt`,
   so it is not part of the stable prompt prefix. Moving the static block ahead
-  of those lines would allow cache hits. ADR 0002 prices cached Luna Flex input
-  at USD 0.05 per million tokens, against USD 0.50 uncached, so this change is
-  cheap to measure.
+  of those lines would allow cache hits. The implemented pricing table prices
+  cached Luna Flex input at USD 0.01 per million tokens, against USD 0.10
+  uncached and USD 0.125 at the cache-write rate that admission assumes, so
+  this change is cheap to measure.
 
 ### Option B: One agent per check, then dedupe
 
@@ -157,16 +165,19 @@ candidate set, keeping the source check for each candidate.
   host-validated output contract. `mode: error` could block on `fail`, but a
   model judgement becoming a merge gate needs its own precision evidence. ADR
   0002 keeps enforceable decisions in deterministic host code.
-- **Cost.** Fifteen calls at the maximum pack cost are USD 0.268. With the audit
-  reservation, the total is USD 0.382, or about £0.30 at the ADR's rate. The
-  default budget admits four maximum-size calls, so eleven would be refused.
+- **Cost.** Fifteen calls at the maximum pack cost are USD 0.065. With the audit
+  reservation and the four file packs, the total is USD 0.188, which the
+  default budget of USD 0.1905 admits with USD 0.002 to spare. A sixteenth
+  call, or any rise in rates, would be refused.
 - **Dedupe.** The exact key merges only candidates whose normalized titles
   match. Near-duplicates across checks need a model pass. The main correctness
   risk is a wrong merge: two checks flag the same line with titles that
   normalize to the same string, and one check's attribution is lost. This is a
   hypothesis for the benchmark to measure.
 - **Compaction.** Fifteen agents may produce more candidates than the audit's
-  cap of 30, so the cap could drop findings silently.
+  cap of 30. Candidates beyond the cap are reported as `over_audit_cap`
+  discards rather than dropped silently, but they are never audited, so a real
+  finding past the cap is lost to the review.
 - **Latency.** Fifteen concurrent calls, if the budget admits them.
 
 ### Option C: Relevance-gated per-check agents
@@ -178,12 +189,12 @@ could decide ambiguous cases.
 - **Examples.** A Rust compiler-lint check on a diff with no `.rs` changes. An
   observability check on a docs-only diff.
 - **Predicate.** The filter needs an applicability predicate for each check.
-  Neither the CodeRabbit schema nor the in-flight Dakar schema defines one, and
-  both close custom-check items to unknown keys, so a predicate would be a new
-  Dakar extension alongside `command`. Until a predicate exists, the filter
-  could use only the coarse path kinds from `classifyPath` in `task-graph.ts`
-  (source, tests, config, and docs), or extension rules that policy authors
-  would write themselves.
+  Neither the CodeRabbit schema nor the v2 Dakar schema defines one, and both
+  close custom-check items to unknown keys, so a predicate would be a new Dakar
+  extension alongside `command`. Until a predicate exists, the filter could use
+  only the coarse path kinds from `classifyPath` in `task-graph.ts` (source,
+  tests, config, and docs), or extension rules that policy authors would write
+  themselves.
 - **Cost.** Proportional to survivors. For a docs-only diff, the 12 checks
   outside the documentation group would plausibly drop, under the grouping in
   Table 1. The survivor distribution across real pull requests is unknown and
@@ -218,27 +229,27 @@ from model dispatch entirely._
 - **Verdict and blocking.** One verdict per check, from a group output keyed by
   `gateId`. `mode: error` applies to a check only when the host validates that
   verdict, as for Option B.
-- **Cost.** Four calls are USD 0.072. With the audit reservation, four calls
-  total USD 0.186, within the default budget only if the groups replace the
-  file packs. If the groups run in addition to four file packs, eight calls
-  total USD 0.257, which needs a raised budget.
+- **Cost.** Four calls are USD 0.017. With the audit reservation, four calls
+  total USD 0.124 if the groups replace the file packs. If the groups run in
+  addition to four file packs, eight calls total USD 0.141. Both fit the
+  default budget.
 - **Dedupe.** Fewer, larger outputs than Option B, so fewer cross-group merges.
 
 ### Comparison
 
-| Topic                                       | A: Inline                       | B: Per check                                   | C: Relevance-gated                  | D: Grouped                                            |
-| ------------------------------------------- | ------------------------------- | ---------------------------------------------- | ----------------------------------- | ----------------------------------------------------- |
-| Model calls                                 | Up to 4 packs                   | 15, one per check                              | Surviving checks, after a filter    | 4 groups                                              |
-| Verdict per check                           | No                              | Yes                                            | Yes, and each drop is recorded      | Yes, from a group output keyed by `gateId`            |
-| `mode: error` can block                     | No                              | Only after host validation and precision study | Only after the same                 | Only after the same                                   |
-| Cost with audit (ADR pricing, maximum size) | USD 0.186 within default budget | USD 0.382, needs about £0.30                   | Depends on survivors                | USD 0.186 if replacing file packs; USD 0.257 if added |
-| Dedupe burden                               | Lowest                          | Highest                                        | As Option B, for survivors          | Moderate                                              |
-| Determinism                                 | Model variance only             | Model variance per check                       | Filter deterministic; triage is not | Model variance per group                              |
-| Main risk                                   | Silent omission and dilution    | Wrong merges and budget                        | Missing predicate; silent drops     | Dilution within a group                               |
+| Topic                          | A: Inline                    | B: Per check                                   | C: Relevance-gated                  | D: Grouped                                            |
+| ------------------------------ | ---------------------------- | ---------------------------------------------- | ----------------------------------- | ----------------------------------------------------- |
+| Model calls                    | Up to 4 packs                | 15, one per check                              | Surviving checks, after a filter    | 4 groups                                              |
+| Verdict per check              | No                           | Yes                                            | Yes, and each drop is recorded      | Yes, from a group output keyed by `gateId`            |
+| `mode: error` can block        | No                           | Only after host validation and precision study | Only after the same                 | Only after the same                                   |
+| Cost with audit (maximum size) | USD 0.124                    | USD 0.188 with four file packs; no headroom    | Depends on survivors                | USD 0.124 if replacing file packs; USD 0.141 if added |
+| Dedupe burden                  | Lowest                       | Highest                                        | As Option B, for survivors          | Moderate                                              |
+| Determinism                    | Model variance only          | Model variance per check                       | Filter deterministic; triage is not | Model variance per group                              |
+| Main risk                      | Silent omission and dilution | Wrong merges and budget                        | Missing predicate; silent drops     | Dilution within a group                               |
 
-_Table 2: Comparison of dispatch options. Costs use the ADR 0002 pricing table
-of 2026-07-18 and the USD 0.1905 default budget, and assume every call is at
-maximum size. The audit reservation is USD 0.1141 in every option._
+_Table 2: Comparison of dispatch options. Costs use the implemented pricing
+table of 2026-08-13 and the USD 0.1905 default budget, and assume every call is
+at maximum size. The audit reservation is USD 0.10625 in every option._
 
 ## Proposed design
 
@@ -310,6 +321,24 @@ runs beside the file packs and shares the admission envelope with them._
   `scripts/live-review-harness.mjs` already does through `--state-root`.
 - Generated artefacts are rebuilt with `make workflow-build`, and
   `make workflow-freshness` must pass.
+- The host-side dispatch, validation, and deduplication code carries fast-check
+  property tests, the repository's property-testing tool for TypeScript, for
+  these invariants:
+  1. Every dispatched instruction check yields exactly one validated verdict,
+     or the run records why it did not.
+  2. The `relevant` filter records every check it drops, with the predicate
+     that dropped it.
+  3. Every merged candidate carries the union of its sources' `gateId`s.
+  4. The exact-key step merges only candidates with equal `candidateKey`s; any
+     other merge comes from the recorded model pass.
+  5. The audit cap never loses a candidate: every candidate is either audited
+     or reported as an `over_audit_cap` discard.
+  6. Host validation rejects any verdict whose `gateId` is not in the policy, or
+     whose path or line range falls outside the changed range.
+
+  These invariants range over arbitrary check sets, candidate sets, and merge
+  orders, so a table of hand-picked cases cannot show that they hold. The
+  benchmark measures model quality; it does not replace these tests.
 
 ## Compatibility and migration
 
@@ -363,11 +392,11 @@ The target is 24 fixtures, in a grid of four toolchains (Rust, Python,
 TypeScript, and docs-only) and three diff-size tiers, with two fixtures in each
 cell.
 
-| Diff tier | Changed files | Arms run   | Fixtures |
-| --------- | ------------- | ---------- | -------- |
-| Small     | 1 to 3        | A, B, C, D | 8        |
-| Medium    | 4 to 20       | A, C, D    | 8        |
-| Large     | More than 20  | A, C, D    | 8        |
+| Diff tier | Changed files | Arms run        | Fixtures |
+| --------- | ------------- | --------------- | -------- |
+| Small     | 1 to 3        | A, B, C, C+D, D | 8        |
+| Medium    | 4 to 20       | A, C, C+D, D    | 8        |
+| Large     | More than 20  | A, C, C+D, D    | 8        |
 
 _Table 3: Corpus tiers and the arms each runs._
 
@@ -402,10 +431,12 @@ criteria respect that.
   check statuses (pass, warning, or error per check) as the per-check
   reference. The `docs/execplans/2-3-1-specify-nested-agents-md-files.md`
   execplan records such a status table.
-- Two adjudicators classify each CodeRabbit inline finding as real or not,
-  blind to the arm. A third resolves disagreements, and agreement is recorded.
-  A finding is real if a maintainer would accept it as a valid concern on the
-  pinned commit.
+- Two adjudicators classify each CodeRabbit inline finding, and each accepted
+  Dakar finding in every arm, as real or not, blind to the tool and the arm.
+  Dakar findings that CodeRabbit did not report are included, because precision
+  counts them. A third adjudicator resolves disagreements, and agreement is
+  recorded. A finding is real if a maintainer would accept it as a valid
+  concern on the pinned commit.
 - Attribute an inline finding to a check only where the CodeRabbit check
   status named it, or where a check's text clearly covers the finding. Record
   such attributions as adjudicator judgements.
@@ -427,28 +458,41 @@ criteria respect that.
 - Arm `relevant`: the deterministic filter alone. A triage model is a second
   sub-arm, run only if the filter drops too few checks to change cost.
 - Arm `grouped`: four groups from Table 1.
+- Arm `relevant-grouped`: the deterministic filter applied to `grouped`. It
+  drops filtered checks from their groups and skips any group left empty, so
+  the combined route that Table 4 may select is measured directly.
 
 Held fixed across arms: commits; the Luna and Terra models and reasoning effort
 from the ADR 0002 amendment of 2026-10-11; the Terra audit; the df12 policy;
 the file-pack cap (`maxLunaFlexCalls` at its default of 4); and the budget. The
-budget is raised to £0.40 (USD 0.508 at the ADR rate) for every arm. That
-admits the worst case in any arm: fifteen instruction calls, four file packs,
-and the audit, which together cost USD 0.454. No arm is then limited by
-refusal, and costs can be compared directly. The ADR's budget ceiling applies
-to estimated worst-case cost, and reported charges can exceed it (ADR 0002,
-amendment of 2026-11-15), so each run records both figures.
+budget is raised to £0.20 (USD 0.254 at the table's rate) for every arm. The
+worst case in any arm is fifteen instruction calls, four file packs, and the
+audit, which together cost USD 0.188. The default budget admits that with USD
+0.002 to spare, so the raise keeps a margin against estimate drift. No arm is
+then limited by refusal, and costs can be compared directly. The ADR's budget
+ceiling applies to estimated worst-case cost, and reported charges can exceed
+it (ADR 0002, amendment of 2026-11-15), so each run records both figures.
 
 ### Metrics
 
 - **Recall:** adjudicated-real CodeRabbit inline findings matched by an accepted
-  Dakar finding, with the same file and an anchor within five lines. The
-  five-line window is a proposed starting point.
+  Dakar finding. A match needs the same file, an anchor within five lines, and
+  an adjudicated judgement that both findings describe the same defect; two
+  unrelated defects near each other do not match. The five-line window is a
+  proposed starting point.
 - **Precision:** adjudicated-real accepted Dakar findings, divided by all
-  accepted Dakar findings.
+  accepted Dakar findings, including those CodeRabbit did not report.
 - **Per-check coverage:** relevant checks with a verdict or citation, divided by
   relevant checks. Relevance is adjudicated blind to the arm.
 - **Per-check agreement:** Dakar verdicts that match CodeRabbit's status for the
-  same check, where CodeRabbit reports that check.
+  same check, where CodeRabbit reports a conclusive status for it. CodeRabbit
+  colours a failed check by its `mode` (`warning` or `error`), so agreement
+  compares outcomes, not severity: Dakar `fail` agrees with CodeRabbit
+  `warning` or `error`, and Dakar `pass` agrees with CodeRabbit `pass`.
+  CodeRabbit reports a check that does not apply as `pass`, so Dakar
+  `not_applicable` agrees with `pass` and is also counted separately. Every
+  other pair disagrees. A check with `mode: off` is not dispatched, and an
+  inconclusive or missing CodeRabbit status is excluded and counted.
 - **Duplicate rate** before and after deduplication, and **wrongly merged
   findings**, meaning merged pairs that adjudicate as distinct.
 - **Cost:** reported USD per review, from `reportedUsd` in the harness summary
@@ -463,13 +507,13 @@ amendment of 2026-11-15), so each run records both figures.
 
 ### Resource estimate
 
-Arms `inline`, `relevant`, and `grouped` run 24 fixtures three times each,
-which is 72 runs per arm. `per-check` runs the eight small fixtures three times
-each, which is 24 runs. Using the worst-case costs above, the plan's worst case
-is about USD 80: 72 runs each for `inline` and `grouped` at USD 0.19 to USD
-0.26, 72 runs for `relevant` at up to USD 0.46, and 24 runs for `per-check` at
-up to USD 0.40. These are admission bounds, not provider bills, and typical
-spend will be lower.
+Arms `inline`, `relevant`, `relevant-grouped`, and `grouped` run 24 fixtures
+three times each, which is 72 runs per arm. `per-check` runs the eight small
+fixtures three times each, which is 24 runs. Using the worst-case costs above,
+the plan's worst case is about USD 47: 72 runs for `inline` at up to USD 0.124,
+72 runs each for `grouped` and `relevant-grouped` at up to USD 0.141, and 72
+runs for `relevant` and 24 for `per-check` at up to USD 0.188. These are
+admission bounds, not provider bills, and typical spend will be lower.
 
 ### Phases and milestones
 
@@ -488,8 +532,8 @@ spend will be lower.
 6. **Analyse and decide.** Exit: an ADR is accepted, or the RFC records why no
    decision was reached.
 
-Phase 3 is stacked on PR #39, because the flag and the verdict output depend on
-the v2 policy. Phases 1, 2, and 4 can proceed in parallel with PR #39's review.
+Phase 3 depends on the v2 policy from PR #39, which is merged. Phases 2 and 4
+can proceed in parallel with phases 1 and 3.
 
 ### Dependencies
 
@@ -498,7 +542,7 @@ the v2 policy. Phases 1, 2, and 4 can proceed in parallel with PR #39's review.
 - Roadmap item 7.5.3 (comparing routes on adjudicated fixtures) is open. This
   benchmark can satisfy its adjudicated-corpus requirement for the dispatch
   question only.
-- PR #28 and PR #39 are in flight. Phase 3 depends on them.
+- Phase 3 depends on PR #28 and PR #39, which are merged.
 
 ## Decision criteria
 
@@ -506,13 +550,15 @@ The thresholds below are proposals, to be confirmed before any run.
 
 | Observed result                                                                                                                             | Decision                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| No per-check arm beats `inline` on recall by more than the repeat spread                                                                    | Keep `inline`. Add the verdict variant only if coverage needs it for `mode`.                                                                           |
-| Arms tie on recall and cost within the repeat spread                                                                                        | Adopt `grouped` (Option D).                                                                                                                            |
-| `relevant` matches `grouped` on recall and costs less per accepted real finding, with every drop recorded                                   | Adopt `relevant` on top of `grouped`.                                                                                                                  |
+| `grouped` ties `inline` on recall, and on cost per accepted real finding, within the repeat spread                                          | Adopt `grouped` (Option D).                                                                                                                            |
+| No per-check arm beats `inline` on recall by more than the repeat spread, and the previous row does not apply                               | Keep `inline`. Add the verdict variant only if coverage needs it for `mode`.                                                                           |
+| `relevant-grouped` matches `grouped` on recall and costs less per accepted real finding, with every drop recorded                           | Adopt `relevant-grouped` (Option C as a filter on Option D).                                                                                           |
 | `per-check` beats `grouped` on recall beyond the spread, with equal precision, at no more than 1.5 times the cost per accepted real finding | Adopt `per-check` for the small tier only, under an ADR-approved budget.                                                                               |
 | Any result                                                                                                                                  | Blocking stays disabled. A separate study of `fail` verdicts is required first. Proposed: at least 20 `fail` verdicts, with precision of at least 0.8. |
 
-_Table 4: Decision criteria, applied in order._
+_Table 4: Decision criteria, applied in order; the first matching row decides.
+The tie row comes first so that a tie selects `grouped`, as the recommendation
+states._
 
 The decision is recorded as a new ADR. Its number is allocated at acceptance;
 0005 is the next free number at the time of writing.
@@ -540,7 +586,7 @@ The decision is recorded as a new ADR. Its number is allocated at acceptance;
 ## Open questions
 
 - What applicability grammar, if any, should policy authors use for Option C?
-  The in-flight schema closes custom-check items, as CodeRabbit's does, so any
+  The v2 schema closes custom-check items, as CodeRabbit's does, so any
   predicate is a Dakar extension that makes the file invalid for CodeRabbit,
   like `command`. Is that acceptable while configurations are shared?
 - Should a model `fail` ever block, and at what precision? Who owns that
@@ -563,13 +609,14 @@ dispatch) as the instruction-check route, for four reasons.
    without one call per check. Verdicts give `mode` a defined meaning.
 2. Its call count is fixed by the grouping, so admission can be decided before
    dispatch. Option C depends on a relevance predicate that neither schema
-   defines. Option B needs about USD 0.38 with the audit, roughly twice the
-   default budget.
+   defines. Option B needs USD 0.188 with the audit and four file packs, which
+   leaves no headroom in the default budget.
 3. Its groups follow the structure of the df12 policy, so a policy author can
    read the output against a theme.
 4. Option C remains available as a layer. A deterministic filter can drop empty
-   groups later without changing the group contract.
+   groups later without changing the group contract, and the `relevant-grouped`
+   arm measures that combination.
 
-Option D fits the default budget only if its groups replace the file packs. If
-they run beside four file packs, the budget must be raised, and the decision
-must say so. The recommendation does not enable blocking for instruction checks.
+Option D fits the default budget whether its groups replace the file packs (USD
+0.124) or run beside four of them (USD 0.141). The recommendation does not
+enable blocking for instruction checks.
