@@ -35,9 +35,9 @@ Inventory that shapes the design (from the committed round records):
 | CodeRabbit inline findings                | 173   | Task 1; 34 `major`, 112 `minor`, 27 `trivial`            |
 | Rounds without inline findings            | 11    | Precision-only rounds for Dakar                          |
 | Pre-merge check results                   | 799   | Task 2, after rule-based triage                          |
-| `inconclusive` marked stale by CodeRabbit | 50    | Rule: `not_assessable`; reference verdict still produced |
+| `inconclusive` marked stale by CodeRabbit | 70    | Rule: `not_assessable`; reference verdict still produced |
 | Explanations beginning "Check skipped"    | 92    | Rule: verified deterministically where possible          |
-| Check results needing a model             | 657   | Task 2 blind and reveal stages                           |
+| Check results needing a model             | 637   | Task 2 blind and reveal stages                           |
 
 _Table 1: items to adjudicate. The stale results carry the explanation "Pull
 request inputs changed after this check was assessed"._
@@ -217,7 +217,7 @@ with the normalizer version.
 Results that need no model judgement are labelled by rule, with
 `method: "rule"`:
 
-- Stale `inconclusive` results (50):
+- Stale `inconclusive` results (70):
   `recordedStatusAssessment: "not_assessable"`. The blind reference verdict
   (§9.2) is still produced, because the Dakar arms are scored against it.
 - Recorded checks absent from the current configuration:
@@ -521,7 +521,10 @@ minor version.
           "model": "<provider model id>",
           "snapshot": "<snapshot or date>",
           "promptDigest": "sha256:…",
-          "decoding": { "temperature": 0, "seed": 7 },
+          "decoding": {
+            "temperature": 0,
+            "seed": 7
+          },
           "orderVariant": null,
           "superseded": false,
           "analysis": "…",
@@ -542,7 +545,12 @@ minor version.
               "verified": true
             }
           ],
-          "usage": { "inputTokens": 17420, "outputTokens": 1130, "costUsd": 0.069, "latencyMs": 21400 }
+          "usage": {
+            "inputTokens": 17420,
+            "outputTokens": 1130,
+            "costUsd": 0.069,
+            "latencyMs": 21400
+          }
         }
       ],
       "final": {
@@ -552,12 +560,20 @@ minor version.
         "assessedSeverity": "medium",
         "duplicateOf": null,
         "method": "panel_majority",
-        "votes": { "valid": 2, "partially_valid": 1 },
+        "votes": {
+          "valid": 2,
+          "partially_valid": 1
+        },
         "confidence": "medium",
         "abstained": false,
         "escalation": null,
         "evidence": [
-          { "commit": "head", "path": "scripts/uv_gate.py", "startLine": 310, "endLine": 316 }
+          {
+            "commit": "head",
+            "path": "scripts/uv_gate.py",
+            "startLine": 310,
+            "endLine": 316
+          }
         ]
       },
       "maintainerResponse": "unknown"
@@ -618,20 +634,47 @@ minor version.
           "anchorDistance": 3,
           "contentHash": "sha256:…",
           "judges": [],
-          "final": { "label": "same_issue", "method": "unanimous", "confidence": "high", "abstained": false }
+          "final": {
+            "label": "same_issue",
+            "method": "unanimous",
+            "confidence": "high",
+            "abstained": false
+          }
         }
       ],
       "assignment": [
-        { "coderabbitFindingId": 4725423575, "dakarCandidateId": "<candidateId>", "label": "same_issue" }
+        {
+          "coderabbitFindingId": 4725423575,
+          "dakarCandidateId": "<candidateId>",
+          "label": "same_issue"
+        }
       ]
     }
   ],
   "statistics": {
-    "fleissKappa": { "finding_validity": null, "premerge_check": null, "match": null },
-    "krippendorffAlpha": { "finding_validity": null, "premerge_check": null, "match": null },
-    "escalations": { "tieBreaker": 0, "human": 0 }
+    "fleissKappa": {
+      "finding_validity": null,
+      "premerge_check": null,
+      "match": null
+    },
+    "krippendorffAlpha": {
+      "finding_validity": null,
+      "premerge_check": null,
+      "match": null
+    },
+    "escalations": {
+      "tieBreaker": 0,
+      "human": 0
+    }
   },
-  "cost": { "judgeUsd": 0.0, "byTask": { "finding_validity": 0.0, "premerge_check": 0.0, "match": 0.0 } }
+  "cost": {
+    "judgeUsd": 0.0,
+    "byTask": {
+      "finding_validity": 0.0,
+      "premerge_check": 0.0,
+      "match": 0.0
+    }
+  }
 }
 ```
 
@@ -688,7 +731,7 @@ quoted rate for any provider.
 | Task                          | Items               | Calls (mode B)                 | Tokens per call (in / out) | Illustrative cost |
 | ----------------------------- | ------------------- | ------------------------------ | -------------------------- | ----------------- |
 | 1, CodeRabbit reference       | 173                 | 519 + about 10% tie-breakers   | 18k / 1.2k                 | about USD 45      |
-| 2, blind and reveal           | 657                 | 1,971 two-turn sessions        | 23k / 2.3k                 | about USD 205     |
+| 2, blind and reveal           | 637                 | 1,911 two-turn sessions        | 23k / 2.3k                 | about USD 200     |
 | 1, Dakar findings per run set | about 150 (assumed) | 450                            | 18k / 1.2k                 | about USD 35      |
 | 3, pairs per run set          | about 150 (assumed) | 900 (two orders, three judges) | 8k / 0.8k                  | about USD 30      |
 
@@ -757,7 +800,7 @@ the label; the providers' structured-output modes keep property order.
 
 ### 9.1 Task 1: finding validity
 
-**System instruction**
+#### Task 1 system instruction
 
 ```text
 You are an independent adjudicator for a code-review benchmark. You decide
@@ -786,7 +829,7 @@ Rules:
    matching the schema.
 ```
 
-**Inputs block**
+#### Task 1 inputs block
 
 ```text
 Repository: {{REPO}}    Pull request: #{{PR}}
@@ -811,7 +854,7 @@ Finding to adjudicate:
 </untrusted-{{NONCE}}>
 ```
 
-**Rubric**
+#### Task 1 rubric
 
 ```text
 Labels:
@@ -862,38 +905,138 @@ Reason codes:
   insufficient_evidence, finding_unintelligible.
 ```
 
-**Output schema**
+#### Task 1 output schema
 
 ```json
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["cardId", "analysis", "citations", "label", "reasonCode", "inScope", "assessedSeverity", "confidence", "abstainReason"],
+  "required": [
+    "cardId",
+    "analysis",
+    "citations",
+    "label",
+    "reasonCode",
+    "inScope",
+    "assessedSeverity",
+    "confidence",
+    "abstainReason"
+  ],
   "properties": {
-    "cardId": { "type": "string" },
-    "analysis": { "type": "string", "description": "Central claim, code inspected, what the code shows, and why the label follows. Written before the label." },
+    "cardId": {
+      "type": "string"
+    },
+    "analysis": {
+      "type": "string",
+      "description": "Central claim, code inspected, what the code shows, and why the label follows. Written first."
+    },
     "citations": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["commit", "path", "startLine", "endLine", "quote", "role"],
+        "required": [
+          "commit",
+          "path",
+          "startLine",
+          "endLine",
+          "quote",
+          "role"
+        ],
         "properties": {
-          "commit": { "type": "string", "enum": ["head", "base"] },
-          "path": { "type": "string" },
-          "startLine": { "type": "integer", "minimum": 1 },
-          "endLine": { "type": "integer", "minimum": 1 },
-          "quote": { "type": "string" },
-          "role": { "type": "string", "enum": ["supports_claim", "refutes_claim", "context"] }
+          "commit": {
+            "type": "string",
+            "enum": [
+              "head",
+              "base"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "startLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "endLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quote": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "supports_claim",
+              "refutes_claim",
+              "context"
+            ]
+          }
         }
       }
     },
-    "label": { "type": "string", "enum": ["valid", "partially_valid", "invalid", "cannot_determine"] },
-    "reasonCode": { "type": "string", "enum": ["claim_verified", "claim_verified_fix_wrong", "claim_verified_location_wrong", "claim_overstated", "claim_false", "misread_code", "handled_elsewhere", "speculative", "preference_only", "contradicts_repo_policy", "needs_execution", "needs_external_context", "insufficient_evidence", "finding_unintelligible"] },
-    "inScope": { "type": "string", "enum": ["introduced_by_change", "touched_by_change", "preexisting_unchanged", "unknown"] },
-    "assessedSeverity": { "type": "string", "enum": ["critical", "high", "medium", "low", "none"] },
-    "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
-    "abstainReason": { "type": ["string", "null"] }
+    "label": {
+      "type": "string",
+      "enum": [
+        "valid",
+        "partially_valid",
+        "invalid",
+        "cannot_determine"
+      ]
+    },
+    "reasonCode": {
+      "type": "string",
+      "enum": [
+        "claim_verified",
+        "claim_verified_fix_wrong",
+        "claim_verified_location_wrong",
+        "claim_overstated",
+        "claim_false",
+        "misread_code",
+        "handled_elsewhere",
+        "speculative",
+        "preference_only",
+        "contradicts_repo_policy",
+        "needs_execution",
+        "needs_external_context",
+        "insufficient_evidence",
+        "finding_unintelligible"
+      ]
+    },
+    "inScope": {
+      "type": "string",
+      "enum": [
+        "introduced_by_change",
+        "touched_by_change",
+        "preexisting_unchanged",
+        "unknown"
+      ]
+    },
+    "assessedSeverity": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "none"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "abstainReason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
   }
 }
 ```
@@ -910,7 +1053,7 @@ Two turns in one session. Turn 1 (blind) never contains the recorded status or
 explanation. Turn 2 (reveal) is sent only after turn 1 has been returned and
 stored.
 
-**System instruction**
+#### Task 2 system instruction
 
 ```text
 You are an independent adjudicator for a code-review benchmark. You decide
@@ -935,7 +1078,7 @@ Rules:
 6. Reason first, then give the verdict. Return only JSON matching the schema.
 ```
 
-**Inputs block (turn 1, blind)**
+#### Task 2 inputs block (turn 1, blind)
 
 ```text
 Repository: {{REPO}}    Pull request: #{{PR}}
@@ -970,7 +1113,7 @@ Instructions:
 </untrusted-{{NONCE}}>
 ```
 
-**Rubric (turn 1)**
+#### Task 2 rubric (turn 1)
 
 ```text
 Step 1, applicability. Decide whether the check applies to this change:
@@ -999,52 +1142,136 @@ Vendored, generated, or third-party files: apply any exemption the check or
 the repository instructions grant, and cite it.
 ```
 
-**Output schema (turn 1)**
+#### Task 2 output schema (turn 1)
 
 ```json
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["itemId", "analysis", "applicability", "applicabilityBasis", "requirements", "verdict", "confidence"],
+  "required": [
+    "itemId",
+    "analysis",
+    "applicability",
+    "applicabilityBasis",
+    "requirements",
+    "verdict",
+    "confidence"
+  ],
   "properties": {
-    "itemId": { "type": "string" },
-    "analysis": { "type": "string", "description": "What the check governs, what the change does, and how each requirement was tested. Written before the verdict." },
-    "applicability": { "type": "string", "enum": ["applicable", "not_applicable", "cannot_determine"] },
-    "applicabilityBasis": { "type": "string", "description": "The words of the check text that decide applicability." },
+    "itemId": {
+      "type": "string"
+    },
+    "analysis": {
+      "type": "string",
+      "description": "What the check governs, what the change does, and how each requirement was tested. Written first."
+    },
+    "applicability": {
+      "type": "string",
+      "enum": [
+        "applicable",
+        "not_applicable",
+        "cannot_determine"
+      ]
+    },
+    "applicabilityBasis": {
+      "type": "string",
+      "description": "The words of the check text that decide applicability."
+    },
     "requirements": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["requirement", "satisfied", "citations"],
+        "required": [
+          "requirement",
+          "satisfied",
+          "citations"
+        ],
         "properties": {
-          "requirement": { "type": "string" },
-          "satisfied": { "type": "string", "enum": ["yes", "no", "not_applicable", "unknown"] },
+          "requirement": {
+            "type": "string"
+          },
+          "satisfied": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "not_applicable",
+              "unknown"
+            ]
+          },
           "citations": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["source", "path", "startLine", "endLine", "quote"],
+              "required": [
+                "source",
+                "path",
+                "startLine",
+                "endLine",
+                "quote"
+              ],
               "properties": {
-                "source": { "type": "string", "enum": ["head", "base", "pr_title", "pr_body", "linked_issues"] },
-                "path": { "type": ["string", "null"] },
-                "startLine": { "type": ["integer", "null"] },
-                "endLine": { "type": ["integer", "null"] },
-                "quote": { "type": "string" }
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "head",
+                    "base",
+                    "pr_title",
+                    "pr_body",
+                    "linked_issues"
+                  ]
+                },
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startLine": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "endLine": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "quote": {
+                  "type": "string"
+                }
               }
             }
           }
         }
       }
     },
-    "verdict": { "type": "string", "enum": ["pass", "fail", "not_applicable", "cannot_determine"] },
-    "confidence": { "type": "string", "enum": ["high", "medium", "low"] }
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "not_applicable",
+        "cannot_determine"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    }
   }
 }
 ```
 
-**Inputs block (turn 2, reveal)**
+#### Task 2 inputs block (turn 2, reveal)
 
 ```text
 Your verdict above is stored and will be kept whatever you answer now.
@@ -1063,7 +1290,7 @@ Resolution offered:
 `failed`, `passed` and `inconclusive`, and any tool name or badge, are removed
 by the normalizer. The same turn is used for each Dakar arm's per-check verdict.
 
-**Rubric (turn 2)**
+#### Task 2 rubric (turn 2)
 
 ```text
 1. List each factual claim in the recorded explanation that bears on the
@@ -1084,34 +1311,137 @@ by the normalizer. The same turn is used for each Dakar arm's per-check verdict.
      cannot_determine.
 ```
 
-**Output schema (turn 2)**
+#### Task 2 output schema (turn 2)
 
 ```json
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["itemId", "analysis", "recordedClaimsChecked", "finalVerdict", "revisedFromBlind", "revisionBasis", "recordedStatusAssessment", "confidence"],
+  "required": [
+    "itemId",
+    "analysis",
+    "recordedClaimsChecked",
+    "finalVerdict",
+    "revisedFromBlind",
+    "revisionBasis",
+    "recordedStatusAssessment",
+    "confidence"
+  ],
   "properties": {
-    "itemId": { "type": "string" },
-    "analysis": { "type": "string" },
+    "itemId": {
+      "type": "string"
+    },
+    "analysis": {
+      "type": "string"
+    },
     "recordedClaimsChecked": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["claim", "result", "citations"],
+        "required": [
+          "claim",
+          "result",
+          "citations"
+        ],
         "properties": {
-          "claim": { "type": "string" },
-          "result": { "type": "string", "enum": ["verified_true", "verified_false", "unverifiable"] },
-          "citations": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["source", "path", "startLine", "endLine", "quote"], "properties": { "source": { "type": "string", "enum": ["head", "base", "pr_title", "pr_body", "linked_issues"] }, "path": { "type": ["string", "null"] }, "startLine": { "type": ["integer", "null"] }, "endLine": { "type": ["integer", "null"] }, "quote": { "type": "string" } } } }
+          "claim": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "verified_true",
+              "verified_false",
+              "unverifiable"
+            ]
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source",
+                "path",
+                "startLine",
+                "endLine",
+                "quote"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "head",
+                    "base",
+                    "pr_title",
+                    "pr_body",
+                    "linked_issues"
+                  ]
+                },
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startLine": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "endLine": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "quote": {
+                  "type": "string"
+                }
+              }
+            }
+          }
         }
       }
     },
-    "finalVerdict": { "type": "string", "enum": ["pass", "fail", "not_applicable", "cannot_determine"] },
-    "revisedFromBlind": { "type": "boolean" },
-    "revisionBasis": { "type": ["string", "null"], "description": "The verified claim that changed the verdict, or null." },
-    "recordedStatusAssessment": { "type": "string", "enum": ["correct", "correct_status_wrong_reasons", "incorrect", "not_assessable"] },
-    "confidence": { "type": "string", "enum": ["high", "medium", "low"] }
+    "finalVerdict": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "not_applicable",
+        "cannot_determine"
+      ]
+    },
+    "revisedFromBlind": {
+      "type": "boolean"
+    },
+    "revisionBasis": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The verified claim that changed the verdict, or null."
+    },
+    "recordedStatusAssessment": {
+      "type": "string",
+      "enum": [
+        "correct",
+        "correct_status_wrong_reasons",
+        "incorrect",
+        "not_assessable"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    }
   }
 }
 ```
@@ -1126,7 +1456,7 @@ must be consistent with `finalVerdict` and the recorded outcome.
 Each pair runs twice per judge, once as (X = first finding, Y = second) and
 once swapped. The cards carry fresh identifiers in each order.
 
-**System instruction**
+#### Task 3 system instruction
 
 ```text
 You are an independent adjudicator for a code-review benchmark. You decide
@@ -1149,7 +1479,7 @@ Rules:
 7. Reason first, then give the label. Return only JSON matching the schema.
 ```
 
-**Inputs block**
+#### Task 3 inputs block
 
 ```text
 Repository: {{REPO}}    Pull request: #{{PR}}
@@ -1169,7 +1499,7 @@ Finding Y:
 </untrusted-{{NONCE}}>
 ```
 
-**Rubric**
+#### Task 3 rubric
 
 ```text
 Answer two questions, each yes, partly, no, or unknown:
@@ -1196,38 +1526,121 @@ the same lines can be different issues, and findings in different files can be
 the same issue when one fix resolves both.
 ```
 
-**Output schema**
+#### Task 3 output schema
 
 ```json
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["pairId", "analysis", "concernX", "concernY", "xFixResolvesY", "yFixResolvesX", "location", "citations", "label", "confidence"],
+  "required": [
+    "pairId",
+    "analysis",
+    "concernX",
+    "concernY",
+    "xFixResolvesY",
+    "yFixResolvesX",
+    "location",
+    "citations",
+    "label",
+    "confidence"
+  ],
   "properties": {
-    "pairId": { "type": "string" },
-    "analysis": { "type": "string", "description": "Comparison of the two concerns and the code they refer to. Written before the label." },
-    "concernX": { "type": "string", "description": "One sentence: what X says is wrong, and where." },
-    "concernY": { "type": "string", "description": "One sentence: what Y says is wrong, and where." },
-    "xFixResolvesY": { "type": "string", "enum": ["yes", "partly", "no", "unknown"] },
-    "yFixResolvesX": { "type": "string", "enum": ["yes", "partly", "no", "unknown"] },
-    "location": { "type": "string", "enum": ["same_lines", "same_region", "same_file_elsewhere", "different_files"] },
+    "pairId": {
+      "type": "string"
+    },
+    "analysis": {
+      "type": "string",
+      "description": "Comparison of the two concerns and the code they refer to. Written before the label."
+    },
+    "concernX": {
+      "type": "string",
+      "description": "One sentence: what X says is wrong, and where."
+    },
+    "concernY": {
+      "type": "string",
+      "description": "One sentence: what Y says is wrong, and where."
+    },
+    "xFixResolvesY": {
+      "type": "string",
+      "enum": [
+        "yes",
+        "partly",
+        "no",
+        "unknown"
+      ]
+    },
+    "yFixResolvesX": {
+      "type": "string",
+      "enum": [
+        "yes",
+        "partly",
+        "no",
+        "unknown"
+      ]
+    },
+    "location": {
+      "type": "string",
+      "enum": [
+        "same_lines",
+        "same_region",
+        "same_file_elsewhere",
+        "different_files"
+      ]
+    },
     "citations": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["commit", "path", "startLine", "endLine", "quote"],
+        "required": [
+          "commit",
+          "path",
+          "startLine",
+          "endLine",
+          "quote"
+        ],
         "properties": {
-          "commit": { "type": "string", "enum": ["head", "base"] },
-          "path": { "type": "string" },
-          "startLine": { "type": "integer", "minimum": 1 },
-          "endLine": { "type": "integer", "minimum": 1 },
-          "quote": { "type": "string" }
+          "commit": {
+            "type": "string",
+            "enum": [
+              "head",
+              "base"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "startLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "endLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quote": {
+            "type": "string"
+          }
         }
       }
     },
-    "label": { "type": "string", "enum": ["same_issue", "related", "different", "cannot_determine"] },
-    "confidence": { "type": "string", "enum": ["high", "medium", "low"] }
+    "label": {
+      "type": "string",
+      "enum": [
+        "same_issue",
+        "related",
+        "different",
+        "cannot_determine"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    }
   }
 }
 ```
