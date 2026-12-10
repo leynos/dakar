@@ -255,18 +255,19 @@ at maximum size. The audit reservation is USD 0.10625 in every option._
 
 The RFC proposes a benchmark and a workflow argument, not a new default.
 
-1. Add a `--premerge-dispatch inline|per-check|relevant|grouped` argument to the
-   workflow, exposed through the CLI in the same way as the budget and coverage
-   flags (roadmap item 7.6.1). The default is `inline`, and `inline` keeps its
-   current prompt content.
+1. Add a
+   `--premerge-dispatch inline|per-check|relevant|grouped|relevant-grouped`
+   argument to the workflow, exposed through the CLI in the same way as the
+   budget and coverage flags (roadmap item 7.6.1). The default is `inline`, and
+   `inline` keeps its current prompt content.
 2. Give instruction-check calls their own cap, for example
    `--premerge-max-calls`, so that file-pack coverage is the same in every arm.
    Each instruction call is recorded in the cost ledger with its stage and
    group.
-3. For `per-check`, `relevant`, and `grouped`, require a host-validated verdict
-   for each dispatched check: `gateId` must exist in the policy, `fail` must
-   cite a location in the changed range, and `not_applicable` must carry a
-   reason. The output field is additive.
+3. For `per-check`, `relevant`, `grouped`, and `relevant-grouped`, require a
+   host-validated verdict for each dispatched check: `gateId` must exist in the
+   policy, `fail` must cite a location in the changed range, and
+   `not_applicable` must carry a reason. The output field is additive.
 4. Deduplicate in two steps. The existing exact key runs first. Candidates with
    the same path and lines within five of each other, but different normalized
    titles, go to a model pass, or to the existing audit, which already merges
@@ -447,8 +448,8 @@ criteria respect that.
   CodeRabbit, not against ground truth.
 - The primary condition holds the df12 policy fixed for every Dakar arm, which
   isolates dispatch. CodeRabbit used each repository's own policy. A secondary
-  condition runs each repository's own policy, where one exists, against
-  CodeRabbit's check statuses.
+  condition runs arm `relevant` with each repository's own policy, where one
+  exists, against CodeRabbit's check statuses.
 
 ### Arms and fixed inputs
 
@@ -468,10 +469,29 @@ the file-pack cap (`maxLunaFlexCalls` at its default of 4); and the budget. The
 budget is raised to £0.20 (USD 0.254 at the table's rate) for every arm. The
 worst case in any arm is fifteen instruction calls, four file packs, and the
 audit, which together cost USD 0.188. The default budget admits that with USD
-0.002 to spare, so the raise keeps a margin against estimate drift. No arm is
-then limited by refusal, and costs can be compared directly. The ADR's budget
-ceiling applies to estimated worst-case cost, and reported charges can exceed
-it (ADR 0002, amendment of 2026-11-15), so each run records both figures.
+0.002 to spare, so the raise keeps a margin against estimate drift. The first
+attempt of every call is then admitted in every arm.
+
+Retries are not covered. The Flex retry path admits and charges each retry
+against the same budget before it runs (`callWithFlexRetry` in
+`src/workflows/dakar-review/main.ts`), and the default of three attempts allows
+two retries per call. In the worst case, the 19 maximum-size Luna calls of
+`per-check` would need about USD 0.353 with every retry and the audit, before
+any audit retry, so a run with many retries can have one refused. The benchmark
+does not raise the budget to cover that case, because a refused retry is what
+the arm would do in use. Instead:
+
+- each refused retry is recorded as a deferral, with its arm, stage, and check
+  group;
+- a run with a refused retry stays in the comparison, and any check left
+  without a verdict counts as uncovered, so the refusal costs the arm coverage
+  and recall rather than disappearing; and
+- the analysis is repeated with those runs excluded, and a decision that
+  changes under the exclusion is reported as unsettled.
+
+The ADR's budget ceiling applies to estimated worst-case cost, and reported
+charges can exceed it (ADR 0002, amendment of 2026-11-15), so each run records
+both figures.
 
 ### Metrics
 
@@ -502,18 +522,31 @@ it (ADR 0002, amendment of 2026-11-15), so each run records both figures.
 - **Variance:** the spread across three repeats per arm and fixture. Report the
   median and the range, and treat a difference as real only when it exceeds the
   range.
-- **Deferrals:** Flex deferrals and refused calls per arm, reported so that
-  arms with more calls are not compared unfairly.
+- **Deferrals:** Flex deferrals, refused calls, and refused retries per arm,
+  with the number of runs that had any, reported so that arms with more calls
+  are not compared unfairly.
 
 ### Resource estimate
 
-Arms `inline`, `relevant`, `relevant-grouped`, and `grouped` run 24 fixtures
-three times each, which is 72 runs per arm. `per-check` runs the eight small
-fixtures three times each, which is 24 runs. Using the worst-case costs above,
-the plan's worst case is about USD 47: 72 runs for `inline` at up to USD 0.124,
-72 runs each for `grouped` and `relevant-grouped` at up to USD 0.141, and 72
-runs for `relevant` and 24 for `per-check` at up to USD 0.188. These are
-admission bounds, not provider bills, and typical spend will be lower.
+In the primary condition, arms `inline`, `relevant`, `relevant-grouped`, and
+`grouped` run 24 fixtures three times each, which is 72 runs per arm.
+`per-check` runs the eight small fixtures three times each, which is 24 runs.
+Using the worst-case costs above, the primary condition costs at most about USD
+47 over 312 runs: 72 runs for `inline` at up to USD 0.124, 72 runs each for
+`grouped` and `relevant-grouped` at up to USD 0.141, and 72 runs for `relevant`
+and 24 for `per-check` at up to USD 0.188.
+
+The secondary condition runs arm `relevant` only, because it needs a verdict
+per check and no grouping of another repository's checks exists. It covers the
+six fixtures whose repositories define their own checks, three times each,
+which is 18 runs. The instruction-call cap is set to fifteen, so each run costs
+at most USD 0.188, as in the primary condition, and the condition adds about
+USD 3.40. Each further fixture with its own policy adds three runs and up to
+USD 0.564. The plan's worst case is therefore 330 runs and about USD 51.
+
+These are admission bounds for first attempts, not provider bills. Retries are
+bounded by the same per-run budget of USD 0.254, so no run can exceed it in
+estimated worst-case cost, and typical spend will be lower.
 
 ### Phases and milestones
 
@@ -548,17 +581,21 @@ can proceed in parallel with phases 1 and 3.
 
 The thresholds below are proposals, to be confirmed before any run.
 
-| Observed result                                                                                                                             | Decision                                                                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `grouped` ties `inline` on recall, and on cost per accepted real finding, within the repeat spread                                          | Adopt `grouped` (Option D).                                                                                                                            |
-| No per-check arm beats `inline` on recall by more than the repeat spread, and the previous row does not apply                               | Keep `inline`. Add the verdict variant only if coverage needs it for `mode`.                                                                           |
-| `relevant-grouped` matches `grouped` on recall and costs less per accepted real finding, with every drop recorded                           | Adopt `relevant-grouped` (Option C as a filter on Option D).                                                                                           |
-| `per-check` beats `grouped` on recall beyond the spread, with equal precision, at no more than 1.5 times the cost per accepted real finding | Adopt `per-check` for the small tier only, under an ADR-approved budget.                                                                               |
-| Any result                                                                                                                                  | Blocking stays disabled. A separate study of `fail` verdicts is required first. Proposed: at least 20 `fail` verdicts, with precision of at least 0.8. |
+| Observed result                                                                                                                                                                                     | Decision                                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `per-check` beats both `inline` and `grouped` on recall beyond the spread, with equal precision, at no more than 1.5 times the cost per accepted real finding                                       | Adopt `per-check` for the small tier only, under an ADR-approved budget. Choose the route for the other tiers by the rows below.                       |
+| `grouped` ties or beats `inline` on recall, and costs no more per accepted real finding, within the spread; `relevant-grouped` matches `grouped` on recall and costs less, with every drop recorded | Adopt `relevant-grouped` (Option C as a filter on Option D).                                                                                           |
+| `grouped` ties or beats `inline` on recall, and costs no more per accepted real finding, within the spread                                                                                          | Adopt `grouped` (Option D).                                                                                                                            |
+| `grouped` loses to `inline` on recall or on cost per accepted real finding beyond the spread                                                                                                        | Keep `inline`. Add the verdict variant only if coverage needs it for `mode`.                                                                           |
+| Any result                                                                                                                                                                                          | Blocking stays disabled. A separate study of `fail` verdicts is required first. Proposed: at least 20 `fail` verdicts, with precision of at least 0.8. |
 
-_Table 4: Decision criteria, applied in order; the first matching row decides.
-The tie row comes first so that a tie selects `grouped`, as the recommendation
-states._
+_Table 4: Decision criteria. The route rows are applied in order, and the first
+match decides; the last row applies whatever the route. A materially better
+`per-check` result is tested first, so that a tie between `grouped` and
+`inline` cannot hide it, but it decides only the small tier. A `grouped` win or
+tie over `inline` selects `grouped`, as the recommendation states, unless
+`relevant-grouped` matches its recall at lower cost; a `relevant-grouped`
+result with lower recall therefore cannot leave the choice undecided._
 
 The decision is recorded as a new ADR. Its number is allocated at acceptance;
 0005 is the next free number at the time of writing.
@@ -603,7 +640,8 @@ The decision is recorded as a new ADR. Its number is allocated at acceptance;
 ## Recommendation
 
 Run the benchmark before choosing. If the results tie, adopt Option D (grouped
-dispatch) as the instruction-check route, for four reasons.
+dispatch) as the instruction-check route, unless the `relevant-grouped` filter
+matches it at lower cost (Table 4), for four reasons.
 
 1. It yields a verdict per check from a host-validated, group-keyed output,
    without one call per check. Verdicts give `mode` a defined meaning.
