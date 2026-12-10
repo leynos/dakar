@@ -54,6 +54,12 @@ document for a task, then follow the inline links.
   — the applicability rule, precedence order, trust boundary, and diagnostic
   codes for nested instruction files.
 
+## Requests for comments
+
+- [RFC 0001: Dispatch pre-merge custom checks](rfcs/rfc-0001-pre-merge-check-dispatch.md)
+  — how instruction-only pre-merge checks should reach the model, the options
+  compared, and the CodeRabbit benchmark that will choose between them.
+
 ## Reference
 
 - [Repository layout](repository-layout.md) — the shape of the tree and the
