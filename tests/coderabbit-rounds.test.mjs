@@ -15,17 +15,23 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'bun:test'
 
 import {
-  buildRoundRecord,
+  assertEligiblePullRequest,
   corpusEntryFor,
   countFileKinds,
   fileKind,
-  firstReviewBy,
   isCorpusEligible,
   pinCorpusEntry,
-  roundFindings,
   sizeTier,
   toolchainOf,
-} from '../scripts/coderabbit-rounds.mjs'
+} from '../scripts/coderabbit-corpus.mjs'
+import {
+  buildRoundRecord,
+  candidateRound,
+  firstReviewBy,
+  pushedCommits,
+  roundFindings,
+  selectCoderabbitRound,
+} from '../scripts/coderabbit-round-record.mjs'
 import { parseRoundReference } from '../scripts/coderabbit-github.mjs'
 import { withRoundsTable } from '../scripts/rounds-table.mjs'
 import { BASE, HEAD, JSON_NULL, tableRevision } from './helpers/coderabbit-fixtures.mjs'
@@ -53,30 +59,137 @@ describe('corpus policy', () => {
     assert.equal(firstReviewBy(reviews, 'nobody'), undefined)
   })
 
-  test('keeps top-level comments as findings and drops replies', () => {
+  describe('findings', () => {
     const comment = {
       id: 1,
       url: 'u1',
+      reviewId: 21,
       path: 'src/a.rs',
       startLine: 3,
       line: 5,
       body: '**Major** · **Security** · **Quick win**\n\n**Validate the input.**',
       isReply: false,
     }
+    const finding = {
+      id: 1,
+      url: 'u1',
+      reviewId: 21,
+      path: 'src/a.rs',
+      startLine: 3,
+      line: 5,
+      severity: 'major',
+      category: 'Security',
+      effort: 'Quick win',
+      title: 'Validate the input',
+    }
 
-    assert.deepEqual(roundFindings([comment, { ...comment, id: 2, body: 'Resolved, thanks.', isReply: true }]), [
-      {
-        id: 1,
-        url: 'u1',
-        path: 'src/a.rs',
-        startLine: 3,
-        line: 5,
-        severity: 'major',
-        category: 'Security',
-        effort: 'Quick win',
-        title: 'Validate the input',
-      },
-    ])
+    test('keeps top-level comments as findings, each naming its review, and drops replies', () => {
+      const reply = { ...comment, id: 2, body: 'Resolved, thanks.', isReply: true }
+
+      assert.deepEqual(roundFindings([comment, reply], 21), [finding])
+    })
+
+    test('keeps findings that all come from the selected review', () => {
+      const second = { ...comment, id: 3, url: 'u3' }
+
+      assert.deepEqual(
+        roundFindings([comment, second], 21).map(({ id, reviewId }) => [id, reviewId]),
+        [
+          [1, 21],
+          [3, 21],
+        ],
+      )
+    })
+
+    test('refuses a finding produced by another review of the pull request', () => {
+      const other = { ...comment, id: 3, url: 'u3', reviewId: 22 }
+
+      assert.throws(
+        () => roundFindings([comment, other], 21),
+        /comment 3 belongs to review 22, not the selected review 21/u,
+      )
+    })
+
+    test('refuses a comment that does not name its review', () => {
+      assert.throws(() => roundFindings([{ ...comment, reviewId: undefined }], 21), /not the selected review 21/u)
+    })
+  })
+
+  describe('round selection', () => {
+    const review = (id, login, submittedAt, commit) => ({ id, databaseId: id, login, submittedAt, commit, inlineComments: id })
+    const target = { visibility: 'PUBLIC', isArchived: false, baseRef: 'main', defaultBranch: 'main' }
+    const summary = { id: 'IC_1', databaseId: 1, url: 'u', login: 'coderabbitai', body: 'summarize by coderabbit.ai' }
+
+    test('selects the first review of CodeRabbit however many reviews precede it in the list', () => {
+      const others = Array.from({ length: 40 }, (_, index) =>
+        review(index, 'someone', `2026-12-01T09:${String(index).padStart(2, '0')}:00Z`, 'c0'),
+      )
+      const reviews = [...others, review(90, 'coderabbitai', '2026-12-01T10:00:00Z', 'c1')]
+
+      assert.equal(selectCoderabbitRound('o/r#1', reviews, [summary]).review.id, 90)
+    })
+
+    test('finds the summary comment after any number of other comments', () => {
+      const chatter = Array.from({ length: 120 }, (_, index) => ({ ...summary, id: `IC_${index + 2}`, login: 'someone', body: 'hi' }))
+
+      const selected = selectCoderabbitRound('o/r#1', [review(1, 'coderabbitai', '2026-12-01T10:00:00Z', 'c1')], [...chatter, summary])
+
+      assert.equal(selected.summary.id, 'IC_1')
+    })
+
+    test('refuses a pull request with no review on a commit or no summary comment', () => {
+      const reviews = [review(1, 'coderabbitai', '2026-12-01T10:00:00Z', 'c1')]
+
+      assert.throws(() => selectCoderabbitRound('o/r#1', reviews, []), /o\/r#1 has no CodeRabbit review on a commit, or no summary comment/u)
+      assert.throws(() => selectCoderabbitRound('o/r#1', [], [summary]), /no CodeRabbit review on a commit/u)
+    })
+
+    test('turns an eligible search result with a CodeRabbit review into a candidate', () => {
+      const source = {
+        repo: 'o/r',
+        number: 4,
+        title: 'T',
+        mergedAt: '2026-12-02T00:00:00Z',
+        changedFiles: 3,
+        target,
+        reviews: [review(2, 'coderabbitai', '2026-12-01T10:00:00Z', 'c1')],
+      }
+
+      assert.deepEqual(candidateRound(source), {
+        round: 'o/r#4',
+        title: 'T',
+        mergedAt: '2026-12-02T00:00:00Z',
+        changedFiles: 3,
+        reviewCommit: 'c1',
+        inlineComments: 2,
+      })
+      assert.equal(candidateRound({ ...source, target: { ...target, visibility: 'PRIVATE' } }), undefined)
+      assert.equal(candidateRound({ ...source, reviews: [] }), undefined)
+    })
+
+    test('lists current commits and both ends of a later force push, without the head', () => {
+      const pushes = [
+        { createdAt: '2026-12-01T09:00:00Z', before: 'old', after: 'older' },
+        { createdAt: '2026-12-01T12:00:00Z', before: 'replaced', after: 'head' },
+      ]
+
+      assert.deepEqual(pushedCommits(['head', 'tip'], pushes, { commit: 'head', submittedAt: '2026-12-01T10:00:00Z' }), [
+        'tip',
+        'replaced',
+      ])
+    })
+
+    test('refuses a pull request that is missing, unmerged or outside the corpus', () => {
+      const merged = { mergedAt: '2026-12-02T00:00:00Z', target }
+
+      assert.doesNotThrow(() => assertEligiblePullRequest('o/r#1', merged))
+      assert.throws(() => assertEligiblePullRequest('o/r#1', undefined), /o\/r#1 was not found/u)
+      assert.throws(() => assertEligiblePullRequest('o/r#1', { ...merged, mergedAt: JSON_NULL }), /o\/r#1 is not merged/u)
+      assert.throws(
+        () => assertEligiblePullRequest('o/r#1', { ...merged, target: { ...target, isArchived: true } }),
+        /not a merge into the default branch of a public, active repository/u,
+      )
+    })
   })
 
   test('appends a new round, replaces a round pin, and refuses another tier', () => {

@@ -10,24 +10,27 @@
  *   corpus.
  * - `tag --round <owner/repo#pr> … [--dry-run]` creates the `dakar-eval` tags
  *   for recorded rounds, after checking that no workflow, on the current
- *   default branch or at either tagged commit, runs on such a tag.
+ *   default branch or at either tagged commit, runs on such a tag. `--dry-run`
+ *   skips only the tag creation: it still contacts GitHub and the remote
+ *   repository, and updates the clone cache.
  * - `table` rewrites the round table in the records directory's `README.md`.
  *
  * `--work` names the directory holding clones; `--records-dir` and `--corpus`
  * override `evals/coderabbit-rounds/` and `scripts/live-corpus.json`.
  *
- * This module is the command layer: it sequences the adapters, owns the file
- * writes, and prints results. GitHub access lives in
- * `scripts/coderabbit-github.mjs`, clone and Git access in
- * `scripts/coderabbit-clone.mjs`, and every rule about which rounds qualify
- * and what a record holds in `scripts/coderabbit-rounds.mjs`. A failed `gh`
+ * This module is the command layer: it sequences the adapters and prints
+ * results. GitHub access lives in `scripts/coderabbit-github.mjs`, clone and
+ * Git access in `scripts/coderabbit-clone.mjs`, file writes in
+ * `scripts/coderabbit-record-store.mjs`, and every rule about which rounds
+ * qualify and what a record holds in `scripts/coderabbit-comments.mjs`,
+ * `scripts/coderabbit-round-record.mjs` and `scripts/coderabbit-corpus.mjs`. A failed `gh`
  * or `git` command always throws, naming the command, so no safeguard can
  * pass on missing evidence.
  *
  * @module
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import nodePath from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,6 +41,8 @@ import {
   describeDiff,
   ensureClone,
   fetchCommits,
+  fetchDiffBlobs,
+  fetchWorkflowBlobs,
   refreshDefaultBranch,
   triggeringWorkflows,
 } from './coderabbit-clone.mjs'
@@ -48,22 +53,17 @@ import {
   findCandidates,
   parseRoundReference,
 } from './coderabbit-github.mjs'
-import { buildRoundRecord, corpusEntryFor, pinCorpusEntry, recordedBaseOf, roundRevision } from './coderabbit-rounds.mjs'
+import { buildRoundRecord, recordedBaseOf, roundRevision } from './coderabbit-round-record.mjs'
+import { assertRecordBelongsTo, jsonText, loadRecords, readRecord, writeRecord } from './coderabbit-record-store.mjs'
 import { withRoundsTable } from './rounds-table.mjs'
 import { planTags, roundTags } from './tag-policy.mjs'
 
 const ROOT = nodePath.dirname(nodePath.dirname(fileURLToPath(import.meta.url)))
 
 /**
- * @typedef {object} CorpusPaths Where the harvester reads and writes.
- * @property {string} recordsDir The directory holding round records and the README.
- * @property {string} corpus The live corpus file.
- */
-
-/**
  * The committed corpus locations, used unless options override them.
  *
- * @type {Readonly<CorpusPaths>}
+ * @type {Readonly<import('./coderabbit-record-store.mjs').CorpusPaths>}
  */
 export const DEFAULT_PATHS = Object.freeze({
   recordsDir: nodePath.join(ROOT, 'evals', 'coderabbit-rounds'),
@@ -71,57 +71,11 @@ export const DEFAULT_PATHS = Object.freeze({
 })
 
 /**
- * Serialize JSON the way the committed corpus files are formatted.
- *
- * @param {unknown} value - the value to write.
- * @returns {string} two-space indented JSON with a final newline.
- */
-function jsonText(value) {
-  return `${JSON.stringify(value, undefined, 2)}\n`
-}
-
-/**
- * Name the record file for a round.
- *
- * The name carries the repository name and pull request number only, so
- * `assertRecordBelongsTo` guards against two owners sharing a name.
- *
- * @param {CorpusPaths} paths - the corpus locations.
- * @param {import('./coderabbit-github.mjs').RoundReference} round - the round.
- * @returns {string} the record's path.
- */
-function recordPath(paths, round) {
-  return nodePath.join(paths.recordsDir, `${round.name}-pr-${round.pr}.json`)
-}
-
-/**
- * Refuse a record file that belongs to a different repository.
- *
- * `owner-a/widget#7` and `owner-b/widget#7` share one file name, so writing
- * the second would destroy the first and `tag` would read the wrong round's
- * commits. A record for the same repository and pull request may be replaced.
- *
- * @param {CorpusPaths} paths - the corpus locations.
- * @param {import('./coderabbit-github.mjs').RoundReference} round - the round.
- * @throws {Error} when the file exists and names another repository.
- */
-function assertRecordBelongsTo(paths, round) {
-  const path = recordPath(paths, round)
-  if (!existsSync(path)) {
-    return
-  }
-  const owner = JSON.parse(readFileSync(path, 'utf8')).repo
-  if (owner.toLowerCase() !== round.repo.toLowerCase()) {
-    throw new Error(`${path} records ${owner}, not ${round.repo}; refusing to share one record file`)
-  }
-}
-
-/**
  * Gather and verify everything a round's record needs.
  *
  * The network steps are explicit: GitHub is read first, then the commits the
- * round depends on are fetched in one named step, and everything after that
- * reads the clone alone.
+ * round depends on and the blobs of its changed files are fetched in named
+ * steps, and everything after that reads the clone alone.
  *
  * @param {import('./coderabbit-github.mjs').RoundReference} round - the round.
  * @param {string} workDir - the directory holding clones.
@@ -141,39 +95,8 @@ function buildRecord(round, workDir) {
   if (!position.revision) {
     throw new Error(`${round.repo}#${round.pr}: no pre-merge table found for the round on ${head}`)
   }
+  fetchDiffBlobs(cloneDir, position.recordedBase, head)
   return buildRoundRecord({ ...fetched, position, diff: describeDiff(cloneDir, position.recordedBase, head) })
-}
-
-/**
- * Write a round's record and pin it in the live corpus.
- *
- * The corpus is checked before anything is written, so a refused pin leaves
- * both files unchanged.
- *
- * @param {CorpusPaths} paths - the corpus locations.
- * @param {import('./coderabbit-github.mjs').RoundReference} round - the round.
- * @param {object} record - the round's record.
- * @throws {Error} when the corpus cannot be read or parsed, the round is
- *   already pinned under another tier, or a file cannot be written.
- */
-function writeRecord(paths, round, record) {
-  const corpus = pinCorpusEntry(JSON.parse(readFileSync(paths.corpus, 'utf8')), corpusEntryFor(record))
-  mkdirSync(paths.recordsDir, { recursive: true })
-  writeFileSync(recordPath(paths, round), jsonText(record))
-  writeFileSync(paths.corpus, jsonText(corpus))
-}
-
-/**
- * Read a round's record, refusing one that belongs to another repository.
- *
- * @param {CorpusPaths} paths - the corpus locations.
- * @param {import('./coderabbit-github.mjs').RoundReference} round - the round.
- * @returns {object} the record.
- * @throws {Error} when the record is missing or names another repository.
- */
-function readRecord(paths, round) {
-  assertRecordBelongsTo(paths, round)
-  return JSON.parse(readFileSync(recordPath(paths, round), 'utf8'))
 }
 
 /**
@@ -184,6 +107,11 @@ function readRecord(paths, round) {
  * remote's current default branch, refreshed first because a cached clone's
  * snapshot can predate a new trigger, and the tree at each tag's target.
  * Every planned tag is checked, so refusing one tag refuses both.
+ *
+ * This writes to the clone cache and contacts the remote even for a dry run:
+ * it fetches the default branch into `refs/dakar-eval/default-branch`, any of
+ * the tagged commits the clone lacks, and the workflow files at each place it
+ * reads.
  *
  * @param {import('./coderabbit-github.mjs').RoundReference} round - the round.
  * @param {string} workDir - the directory holding clones.
@@ -201,6 +129,7 @@ function workflowBlockers(round, workDir, wanted) {
       ['default branch', defaultBranch],
       ...wanted.map(([, oid]) => [`commit ${oid.slice(0, 8)}`, oid]),
     ]
+    fetchWorkflowBlobs(cloneDir, places.map(([, revision]) => revision))
     const lines = wanted.flatMap(([name]) =>
       places.flatMap(([place, revision]) =>
         triggeringWorkflows(cloneDir, name.slice('refs/tags/'.length), revision).map((line) => `${line} (${place})`),
@@ -219,7 +148,12 @@ function workflowBlockers(round, workDir, wanted) {
  *
  * Both planned tags are checked before either is created.
  *
- * @param {CorpusPaths} paths - the corpus locations.
+ * `--dry-run` withholds only the writes to GitHub. It still contacts GitHub
+ * (one read-only query for the round's existing tags) and the repository's
+ * remote, and it updates the clone cache under the work directory (see
+ * `workflowBlockers`). It never changes a record, the corpus, or a tag.
+ *
+ * @param {import('./coderabbit-record-store.mjs').CorpusPaths} paths - the corpus locations.
  * @param {string} reference - `owner/repo#number`.
  * @param {string} workDir - the directory holding clones.
  * @param {boolean} dryRun - when true, report without creating tags.
@@ -251,20 +185,6 @@ function tagRound(paths, reference, workDir, dryRun) {
   })
 }
 
-/**
- * Load every round record.
- *
- * @param {CorpusPaths} paths - the corpus locations.
- * @returns {object[]} the records.
- * @throws {Error} when the records directory or a record cannot be read, or a
- *   record is not valid JSON.
- */
-function loadRecords(paths) {
-  return readdirSync(paths.recordsDir)
-    .filter((file) => file.endsWith('.json'))
-    .map((file) => JSON.parse(readFileSync(nodePath.join(paths.recordsDir, file), 'utf8')))
-}
-
 const OPTIONS = {
   search: { type: 'string' },
   out: { type: 'string' },
@@ -279,7 +199,7 @@ const OPTIONS = {
  * @typedef {object} CommandContext What every command receives.
  * @property {Record<string, unknown>} values The parsed options.
  * @property {string} workDir The directory holding clones.
- * @property {CorpusPaths} paths The corpus locations.
+ * @property {import('./coderabbit-record-store.mjs').CorpusPaths} paths The corpus locations.
  */
 
 /** Each command, keyed by name. */

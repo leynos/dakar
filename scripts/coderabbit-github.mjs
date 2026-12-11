@@ -3,88 +3,33 @@
  * harvester may write: `dakar-eval` tags.
  *
  * This is the harvester's GitHub adapter. It talks to GitHub through
- * `gh api graphql` with the caller's normal authentication and translates the
- * responses into the plain values the rules in `scripts/coderabbit-rounds.mjs`
- * read. Reads and mutations go through separately named functions, and a failed
- * `gh` command always throws, naming the command, so no safeguard can pass on
- * missing evidence.
+ * `gh api graphql` with the caller's normal authentication and only
+ * translates: it follows every connection's cursors, so no rule ever decides
+ * from a partial page, and hands plain values to the rules in
+ * `scripts/coderabbit-round-record.mjs`, `scripts/coderabbit-comments.mjs` and
+ * `scripts/coderabbit-corpus.mjs`, which hold every selection and eligibility
+ * decision. Reads and mutations go through separately named functions, and a
+ * failed `gh` command always throws, naming the command, so no safeguard can
+ * pass on missing evidence.
+ *
+ * The `gh` executable is deliberately not injected: the process boundary is
+ * the seam. Tests put a fake `gh` first on `PATH`, so the real argument
+ * construction, GraphQL variable passing and error handling run under test,
+ * and an injected function would bypass exactly the code that builds the
+ * command line. (The clone adapter takes its remote base URL as a parameter
+ * for the same testing purpose.)
  *
  * @module
  */
 
-import { spawnSync } from 'node:child_process'
-
-import { firstReviewBy, isCorpusEligible, roundFindings } from './coderabbit-rounds.mjs'
-
-const BOT = 'coderabbitai'
+import { assertEligiblePullRequest } from './coderabbit-corpus.mjs'
+import { followPages, graphqlMutation, graphqlQuery, nextCursor, readAllPages } from './github-graphql.mjs'
+import { candidateRound, pushedCommits, roundFindings, selectCoderabbitRound } from './coderabbit-round-record.mjs'
 
 /** JSON `null`, for absent values the selection rules read. */
 const JSON_NULL = JSON.parse('null')
 
-/**
- * Run `gh` and return its standard output, throwing when it fails.
- *
- * @param {string[]} args - its arguments.
- * @returns {string} standard output.
- * @throws {Error} when `gh` cannot start or exits non-zero.
- */
-function runGh(args) {
-  const result = spawnSync('gh', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
-  if (result.error) {
-    throw new Error(`gh ${args[0]} could not start: ${result.error.message}`)
-  }
-  if (result.status !== 0) {
-    throw new Error(`gh ${args.slice(0, 2).join(' ')} failed (exit ${result.status}): ${result.stderr.trim()}`)
-  }
-  return result.stdout
-}
-
-/**
- * Send one GraphQL document through `gh`.
- *
- * @param {string} document - the query or mutation.
- * @param {Record<string, string | number>} variables - its variables.
- * @returns {object} the response's `data`.
- * @throws {Error} when `gh` fails or GitHub returns GraphQL errors.
- */
-function sendGraphql(document, variables) {
-  const args = ['api', 'graphql', '-f', `query=${document}`]
-  for (const [name, value] of Object.entries(variables)) {
-    args.push(Number.isInteger(value) ? '-F' : '-f', `${name}=${value}`)
-  }
-  const payload = JSON.parse(runGh(args))
-  if (payload.errors) {
-    throw new Error(`gh api graphql returned errors: ${JSON.stringify(payload.errors)}`)
-  }
-  return payload.data
-}
-
-/**
- * Read from GitHub's GraphQL API. Never changes anything on GitHub.
- *
- * @param {string} query - a GraphQL query document.
- * @param {Record<string, string | number>} [variables] - query variables.
- * @returns {object} the response's `data`.
- * @throws {Error} when the document is a mutation or the request fails.
- */
-export function graphqlQuery(query, variables = {}) {
-  if (/^\s*mutation\b/u.test(query)) {
-    throw new TypeError('graphqlQuery only reads; send mutations with graphqlMutation')
-  }
-  return sendGraphql(query, variables)
-}
-
-/**
- * Change state on GitHub through a GraphQL mutation.
- *
- * @param {string} mutation - a GraphQL mutation document.
- * @param {Record<string, string | number>} variables - mutation variables.
- * @returns {object} the response's `data`.
- * @throws {Error} when the request fails.
- */
-function graphqlMutation(mutation, variables) {
-  return sendGraphql(mutation, variables)
-}
+const REVIEW_FIELDS = 'id databaseId url state submittedAt author { login } commit { oid } comments { totalCount }'
 
 const SEARCH_QUERY = `
 query($q: String!, $after: String) {
@@ -92,12 +37,19 @@ query($q: String!, $after: String) {
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
-        number url title mergedAt changedFiles baseRefName
+        id number url title mergedAt changedFiles baseRefName
         repository { nameWithOwner isArchived visibility defaultBranchRef { name } }
-        reviews(first: 30) {
-          nodes { databaseId author { login } state submittedAt url commit { oid } comments { totalCount } }
-        }
+        reviews(first: 30) { pageInfo { hasNextPage endCursor } nodes { ${REVIEW_FIELDS} } }
       }
+    }
+  }
+}`
+
+const REVIEWS_QUERY = `
+query ReviewPage($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on PullRequest {
+      reviews(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${REVIEW_FIELDS} } }
     }
   }
 }`
@@ -106,18 +58,28 @@ query($q: String!, $after: String) {
  * Translate a GraphQL review node into the summary the selection rules read.
  *
  * @param {object} node - a review node.
- * @returns {object} the node, with `login` and `commit` as plain values.
+ * @returns {import('./coderabbit-round-record.mjs').ReviewSummary & object} the
+ *   review, with `login` and `commit` as plain values.
  */
 function reviewSummary(node) {
-  return { ...node, login: node.author?.login ?? JSON_NULL, commit: node.commit?.oid ?? JSON_NULL }
+  return {
+    id: node.id,
+    databaseId: node.databaseId,
+    url: node.url,
+    state: node.state,
+    submittedAt: node.submittedAt,
+    login: node.author?.login ?? JSON_NULL,
+    commit: node.commit?.oid ?? JSON_NULL,
+    inlineComments: node.comments?.totalCount ?? 0,
+  }
 }
 
 /**
  * Translate a pull request node into the target the eligibility rule reads.
  *
- * @param {object} pullRequest - a pull request node with its repository.
+ * @param {object} pullRequest - a pull request node.
  * @param {object} repository - the repository node.
- * @returns {import('./coderabbit-rounds.mjs').RepositoryTarget} the target.
+ * @returns {import('./coderabbit-corpus.mjs').RepositoryTarget} the target.
  */
 function targetOf(pullRequest, repository) {
   return {
@@ -129,28 +91,24 @@ function targetOf(pullRequest, repository) {
 }
 
 /**
- * Turn one search result into a candidate round, if it qualifies.
+ * Translate a search result, with every one of its reviews, for the candidate rule.
  *
- * @param {object} pullRequest - a search result node.
- * @returns {object | undefined} the candidate, or `undefined` when the rules
- *   in `isCorpusEligible` or `firstReviewBy` reject it.
+ * @param {object} pullRequest - a search result node that has a repository.
+ * @returns {import('./coderabbit-round-record.mjs').CandidateSource} the plain values.
+ * @throws {Error} when a request for further reviews fails.
  */
-function candidateFrom(pullRequest) {
+function candidateSource(pullRequest) {
   const repository = pullRequest.repository
-  if (!repository || !isCorpusEligible(targetOf(pullRequest, repository))) {
-    return
-  }
-  const review = firstReviewBy((pullRequest.reviews?.nodes ?? []).map((node) => reviewSummary(node)), BOT)
-  if (!review) {
-    return
-  }
   return {
-    round: `${repository.nameWithOwner}#${pullRequest.number}`,
+    repo: repository.nameWithOwner,
+    number: pullRequest.number,
     title: pullRequest.title,
     mergedAt: pullRequest.mergedAt,
     changedFiles: pullRequest.changedFiles,
-    reviewCommit: review.commit,
-    inlineComments: review.comments.totalCount,
+    target: targetOf(pullRequest, repository),
+    reviews: followPages(pullRequest.reviews, REVIEWS_QUERY, pullRequest.id, (data) => data.node.reviews).map((node) =>
+      reviewSummary(node),
+    ),
   }
 }
 
@@ -167,8 +125,9 @@ export function findCandidates(search) {
   let after
   do {
     const data = graphqlQuery(SEARCH_QUERY, after ? { q: search, after } : { q: search }).search
-    candidates.push(...data.nodes.filter(Boolean).map((node) => candidateFrom(node)).filter(Boolean))
-    after = data.pageInfo.hasNextPage ? data.pageInfo.endCursor : undefined
+    const sources = data.nodes.filter((node) => node?.repository).map((node) => candidateSource(node))
+    candidates.push(...sources.map((source) => candidateRound(source)).filter(Boolean))
+    after = nextCursor(data)
   } while (after)
   return candidates
 }
@@ -177,15 +136,39 @@ const ROUND_QUERY = `
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     visibility isArchived defaultBranchRef { name }
-    pullRequest(number: $number) {
-      number url title baseRefName mergedAt
-      comments(first: 50) { nodes { id databaseId url author { login } body } }
-      commits(last: 250) { nodes { commit { oid } } }
-      timelineItems(first: 100, itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT]) {
-        nodes { ... on HeadRefForcePushedEvent { createdAt beforeCommit { oid } afterCommit { oid } } }
+    pullRequest(number: $number) { id number url title baseRefName mergedAt }
+  }
+}`
+
+const DISCUSSION_QUERY = `
+query DiscussionPage($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on PullRequest {
+      comments(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id databaseId url author { login } body }
       }
-      reviews(first: 30) {
-        nodes { id databaseId url state submittedAt author { login } commit { oid } }
+    }
+  }
+}`
+
+/** GitHub allows at most 100 nodes per page, so history is read by cursor. */
+const COMMITS_QUERY = `
+query CommitPage($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on PullRequest {
+      commits(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { commit { oid } } }
+    }
+  }
+}`
+
+const FORCE_PUSHES_QUERY = `
+query ForcePushPage($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on PullRequest {
+      timelineItems(first: 100, after: $after, itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT]) {
+        pageInfo { hasNextPage endCursor }
+        nodes { ... on HeadRefForcePushedEvent { createdAt beforeCommit { oid } afterCommit { oid } } }
       }
     }
   }
@@ -197,7 +180,10 @@ query($id: ID!, $after: String) {
     ... on PullRequestReview {
       comments(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
-        nodes { databaseId url path line originalLine startLine originalStartLine body replyTo { id } }
+        nodes {
+          databaseId url path originalLine originalStartLine body replyTo { id }
+          pullRequestReview { databaseId }
+        }
       }
     }
   }
@@ -239,31 +225,10 @@ export function parseRoundReference(reference) {
 }
 
 /**
- * Read every page of a cursor-paginated GraphQL connection.
- *
- * @param {string} query - a query taking `$id` and `$after`.
- * @param {string} id - the node whose connection to read.
- * @param {(data: object) => { pageInfo: { hasNextPage: boolean, endCursor: string | null }, nodes: object[] }} select -
- *   picks the connection out of the response.
- * @returns {object[]} the nodes of every page, in order.
- * @throws {Error} when a request fails.
- */
-function readAllPages(query, id, select) {
-  const nodes = []
-  let after
-  do {
-    const connection = select(graphqlQuery(query, after ? { id, after } : { id }))
-    nodes.push(...connection.nodes)
-    after = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : undefined
-  } while (after)
-  return nodes
-}
-
-/**
  * Read every revision of CodeRabbit's summary comment.
  *
  * @param {string} commentNodeId - the summary comment's GraphQL node identifier.
- * @returns {import('./coderabbit-rounds.mjs').SummaryRevision[]} the revisions.
+ * @returns {import('./coderabbit-round-record.mjs').SummaryRevision[]} the revisions.
  * @throws {Error} when a request fails.
  */
 function summaryRevisions(commentNodeId) {
@@ -276,97 +241,42 @@ function summaryRevisions(commentNodeId) {
 /**
  * Translate a review comment node into the comment the finding rule reads.
  *
+ * Only the coordinates the comment had when its review was submitted are used
+ * (`originalStartLine`, `originalLine`), so they describe the same revision as
+ * the review's pinned commit; a later push moves the current coordinates. An
+ * absent original coordinate stays `null` rather than borrowing a current one.
+ *
  * @param {object} node - a review comment node.
- * @returns {import('./coderabbit-rounds.mjs').ReviewComment} the comment.
+ * @returns {import('./coderabbit-round-record.mjs').ReviewComment} the comment.
  */
 function reviewComment(node) {
   return {
     id: node.databaseId,
     url: node.url,
+    reviewId: node.pullRequestReview?.databaseId,
     path: node.path,
-    startLine: node.startLine ?? node.originalStartLine,
-    line: node.line ?? node.originalLine,
+    startLine: node.originalStartLine ?? JSON_NULL,
+    line: node.originalLine ?? JSON_NULL,
     body: node.body,
     isReply: Boolean(node.replyTo),
   }
 }
 
 /**
- * Find CodeRabbit's summary comment on a pull request.
+ * Translate a discussion comment node into the comment the summary rule reads.
  *
- * @param {object} pullRequest - the pull request node.
- * @returns {object | undefined} the summary comment node.
+ * @param {object} node - a comment node.
+ * @returns {import('./coderabbit-comments.mjs').DiscussionComment} the comment.
  */
-function summaryCommentOf(pullRequest) {
-  return pullRequest.comments.nodes.find(
-    (node) => node.author?.login === BOT && node.body.includes('summarize by coderabbit'),
-  )
-}
-
-/**
- * List the commits that may have been pushed after a round's head.
- *
- * These are the pull request's current commits and both ends of each force
- * push made after the review: the replaced tip, which may hold commits the
- * rewritten branch no longer contains, and the new one. Commits that turn out
- * to be ancestors of the head are removed later, against a clone.
- *
- * @param {object} pullRequest - the pull request node.
- * @param {object} review - CodeRabbit's first review, as a summary.
- * @returns {string[]} candidate commit identifiers, without the head.
- */
-function pushedCommits(pullRequest, review) {
-  const current = pullRequest.commits.nodes.map((node) => node.commit.oid)
-  const forced = pullRequest.timelineItems.nodes
-    .filter((event) => event.createdAt > review.submittedAt)
-    .flatMap((event) => [event.beforeCommit?.oid, event.afterCommit?.oid])
-    .filter(Boolean)
-  return [...new Set([...current, ...forced])].filter((oid) => oid !== review.commit)
-}
-
-/**
- * Read a round's pull request and refuse one the corpus cannot hold.
- *
- * @param {RoundReference} round - the round.
- * @returns {object} the pull request as `ROUND_QUERY` returns it.
- * @throws {Error} when the pull request is missing, unmerged, or not a merge
- *   into the default branch of a public, active repository, or the request
- *   fails.
- */
-function eligiblePullRequest(round) {
-  const repository = graphqlQuery(ROUND_QUERY, { owner: round.owner, name: round.name, number: round.pr }).repository
-  const pullRequest = repository?.pullRequest
-  if (!pullRequest) {
-    throw new Error(`${round.repo}#${round.pr} was not found`)
-  }
-  if (!pullRequest.mergedAt) {
-    throw new Error(`${round.repo}#${round.pr} is not merged`)
-  }
-  if (!isCorpusEligible(targetOf(pullRequest, repository))) {
-    throw new Error(`${round.repo}#${round.pr} is not a merge into the default branch of a public, active repository`)
-  }
-  return pullRequest
-}
-
-/**
- * Select a pull request's first CodeRabbit review and its summary comment.
- *
- * @param {RoundReference} round - the round, for the error message.
- * @param {object} pullRequest - the pull request as `ROUND_QUERY` returns it.
- * @returns {{review: object, summary: object}} the review and summary comment.
- * @throws {Error} when either is missing.
- */
-function coderabbitRound(round, pullRequest) {
-  const review = firstReviewBy(pullRequest.reviews.nodes.map((node) => reviewSummary(node)), BOT)
-  const summary = summaryCommentOf(pullRequest)
-  if (!review || !summary) {
-    throw new Error(`${round.repo}#${round.pr} has no CodeRabbit review on a commit, or no summary comment`)
-  }
-  return { review, summary }
+function discussionComment(node) {
+  return { id: node.id, databaseId: node.databaseId, url: node.url, login: node.author?.login ?? JSON_NULL, body: node.body }
 }
 
 /**
  * Fetch what GitHub records about one round.
+ *
+ * Every connection is read to its last page before a rule decides from it.
+ * The pull request is checked for eligibility before anything else is read.
  *
  * @param {RoundReference} round - the round.
  * @returns {object} the pull request, review, findings, summary comment, its
@@ -375,9 +285,19 @@ function coderabbitRound(round, pullRequest) {
  *   the corpus, has no CodeRabbit review or summary, or a request fails.
  */
 export function fetchRound(round) {
-  const pullRequest = eligiblePullRequest(round)
-  const { review, summary } = coderabbitRound(round, pullRequest)
+  const label = `${round.repo}#${round.pr}`
+  const repository = graphqlQuery(ROUND_QUERY, { owner: round.owner, name: round.name, number: round.pr }).repository
+  const pullRequest = repository?.pullRequest ?? undefined
+  assertEligiblePullRequest(
+    label,
+    pullRequest && { mergedAt: pullRequest.mergedAt, target: targetOf(pullRequest, repository) },
+  )
+  const reviews = readAllPages(REVIEWS_QUERY, pullRequest.id, (data) => data.node.reviews).map((node) => reviewSummary(node))
+  const discussion = readAllPages(DISCUSSION_QUERY, pullRequest.id, (data) => data.node.comments)
+  const { review, summary } = selectCoderabbitRound(label, reviews, discussion.map((node) => discussionComment(node)))
   const comments = readAllPages(REVIEW_COMMENTS_QUERY, review.id, (data) => data.node.comments)
+  const commits = readAllPages(COMMITS_QUERY, pullRequest.id, (data) => data.node.commits)
+  const forcePushes = readAllPages(FORCE_PUSHES_QUERY, pullRequest.id, (data) => data.node.timelineItems)
   return {
     pullRequest: { repo: round.repo, pr: round.pr, url: pullRequest.url, title: pullRequest.title },
     review: {
@@ -387,10 +307,18 @@ export function fetchRound(round) {
       submittedAt: review.submittedAt,
       commit: review.commit,
     },
-    findings: roundFindings(comments.map((node) => reviewComment(node))),
+    findings: roundFindings(comments.map((node) => reviewComment(node)), review.databaseId),
     summaryComment: { id: summary.databaseId, url: summary.url },
     revisions: summaryRevisions(summary.id),
-    pushedCommits: pushedCommits(pullRequest, review),
+    pushedCommits: pushedCommits(
+      commits.map((node) => node.commit.oid),
+      forcePushes.map((node) => ({
+        createdAt: node.createdAt,
+        before: node.beforeCommit?.oid ?? JSON_NULL,
+        after: node.afterCommit?.oid ?? JSON_NULL,
+      })),
+      review,
+    ),
   }
 }
 

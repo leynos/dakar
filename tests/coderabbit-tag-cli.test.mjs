@@ -14,12 +14,12 @@
  */
 
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, onTestFinished, test } from 'bun:test'
 
-import { triggeringWorkflows } from '../scripts/coderabbit-clone.mjs'
+import { DEFAULT_BRANCH_REF, triggeringWorkflows } from '../scripts/coderabbit-clone.mjs'
 import { commit, git, PR, REPO, roundFixtures, runCli, sandbox } from './helpers/rounds-sandbox.mjs'
 
 const BASE_TAG = 'refs/tags/dakar-eval/pr-7-base'
@@ -48,6 +48,30 @@ describe('tag', () => {
       `${REPO} ${BASE_TAG} ${box.base}: would create\n${REPO} ${HEAD_TAG} ${box.head}: would create\n`,
     )
     assert.deepEqual(result.requests, ['tags'])
+  })
+
+  test('a dry run keeps its documented contract: one read-only GitHub query, and only the clone cache changes', () => {
+    const box = sandbox()
+    recorded(box)
+    const tip = commit(box.source, 'NOTES.md', 'a commit pushed after the clone was cached\n')
+    const refs = () => git(box.clone, ['for-each-ref', '--format=%(refname) %(objectname)'])
+    const before = { refs: refs(), records: readdirSync(box.records), record: readFileSync(join(box.records, 'widget-pr-7.json'), 'utf8'), corpus: readFileSync(box.corpus, 'utf8') }
+
+    const result = runCli(box, roundFixtures(box), ['tag', '--dry-run', ...ROUND])
+
+    assert.equal(result.status, 0, result.stderr)
+    // GitHub: the round's existing tags are read; no mutation is sent.
+    assert.deepEqual(result.calls.map(({ kind, owner, name, prefix }) => ({ kind, owner, name, prefix })), [
+      { kind: 'tags', owner: 'example', name: 'widget', prefix: 'pr-7-' },
+    ])
+    assert.deepEqual(result.mutations, [])
+    // The clone cache: the remote's default branch is fetched into its own ref and nothing else moves.
+    assert.equal(git(box.clone, ['rev-parse', DEFAULT_BRANCH_REF]), tip)
+    assert.equal(refs(), `${before.refs}\n${DEFAULT_BRANCH_REF} ${tip}`.split('\n').toSorted().join('\n'))
+    // The harvester's own files are untouched.
+    assert.deepEqual(readdirSync(box.records), before.records)
+    assert.equal(readFileSync(join(box.records, 'widget-pr-7.json'), 'utf8'), before.record)
+    assert.equal(readFileSync(box.corpus, 'utf8'), before.corpus)
   })
 
   test('creates each missing tag at its own commit with one mutation', () => {

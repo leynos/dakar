@@ -5,9 +5,12 @@
  * branch that moved after the branch point), reading changed paths
  * NUL-delimited, listing the commits pushed after a head, telling a missing
  * commit from a failing repository, and keeping the network step separate:
- * only `fetchCommits` and `refreshDefaultBranch` reach the remote, so the
- * history questions must still answer when the remote is gone. GitHub is never
- * contacted.
+ * only the named fetch steps reach the remote, so the history questions must
+ * still answer when the remote is gone. A genuinely blob-filtered clone, made
+ * by `ensureClone` from a local remote that allows filters, proves that the
+ * blobs the diff and workflow questions read are fetched in explicit
+ * preparation steps and that the questions themselves never fetch. GitHub is
+ * never contacted.
  *
  * @module
  */
@@ -22,11 +25,15 @@ import {
   commitsAfter,
   DEFAULT_BRANCH_REF,
   describeDiff,
+  ensureClone,
   fetchCommits,
+  fetchDiffBlobs,
+  fetchWorkflowBlobs,
   hasCommit,
   refreshDefaultBranch,
+  triggeringWorkflows,
 } from '../scripts/coderabbit-clone.mjs'
-import { countFileKinds } from '../scripts/coderabbit-rounds.mjs'
+import { countFileKinds } from '../scripts/coderabbit-corpus.mjs'
 import { git } from '../scripts/git-process.mjs'
 import { commit } from './helpers/rounds-sandbox.mjs'
 
@@ -174,5 +181,86 @@ describe('the network steps', () => {
     assert.equal(ref, DEFAULT_BRANCH_REF)
     assert.equal(git(clone, ['rev-parse', ref]), tip)
     assert.notEqual(git(clone, ['rev-parse', 'HEAD']), tip)
+  })
+})
+
+describe('a blob-filtered clone', () => {
+  const WORKFLOW = 'on:\n  push:\n    tags: ["dakar-eval/*"]\njobs: {}\n'
+
+  /**
+   * A remote that serves filtered clones, and the blobless clone `ensureClone`
+   * makes of it, with commits on `main` that change two files and a workflow.
+   */
+  function bloblessClone() {
+    const source = initRepository()
+    const base = commit(source, 'README.md', 'one\n')
+    commit(source, '.github/workflows/ci.yml', WORKFLOW)
+    commit(source, 'src/lib.rs', 'fn main() {}\n')
+    const head = commit(source, 'README.md', 'one\ntwo\n')
+    const remotes = scratch('dakar-rounds-remotes-')
+    const remote = join(remotes, 'example', 'widget.git')
+    git(remotes, ['clone', '--quiet', '--bare', '--no-local', source, remote])
+    git(remote, ['config', 'uploadpack.allowFilter', 'true'])
+    git(remote, ['config', 'uploadpack.allowAnySHA1InWant', 'true'])
+    const work = scratch('dakar-rounds-work-')
+    const clone = ensureClone('example/widget', work, `file://${remotes}`)
+    return { clone, base, head, remote }
+  }
+
+  /** Point the clone at a remote that does not exist. */
+  function dropRemote(clone) {
+    git(clone, ['remote', 'set-url', 'origin', join(tmpdir(), 'dakar-no-such-remote')])
+  }
+
+  test('ensureClone makes a clone that holds commits but not file contents', () => {
+    const { clone, head } = bloblessClone()
+
+    assert.equal(git(clone, ['config', 'remote.origin.partialclonefilter']), 'blob:none')
+    assert.equal(hasCommit(clone, head), true)
+    assert.equal(git(clone, ['rev-list', '--objects', '--missing=print', '--filter=object:type=blob', head]).includes('?'), true)
+  })
+
+  test('describeDiff does not reach for the remote: unprepared it fails even though the remote is up', () => {
+    const { clone, base, head } = bloblessClone()
+
+    assert.throws(() => describeDiff(clone, base, head), /git diff .* failed/u)
+  })
+
+  test('fetchDiffBlobs prepares the blobs, after which describeDiff answers with the remote gone', () => {
+    const { clone, base, head } = bloblessClone()
+
+    fetchDiffBlobs(clone, base, head)
+    dropRemote(clone)
+
+    const diff = describeDiff(clone, base, head)
+    assert.deepEqual(diff.paths, ['.github/workflows/ci.yml', 'README.md', 'src/lib.rs'].toSorted())
+    assert.match(diff.shortstat, /3 files changed, 6 insertions/u)
+    assert.doesNotThrow(() => fetchDiffBlobs(clone, base, head))
+  })
+
+  test('triggeringWorkflows does not reach for the remote: unprepared it fails even though the remote is up', () => {
+    const { clone } = bloblessClone()
+    const tip = refreshDefaultBranch(clone)
+
+    assert.throws(() => triggeringWorkflows(clone, 'dakar-eval/pr-1-head', tip), /git show .* failed/u)
+  })
+
+  test('fetchWorkflowBlobs prepares the workflows, after which triggeringWorkflows answers with the remote gone', () => {
+    const { clone, head } = bloblessClone()
+    const tip = refreshDefaultBranch(clone)
+
+    fetchWorkflowBlobs(clone, [tip, head])
+    dropRemote(clone)
+
+    assert.deepEqual(triggeringWorkflows(clone, 'dakar-eval/pr-1-head', tip), [
+      '.github/workflows/ci.yml: push tags filter selects dakar-eval/pr-1-head',
+    ])
+  })
+
+  test('fetchDiffBlobs throws with the fetch diagnostic when the remote is unreachable', () => {
+    const { clone, base, head } = bloblessClone()
+    dropRemote(clone)
+
+    assert.throws(() => fetchDiffBlobs(clone, base, head), /git fetch --quiet failed/u)
   })
 })

@@ -8,13 +8,13 @@
  * @module
  */
 
-import { SIZE_TIERS } from './coderabbit-rounds.mjs'
+import { SIZE_TIERS } from './coderabbit-corpus.mjs'
 
 const TABLE_START = '<!-- rounds-table:start -->'
 const TABLE_END = '<!-- rounds-table:end -->'
 
 /**
- * @typedef {import('./coderabbit-rounds.mjs').PremergeCheck} PremergeCheck
+ * @typedef {import('./coderabbit-comments.mjs').PremergeCheck} PremergeCheck
  */
 
 /**

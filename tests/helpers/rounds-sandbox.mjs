@@ -4,11 +4,9 @@
  * A sandbox holds a local Git repository standing in for the source
  * repository, its blobless-style clone in the work directory, a records
  * directory, a corpus file, and a fake `gh` early on `PATH`. The fake answers
- * GraphQL requests from fixture data (a fixture given as an array answers
- * successive requests of its kind in turn, which is how pagination is
- * exercised) and logs every request, with the variables of each mutation and
- * tag query, so
- * tests can prove what was read and written. Nothing here contacts GitHub, and
+ * GraphQL requests from fixture data (a paginated fixture answers by the
+ * request's cursor, which is how pagination is exercised) and logs every
+ * request with its variables, so tests can prove what was read and written. Nothing here contacts GitHub, and
  * every Git process goes through the harvester's own sanitized helper.
  *
  * @module
@@ -36,13 +34,22 @@ export const PR = 7
 /** JSON `null`, for fixture fields GitHub reports as absent. */
 export const JSON_NULL = JSON.parse('null')
 
-/** A fake `gh` that answers `api graphql` from a fixture file and logs requests. */
+/**
+ * A fake `gh` that answers `api graphql` from a fixture file and logs requests.
+ *
+ * A fixture with a `pages` object answers a paginated connection: the page is
+ * chosen by the request's `after` cursor (the key `''` is the first page), a
+ * request whose cursor has no page fails, and so does a repeat of an earlier
+ * request for the same node and cursor, so a client that drops or reuses a
+ * cursor cannot pass.
+ */
 const FAKE_GH = `#!/usr/bin/env node
 const { appendFileSync, readFileSync } = require('node:fs')
 const args = process.argv.slice(2)
 const query = (args.find((arg) => arg.startsWith('query=')) ?? '').slice(6)
-const kinds = [['createRef', 'createRef'], ['search(', 'search'], ['userContentEdits', 'edits'],
-  ['refPrefix', 'tags'], ['PullRequestReview', 'comments'], ['pullRequest(number', 'round']]
+const kinds = [['createRef', 'createRef'], ['search(', 'search'], ['query ReviewPage', 'reviews'],
+  ['query DiscussionPage', 'discussion'], ['query CommitPage', 'commits'], ['query ForcePushPage', 'forcePushes'],
+  ['userContentEdits', 'edits'], ['refPrefix', 'tags'], ['PullRequestReview', 'comments'], ['pullRequest(number', 'round']]
 const kind = (kinds.find(([marker]) => query.includes(marker)) ?? [undefined, 'unknown'])[1]
 const variables = {}
 args.forEach((arg, index) => {
@@ -51,16 +58,21 @@ args.forEach((arg, index) => {
     variables[name] = value.join('=')
   }
 })
-const log = readFileSync(process.env.FAKE_GH_LOG, 'utf8').split('\\n').filter(Boolean)
-const seen = log.filter((line) => (line.startsWith('{') ? JSON.parse(line).kind : line) === kind).length
-appendFileSync(process.env.FAKE_GH_LOG, (kind === 'createRef' || kind === 'tags' ? JSON.stringify({ kind, ...variables }) : kind) + '\\n')
+const log = readFileSync(process.env.FAKE_GH_LOG, 'utf8').split('\\n').filter(Boolean).map((line) => JSON.parse(line))
 const fixtures = JSON.parse(readFileSync(process.env.FAKE_GH_FIXTURES, 'utf8'))
-const fixture = Array.isArray(fixtures[kind]) ? fixtures[kind][seen] : fixtures[kind]
-if (fixture === undefined) {
-  process.stderr.write('no fixture for ' + kind + ' request ' + seen + '\\n')
+const fixture = fixtures[kind]
+const fail = (message) => {
+  process.stderr.write(message + '\\n')
   process.exit(1)
 }
-process.stdout.write(JSON.stringify({ data: fixture }))
+const same = (entry) => entry.kind === kind && entry.id === variables.id && entry.after === variables.after
+const isPaged = fixture !== null && typeof fixture === 'object' && 'pages' in fixture
+if (isPaged && log.some(same)) fail('repeated ' + kind + ' request for ' + JSON.stringify(variables))
+appendFileSync(process.env.FAKE_GH_LOG, JSON.stringify({ kind, ...variables }) + '\\n')
+if (fixture === undefined) fail('no fixture for ' + kind + ' request')
+const answer = isPaged ? fixture.pages[variables.after ?? ''] : fixture
+if (answer === undefined) fail('no ' + kind + ' page for cursor ' + JSON.stringify(variables.after ?? ''))
+process.stdout.write(JSON.stringify({ data: answer }))
 `
 
 /** Commit one file in a fixture repository and return the commit. */
@@ -125,8 +137,9 @@ export function sandbox({ workflow, headWorkflow } = {}) {
  * @param {object} fixtures - fake `gh` answers by request kind.
  * @param {string[]} args - CLI arguments.
  * @param {Record<string, string>} [environment] - extra environment variables.
- * @returns {object} the process result, the request kinds in order, the
- *   variables of each `createRef` mutation, and those of each tag query.
+ * @returns {object} the process result, the request kinds in order, every
+ *   request with its variables (`calls`), the variables of each `createRef`
+ *   mutation, and those of each tag query.
  */
 export function runCli(box, fixtures, args, environment = {}) {
   const fixturePath = join(box.root, 'fixtures.json')
@@ -148,10 +161,11 @@ export function runCli(box, fixtures, args, environment = {}) {
     },
   )
   const lines = readFileSync(log, 'utf8').split('\n').filter(Boolean)
-  const entries = lines.map((line) => (line.startsWith('{') ? JSON.parse(line) : { kind: line }))
+  const entries = lines.map((line) => JSON.parse(line))
   return {
     ...result,
     requests: entries.map(({ kind }) => kind),
+    calls: entries,
     mutations: entries.filter(({ kind }) => kind === 'createRef').map(({ kind: _kind, ...variables }) => variables),
     tagQueries: entries.filter(({ kind }) => kind === 'tags').map(({ kind: _kind, ...variables }) => variables),
   }
@@ -165,7 +179,7 @@ export const TABLE = [
   '| Title check | ![Passed](https://x/pre-merge-checks-passed.svg) | Fine. |',
 ].join('\n')
 
-/** One top-level finding comment as GitHub returns it. */
+/** One top-level finding comment as GitHub returns it, produced by review 21. */
 export function findingNode(databaseId, body = '**Minor** · **Functional Correctness** · **Quick win**\n\n**Handle the empty case.**') {
   return {
     databaseId,
@@ -177,8 +191,57 @@ export function findingNode(databaseId, body = '**Minor** · **Functional Correc
     originalStartLine: JSON_NULL,
     body,
     replyTo: JSON_NULL,
+    pullRequestReview: { databaseId: 21 },
   }
 }
+
+/**
+ * One page of a connection, as GitHub returns it for a node query.
+ *
+ * @param {string} field - the connection's name, such as `reviews`.
+ * @param {object[]} nodes - the page's nodes.
+ * @param {string | null} [nextCursor] - the cursor of the following page, if any.
+ */
+export function connectionPage(field, nodes, nextCursor = JSON_NULL) {
+  return { node: { [field]: { pageInfo: { hasNextPage: nextCursor !== JSON_NULL, endCursor: nextCursor }, nodes } } }
+}
+
+/**
+ * A fixture the fake `gh` answers by the request's `after` cursor.
+ *
+ * @param {Record<string, object>} pages - the answers, keyed by cursor, with
+ *   `''` for the first page.
+ */
+export function paged(pages) {
+  return { pages }
+}
+
+/** A single-page fixture for a connection under a node. */
+function onePage(field, nodes) {
+  return paged({ '': connectionPage(field, nodes) })
+}
+
+/** A CodeRabbit review node, as GitHub returns it for the review queries. */
+export function reviewNode(databaseId, { login = 'coderabbitai', submittedAt = '2026-12-01T10:10:00Z', commit } = {}) {
+  return {
+    id: `PRR_${databaseId}`,
+    databaseId,
+    url: `https://github.com/example/widget/pull/7#pullrequestreview-${databaseId}`,
+    state: 'COMMENTED',
+    submittedAt,
+    author: { login },
+    commit: commit === undefined ? JSON_NULL : { oid: commit },
+    comments: { totalCount: 1 },
+  }
+}
+
+/** A discussion comment node. */
+export function discussionNode(id, login, body) {
+  return { id: `IC_${id}`, databaseId: id, url: `https://github.com/example/widget/pull/7#issuecomment-${id}`, author: { login }, body }
+}
+
+/** The body of CodeRabbit's summary comment. */
+export const SUMMARY_BODY = '<!-- This is an auto-generated comment: summarize by coderabbit.ai -->'
 
 /**
  * GraphQL fixtures for one round reviewed on `head`, later pushed to `later`.
@@ -190,7 +253,6 @@ export function findingNode(databaseId, body = '**Minor** · **Functional Correc
  */
 export function roundFixtures(box, { visibility = 'PUBLIC', mergedAt = '2026-12-02T09:00:00Z' } = {}) {
   const reply = { ...findingNode(32, 'Thanks, resolved.'), replyTo: { id: 'X' } }
-  const page = (nodes) => ({ node: { comments: { pageInfo: { hasNextPage: false, endCursor: JSON_NULL }, nodes } } })
   return {
     round: {
       repository: {
@@ -198,54 +260,26 @@ export function roundFixtures(box, { visibility = 'PUBLIC', mergedAt = '2026-12-
         isArchived: false,
         defaultBranchRef: { name: 'main' },
         pullRequest: {
+          id: 'PR_1',
           number: PR,
           url: 'https://github.com/example/widget/pull/7',
           title: 'Add a widget',
           baseRefName: 'main',
           mergedAt,
-          comments: {
-            nodes: [
-              {
-                id: 'IC_1',
-                databaseId: 11,
-                url: 'https://github.com/example/widget/pull/7#issuecomment-11',
-                author: { login: 'coderabbitai' },
-                body: '<!-- This is an auto-generated comment: summarize by coderabbit.ai -->',
-              },
-            ],
-          },
-          commits: { nodes: [{ commit: { oid: box.head } }, { commit: { oid: box.later } }] },
-          timelineItems: { nodes: [] },
-          reviews: {
-            nodes: [
-              {
-                id: 'PRR_21',
-                databaseId: 21,
-                url: 'https://github.com/example/widget/pull/7#pullrequestreview-21',
-                state: 'COMMENTED',
-                submittedAt: '2026-12-01T10:10:00Z',
-                author: { login: 'coderabbitai' },
-                commit: { oid: box.head },
-              },
-            ],
-          },
         },
       },
     },
-    comments: page([findingNode(31), reply]),
-    edits: {
-      node: {
-        userContentEdits: {
-          pageInfo: { hasNextPage: false, endCursor: JSON_NULL },
-          nodes: [
-            { editedAt: '2026-12-01T10:00:00Z', diff: `Reviewing files that changed between ${box.base} and ${box.head}.` },
-            { editedAt: '2026-12-01T10:05:00Z', diff: TABLE },
-            { editedAt: '2026-12-01T11:00:00Z', diff: `${TABLE}\n> - Latest commit, not reviewed: ${box.later}` },
-            { editedAt: '2026-12-01T11:05:00Z', diff: TABLE.replace('Fine.', 'Fine at the later push.') },
-          ],
-        },
-      },
-    },
+    reviews: onePage('reviews', [reviewNode(21, { commit: box.head })]),
+    discussion: onePage('comments', [discussionNode(11, 'coderabbitai', SUMMARY_BODY)]),
+    commits: onePage('commits', [{ commit: { oid: box.head } }, { commit: { oid: box.later } }]),
+    forcePushes: onePage('timelineItems', []),
+    comments: onePage('comments', [findingNode(31), reply]),
+    edits: onePage('userContentEdits', [
+      { editedAt: '2026-12-01T10:00:00Z', diff: `Reviewing files that changed between ${box.base} and ${box.head}.` },
+      { editedAt: '2026-12-01T10:05:00Z', diff: TABLE },
+      { editedAt: '2026-12-01T11:00:00Z', diff: `${TABLE}\n> - Latest commit, not reviewed: ${box.later}` },
+      { editedAt: '2026-12-01T11:05:00Z', diff: TABLE.replace('Fine.', 'Fine at the later push.') },
+    ]),
     tags: { repository: { id: 'R_1', refs: { nodes: [] } } },
     createRef: { createRef: { ref: { name: 'x' } } },
   }

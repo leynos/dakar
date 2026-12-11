@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, onTestFinished, test } from 'bun:test'
 
-import { findingNode, git, JSON_NULL, PR, REPO, roundFixtures, runCli, sandbox, TABLE } from './helpers/rounds-sandbox.mjs'
+import { connectionPage, git, JSON_NULL, paged, PR, REPO, roundFixtures, runCli, sandbox, TABLE } from './helpers/rounds-sandbox.mjs'
 
 const RECORD = 'widget-pr-7.json'
 
@@ -45,31 +45,16 @@ describe('record', () => {
     assert.ok(!result.requests.includes('createRef'))
   })
 
-  test('reads every page of the selected review\'s comments before excluding replies', () => {
-    const box = sandbox()
-    const fixtures = roundFixtures(box)
-    const reply = { ...findingNode(33, 'Resolved.'), replyTo: { id: 'X' } }
-    const pageOne = { pageInfo: { hasNextPage: true, endCursor: 'CURSOR_1' }, nodes: [findingNode(31)] }
-    const pageTwo = { pageInfo: { hasNextPage: false, endCursor: JSON_NULL }, nodes: [findingNode(32), reply] }
-    fixtures.comments = [{ node: { comments: pageOne } }, { node: { comments: pageTwo } }]
-
-    const result = runCli(box, fixtures, ['record', '--round', `${REPO}#${PR}`])
-
-    assert.equal(result.status, 0, result.stderr)
-    const record = JSON.parse(readFileSync(join(box.records, RECORD), 'utf8'))
-    assert.deepEqual(record.coderabbit.findings.map(({ id }) => id), [31, 32])
-    assert.equal(result.requests.filter((kind) => kind === 'comments').length, 2)
-  })
-
   test('treats a commit that only existed before a later force push as pushed after the head', () => {
     const box = sandbox()
     const fixtures = roundFixtures(box)
-    const pullRequest = fixtures.round.repository.pullRequest
-    pullRequest.commits = { nodes: [{ commit: { oid: box.head } }] }
-    pullRequest.timelineItems = {
-      nodes: [{ createdAt: '2026-12-01T12:00:00Z', beforeCommit: { oid: box.later }, afterCommit: { oid: box.head } }],
-    }
-    fixtures.edits.node.userContentEdits.nodes[2].diff = `${TABLE}\n> - Checked commit ${box.mid}`
+    fixtures.commits = paged({ '': connectionPage('commits', [{ commit: { oid: box.head } }]) })
+    fixtures.forcePushes = paged({
+      '': connectionPage('timelineItems', [
+        { createdAt: '2026-12-01T12:00:00Z', beforeCommit: { oid: box.later }, afterCommit: { oid: box.head } },
+      ]),
+    })
+    fixtures.edits.pages[''].node.userContentEdits.nodes[2].diff = `${TABLE}\n> - Checked commit ${box.mid}`
 
     const result = runCli(box, fixtures, ['record', '--round', `${REPO}#${PR}`])
 
@@ -114,7 +99,7 @@ describe('record', () => {
 
     assert.notEqual(result.status, 0)
     assert.match(result.stderr, /example\/widget#7 is not merged/u)
-    assert.ok(!result.requests.includes('edits'))
+    assert.deepEqual(result.requests, ['round'])
     assert.ok(!existsSync(join(box.records, RECORD)))
     assert.equal(readFileSync(box.corpus, 'utf8'), '[]\n')
   })
@@ -171,6 +156,7 @@ describe('record', () => {
 describe('candidates', () => {
   /** A search result for one pull request. */
   const result = (number, visibility) => ({
+    id: `PR_${number}`,
     number,
     url: `https://github.com/example/widget/pull/${number}`,
     title: `PR ${number}`,
@@ -179,6 +165,7 @@ describe('candidates', () => {
     baseRefName: 'main',
     repository: { nameWithOwner: REPO, isArchived: false, visibility, defaultBranchRef: { name: 'main' } },
     reviews: {
+      pageInfo: { hasNextPage: false, endCursor: JSON_NULL },
       nodes: [
         {
           databaseId: 1,
@@ -215,21 +202,6 @@ describe('candidates', () => {
 
     assert.equal(run.status, 0, run.stderr)
     assert.deepEqual(JSON.parse(run.stdout), expected)
-  })
-
-  test('follows the search cursor and prints the qualifying candidates of every page', () => {
-    const box = sandbox()
-    const pageOne = { search: { pageInfo: { hasNextPage: true, endCursor: 'CURSOR_1' }, nodes: [result(7, 'PUBLIC')] } }
-    const pageTwo = { search: { pageInfo: { hasNextPage: false, endCursor: JSON_NULL }, nodes: [result(9, 'PUBLIC')] } }
-
-    const run = runCli(box, { search: [pageOne, pageTwo] }, ['candidates', '--search', 'org:example is:pr is:merged'])
-
-    assert.equal(run.status, 0, run.stderr)
-    assert.deepEqual(
-      JSON.parse(run.stdout).map(({ round }) => round),
-      [`${REPO}#7`, `${REPO}#9`],
-    )
-    assert.deepEqual(run.requests, ['search', 'search'])
   })
 
   test('writes the candidates to --out instead of standard output', () => {

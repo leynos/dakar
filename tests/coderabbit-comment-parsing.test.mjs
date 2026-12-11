@@ -14,13 +14,8 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'bun:test'
 import fc from 'fast-check'
 
-import {
-  namesCommit,
-  parseFindingHeader,
-  parsePremergeChecks,
-  reviewRange,
-  roundRevision,
-} from '../scripts/coderabbit-rounds.mjs'
+import { parseFindingHeader, parsePremergeChecks } from '../scripts/coderabbit-comments.mjs'
+import { namesCommit, reviewRange, roundRevision } from '../scripts/coderabbit-round-record.mjs'
 import { BASE, HEAD, JSON_NULL, NEXT_HEAD, startMarker, tableRevision } from './helpers/coderabbit-fixtures.mjs'
 
 describe('roundRevision', () => {

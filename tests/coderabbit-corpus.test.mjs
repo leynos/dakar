@@ -5,7 +5,7 @@
  * These cases read the files under `evals/coderabbit-rounds/` and assert
  * file-level consistency: every record has exactly one corpus entry and the
  * reverse, no recorded explanation comes from a revision that names a later
- * commit, every record has its checks and review-anchored findings, and the
+ * commit, every record has its checks and findings that name their review, and the
  * README table is what the records render to. The parsing rules have their own
  * tests, which read no committed files.
  *
@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, test } from 'bun:test'
 
-import { corpusEntryFor } from '../scripts/coderabbit-rounds.mjs'
+import { corpusEntryFor } from '../scripts/coderabbit-corpus.mjs'
 import { renderRoundsTable } from '../scripts/rounds-table.mjs'
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..')
@@ -49,7 +49,7 @@ describe('committed corpus', () => {
     }
   })
 
-  test('every record has a pre-merge table and only findings anchored to its review', () => {
+  test('every record has a pre-merge table, a review on its head, and consistent file counts', () => {
     for (const { file, record } of records) {
       assert.ok(record.coderabbit.premergeChecks.length > 0, file)
       assert.equal(record.coderabbit.review.commit, record.round.head, file)

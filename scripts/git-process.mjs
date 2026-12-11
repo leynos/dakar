@@ -79,18 +79,26 @@ function describe(args) {
  */
 
 /**
+ * @typedef {object} GitOptions How a Git process runs.
+ * @property {boolean} [offline] When true, a partial clone may not fetch a
+ *   missing object from its remote (`GIT_NO_LAZY_FETCH`), so Git fails instead
+ *   of contacting the network.
+ */
+
+/**
  * Run Git and return its exit status and output, whatever the status.
  *
  * @param {string} cwd - the repository directory.
  * @param {string[]} args - Git arguments.
+ * @param {GitOptions} [options] - how to run Git.
  * @returns {GitResult} the result.
  * @throws {Error} when Git could not be started.
  */
-export function spawnGit(cwd, args) {
+export function spawnGit(cwd, args, options = {}) {
   const result = spawnSync('git', args, {
     cwd,
     encoding: 'utf8',
-    env: gitEnvironment(),
+    env: options.offline ? { ...gitEnvironment(), GIT_NO_LAZY_FETCH: '1' } : gitEnvironment(),
     maxBuffer: 256 * 1024 * 1024,
   })
   if (result.error) {
@@ -115,11 +123,12 @@ export function gitFailure(args, result) {
  *
  * @param {string} cwd - the repository directory.
  * @param {string[]} args - Git arguments.
+ * @param {GitOptions} [options] - how to run Git.
  * @returns {string} untrimmed standard output.
  * @throws {Error} when Git fails to start or exits non-zero.
  */
-export function gitRaw(cwd, args) {
-  const result = spawnGit(cwd, args)
+export function gitRaw(cwd, args, options) {
+  const result = spawnGit(cwd, args, options)
   if (result.status !== 0) {
     throw gitFailure(args, result)
   }
@@ -131,11 +140,12 @@ export function gitRaw(cwd, args) {
  *
  * @param {string} cwd - the repository directory.
  * @param {string[]} args - Git arguments.
+ * @param {GitOptions} [options] - how to run Git.
  * @returns {string} trimmed standard output.
  * @throws {Error} when Git fails to start or exits non-zero.
  */
-export function git(cwd, args) {
-  return gitRaw(cwd, args).trim()
+export function git(cwd, args, options) {
+  return gitRaw(cwd, args, options).trim()
 }
 
 /**
@@ -143,12 +153,13 @@ export function git(cwd, args) {
  *
  * @param {string} cwd - the repository directory.
  * @param {string[]} args - Git arguments.
+ * @param {GitOptions} [options] - how to run Git.
  * @returns {boolean} whether Git answered yes.
  * @throws {Error} when Git fails to start or exits with any other status, so
  *   a broken repository is never read as a "no".
  */
-export function gitAnswers(cwd, args) {
-  const result = spawnGit(cwd, args)
+export function gitAnswers(cwd, args, options) {
+  const result = spawnGit(cwd, args, options)
   if (result.status === 0 || result.status === 1) {
     return result.status === 0
   }
