@@ -235,11 +235,31 @@ Results that need no model judgement are labelled by rule, with
 All task 1 cards from both sources and all rounds are interleaved in one seeded
 random order; the seed is recorded. The queue is formed only after the cards of
 both sources have been collected, so a judge cannot infer the source from where
-a card falls in the batch. A Dakar run set collected after the CodeRabbit
-labels exist is queued with sentinels from both sources (§6.4), so no batch
-holds one source alone. Task 2 items are shuffled within each round (round
+a card falls in the batch. Task 2 items are shuffled within each round (round
 context stays cached, §8.2) and rounds are shuffled. The same order is given to
 human labellers, so fatigue does not fall on one source or one round.
+
+Source balance applies to the task 1 batches of any run set collected after the
+CodeRabbit labels exist, because its new cards cannot be interleaved with
+labels that already exist. Sentinels from both sources (§6.4) do not balance a
+batch on their own: a batch of about 90 new Dakar cards and ten sentinels is
+about 95% Dakar, and the human labellers see the same queue. The rules are:
+
+- No batch may hold more than 60% of its cards from one source. Sentinels count
+  towards that share and are drawn from both sources.
+- Where the new Dakar cards exceed that share, the orchestrator adds filler
+  cards: previously labelled CodeRabbit findings that are not gold items,
+  re-presented under fresh card identifiers. At a 60% limit, a run set needs at
+  least two fillers for every three new Dakar cards. Fillers are judged like
+  any other card, and their stored labels do not change. Their judge outputs
+  are kept as drift records and never become labels.
+- Batching follows the label cache (§8.2). Only cards that will be sent to a
+  judge are batched, so a card with a cache hit neither counts towards a batch
+  nor needs a filler. Fillers bypass the cache, because a cache hit would not
+  reach the judge and the batch would be imbalanced in what the judge sees.
+- A re-run that repeats the same Dakar findings on the same commits sends no
+  new cards and needs no fillers. A re-run with some new findings balances only
+  the batches it creates. Filler cost is recorded as task 1 judge cost (§8.2).
 
 ## 4. Protocol
 
@@ -720,18 +740,22 @@ Field rules:
 - **Anchor distance**: the smallest number of lines separating the two
   findings' cited ranges, zero when they overlap. Each pair records it as
   `anchorDistance`.
-- **Strict recall** (RFC 0001 "Strict recall"): reference findings with a
-  `same_issue` match to an accepted Dakar finding in the same file at an anchor
-  distance of five lines or fewer, divided by the reference set.
-- **Semantic recall**: reference findings with a `same_issue` match to an
-  accepted Dakar finding in any file, divided by the reference set.
-- **Lenient recall**: semantic recall, also counting `related` matches. Strict
-  recall is never higher than semantic recall, and semantic recall is never
-  higher than lenient recall.
+- **Strict recall** (RFC 0001 "Strict recall"): reference findings assigned to
+  an accepted Dakar finding in the strict matching, divided by the reference
+  set. The strict matching reads only `same_issue` pairs in the same file at an
+  anchor distance of five lines or fewer.
+- **Semantic recall**: reference findings assigned to an accepted Dakar finding
+  in the semantic matching, divided by the reference set. The semantic matching
+  reads `same_issue` pairs in any file.
+- **Lenient recall**: reference findings assigned to an accepted Dakar finding
+  in the lenient matching, divided by the reference set. The lenient matching
+  reads `same_issue` and `related` pairs in any file. The three matchings are
+  nested, so strict recall is never higher than semantic recall, and semantic
+  recall is never higher than lenient recall.
 - **Precision** (RFC 0001 "Precision"): accepted Dakar findings labelled `valid`
   or `partially_valid`, divided by accepted Dakar findings with a non-abstained
   label, including findings CodeRabbit did not report. Abstentions are reported
-  beside it.
+  beside it. Precision reads task 1 labels only, and no pair matching.
 - **Per-check reference agreement**: each arm's per-check outcome against
   `referenceVerdict`, on every check result that has a reference verdict. For
   Dakar this includes the 70 stale results that §3.3 scores against a reference
@@ -747,12 +771,26 @@ Field rules:
 - **Anchor-rule agreement**: agreement between RFC 0001's five-line anchor rule
   and the task 3 label, reported to show what the deterministic rule misses.
 
-Assignment from pair labels to matches: a one-to-one bipartite matching per
-round, optimized in this order: (1) the number of `same_issue` assignments,
-maximized; (2) the number of `related` assignments, maximized; (3) the total
-anchor distance, minimized. Pairs labelled `different` or `cannot_determine`
-are never assigned. Many-to-one cases (one Dakar finding covering two
-CodeRabbit findings) are reported alongside the one-to-one figures.
+Assignment from pair labels to matches: each recall metric reads its own
+one-to-one bipartite matching per round, built over the pairs listed below.
+Each matching maximizes its number of assignments. Among matchings of the same
+size, the total anchor distance is minimized, so the stored assignments are
+reproducible.
+
+- Strict: pairs labelled `same_issue`, in the same file, at an anchor distance
+  of five lines or fewer.
+- Semantic: pairs labelled `same_issue`, in any file.
+- Lenient: pairs labelled `same_issue` or `related`, in any file.
+
+The matchings are separate because one matching that maximizes `related`
+assignments can give a reference finding's only strict match to a different
+reference finding's `related` pair, which lowers strict recall. For example,
+reference A has a strict match to Dakar X and a `same_issue` pair to Dakar Y
+more than five lines away, and reference B has a `related` pair to X. The
+`related`-maximizing matching may assign A to Y and B to X. The strict matching
+assigns A to X. Pairs labelled `different` or `cannot_determine` are never
+assigned. Many-to-one cases (one Dakar finding covering two CodeRabbit
+findings) are reported alongside the one-to-one figures.
 
 ## 8. Cost and operational notes
 
