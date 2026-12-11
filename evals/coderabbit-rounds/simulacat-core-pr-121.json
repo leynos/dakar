@@ -41,9 +41,9 @@
         "startLine": 101,
         "line": 102,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Validate OAuth query values instead of asserting string types"
       },
       {
         "id": 4316557998,
@@ -52,9 +52,9 @@
         "startLine": 131,
         "line": 134,
         "severity": "major",
-        "category": null,
-        "effort": null,
-        "title": "🗄️ Data Integrity & Integration** | **🟠 Major** | **⚡ Quick win"
+        "category": "Data Integrity & Integration",
+        "effort": "Quick win",
+        "title": "Use the stored `node_id` and derive it only as a fallback"
       },
       {
         "id": 4316558023,
@@ -63,9 +63,9 @@
         "startLine": null,
         "line": 395,
         "severity": "major",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟠 Major** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Restore caller precedence for selector extensions"
       },
       {
         "id": 4316558026,
@@ -74,9 +74,9 @@
         "startLine": 39,
         "line": 41,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🩺 Stability & Availability** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Reject invalid observations before indexing metric keys"
       },
       {
         "id": 4316558037,
@@ -85,9 +85,9 @@
         "startLine": 41,
         "line": 48,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Accept nullable repository results in the GraphQL response schema"
       },
       {
         "id": 4316558062,
@@ -96,9 +96,9 @@
         "startLine": 106,
         "line": 107,
         "severity": "trivial",
-        "category": null,
-        "effort": null,
-        "title": "📐 Maintainability & Code Quality** | **🔵 Trivial** | **⚡ Quick win"
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Retain the one-argument arity check"
       },
       {
         "id": 4316558070,
@@ -107,9 +107,9 @@
         "startLine": 29,
         "line": 37,
         "severity": "trivial",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🔵 Trivial** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Assert fallback selection and the invalid-host observation for `null`"
       },
       {
         "id": 4316558075,
@@ -118,9 +118,9 @@
         "startLine": 307,
         "line": 312,
         "severity": "trivial",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🔵 Trivial** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Preserve the original `process.kill` failure when the thrown value is not an `Error`"
       },
       {
         "id": 4316558090,
@@ -129,9 +129,9 @@
         "startLine": null,
         "line": 90,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🩺 Stability & Availability** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Normalize non-Error rejections before recording cleanup failures"
       }
     ],
     "summaryComment": {
@@ -139,8 +139,8 @@
       "url": "https://github.com/leynos/simulacat-core/pull/121#issuecomment-6269301446",
       "roundStartedAt": "2026-10-19T16:44:24Z",
       "nextRoundStartedAt": "2026-10-19T18:34:18Z",
-      "supersededAt": "2026-10-20T10:39:50Z",
-      "revisionEditedAt": "2026-10-19T18:08:16Z"
+      "supersededAt": "2026-10-19T17:44:05Z",
+      "revisionEditedAt": "2026-10-19T17:01:47Z"
     },
     "premergeChecks": [
       {

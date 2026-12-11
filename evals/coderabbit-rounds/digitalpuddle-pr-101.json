@@ -41,9 +41,9 @@
         "startLine": 80,
         "line": 81,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Preserve the valid fields of a malformed advisory"
       },
       {
         "id": 4327046553,
@@ -52,9 +52,9 @@
         "startLine": 44,
         "line": 71,
         "severity": "major",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟠 Major** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Restore the `Query.organizations` resolver"
       },
       {
         "id": 4327046563,
@@ -63,9 +63,9 @@
         "startLine": null,
         "line": 150,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🩺 Stability & Availability** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Remove explicit `undefined` fields before validating membership responses"
       },
       {
         "id": 4327046572,
@@ -74,9 +74,9 @@
         "startLine": null,
         "line": 88,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🚀 Performance & Scalability** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Performance & Scalability",
+        "effort": "Quick win",
+        "title": "Replace recursive schema parsing with shape checks"
       },
       {
         "id": 4327046589,
@@ -85,9 +85,9 @@
         "startLine": 99,
         "line": 103,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🩺 Stability & Availability** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Parse only the installation ID source that wins precedence"
       },
       {
         "id": 4327046625,
@@ -96,9 +96,9 @@
         "startLine": null,
         "line": 27,
         "severity": "major",
-        "category": null,
-        "effort": null,
-        "title": "📐 Maintainability & Code Quality** | **🟠 Major** | **⚡ Quick win"
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Restore the `InitialState` type alias"
       },
       {
         "id": 4327046646,
@@ -107,9 +107,9 @@
         "startLine": null,
         "line": 275,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "📐 Maintainability & Code Quality** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Give captured-line assertions failure messages"
       },
       {
         "id": 4327046660,
@@ -118,9 +118,9 @@
         "startLine": 191,
         "line": 207,
         "severity": "trivial",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🔵 Trivial** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Add a regression test for malformed titles"
       },
       {
         "id": 4327046669,
@@ -129,9 +129,9 @@
         "startLine": null,
         "line": 44,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Match complete port numbers only"
       }
     ],
     "summaryComment": {

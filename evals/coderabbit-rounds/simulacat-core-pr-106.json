@@ -41,9 +41,9 @@
         "startLine": null,
         "line": 109,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🗄️ Data Integrity & Integration** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Data Integrity & Integration",
+        "effort": "Quick win",
+        "title": "Resolve the incompatible `@graphql-tools/utils` ranges"
       },
       {
         "id": 4236563442,
@@ -52,9 +52,9 @@
         "startLine": 133,
         "line": 155,
         "severity": "trivial",
-        "category": null,
-        "effort": null,
-        "title": "📐 Maintainability & Code Quality** | **🔵 Trivial** | **💤 Low value"
+        "category": "Maintainability & Code Quality",
+        "effort": "Low value",
+        "title": "Flag duplicate `advisory` values as well as duplicate `id` values"
       }
     ],
     "summaryComment": {

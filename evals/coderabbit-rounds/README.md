@@ -43,11 +43,12 @@ revision that names a commit pushed after the round's head. When CodeRabbit
 pauses or rate-limits a review, it notes the "latest commit, not reviewed" and
 reassesses the pre-merge checks on the new push without writing a start marker,
 so a later table can describe code the round's head does not contain. 41 rounds
-were cut short this way. A commit counts as pushed later when it is one of the
-pull request's commits, or the head of a force push made after the review, and
-is not an ancestor of the round's head. Each record keeps the revision's edit
-time and the round's start, superseded and next-start times, so the choice can
-be checked against the edit history.
+were cut short this way. A commit counts as pushed later when it is reachable
+from one of the pull request's commits, or from either end of a force push made
+after the review (the replaced tip may hold commits the rewritten branch no
+longer contains), and is not an ancestor of the round's head. Each record keeps
+the revision's edit time and the round's start, superseded and next-start
+times, so the choice can be checked against the edit history.
 
 The table cells truncate their text, so each explanation and resolution is
 taken from the check's "Full details" section in the same revision. Some
@@ -56,11 +57,15 @@ the check's `explanationSource` is `table` rather than `details`.
 
 ## Harvesting rounds
 
-`scripts/coderabbit-rounds-cli.mjs` records rounds, and
-`scripts/coderabbit-rounds.mjs` holds the parsing and selection rules it
-applies. It talks to GitHub through `gh api graphql` with the caller's normal
-`gh` login, and verifies commits in blobless bare clones kept under the system
-temporary directory unless `--work` names another. `--records-dir` and
+`scripts/coderabbit-rounds-cli.mjs` records rounds. The rules it applies live in
+`scripts/coderabbit-rounds.mjs` (parsing and selection),
+`scripts/tag-policy.mjs` (tag names and workflow triggers) and
+`scripts/rounds-table.mjs` (the table below); its GitHub and Git adapters are
+`scripts/coderabbit-github.mjs` and `scripts/coderabbit-clone.mjs`. It talks to
+GitHub through `gh api graphql` with the caller's normal `gh` login, and
+verifies commits in blobless bare clones kept under the system temporary
+directory unless `--work` names another. Every Git process runs without the
+caller's `GIT_DIR`, `GIT_WORK_TREE` and similar variables. `--records-dir` and
 `--corpus` write somewhere other than this directory and
 `scripts/live-corpus.json`, which is useful for a trial harvest. A failed `gh`
 or `git` command stops the run with the command's error.
@@ -84,10 +89,15 @@ node scripts/coderabbit-rounds-cli.mjs table
 ```
 
 Recording is repeatable: a rerun rewrites the record and replaces the corpus
-entry, and refuses to overwrite an entry pinned under another tier. `tag`
-refuses when a tag exists at a different commit, or when a workflow on the
-default branch would run for a `dakar-eval/` tag, either through a `create`
-trigger or a `push` trigger whose filters select the tag. Selection is a
+entry, and refuses to overwrite an entry pinned under another tier. `record`
+accepts only merged pull requests, and refuses a record file that already
+belongs to a different repository with the same name and number. `tag` refuses
+when a tag exists at a different commit, or when a workflow would run for either
+`dakar-eval/` tag, through a `create` trigger or a `push` trigger whose
+filters select the tag. It reads the workflows on the remote's current default
+branch, fetched afresh on every run, and those at each tag's target commit, and
+it checks both tags before creating either. If the default branch cannot be
+fetched, it refuses rather than trusting the cached clone. Selection is a
 judgement the script leaves to its caller.
 
 ## Selection
@@ -204,7 +214,7 @@ American English.
 | `leynos/concordat#440`                       | medium | python     | 19    | 9        | 4 (none)                                 | `1ac038a7` |
 | `leynos/create-labels#187`                   | medium | docs       | 6     | 0        | 14 (2 failed)                            | `508a3ed4` |
 | `leynos/ddlint#453`                          | medium | rust       | 6     | 1        | 14 (10 inconclusive)                     | `c71c1703` |
-| `leynos/df12-www#199`                        | medium | python     | 8     | 0        | 14 (1 failed)                            | `8cf4b800` |
+| `leynos/df12-www#199`                        | medium | python     | 8     | 0        | 14 (2 failed, 2 warning)                 | `8cf4b800` |
 | `leynos/diesel-cte-ext#236`                  | medium | docs       | 6     | 0        | 14 (2 failed)                            | `7f436ce8` |
 | `leynos/digitalpuddle#84`                    | medium | javascript | 9     | 6        | 15 (3 failed, 3 warning)                 | `83713b08` |
 | `leynos/fingermouse#200`                     | medium | docs       | 6     | 0        | 14 (2 failed)                            | `2e2f06b4` |

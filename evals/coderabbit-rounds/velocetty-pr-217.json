@@ -41,9 +41,9 @@
         "startLine": 543,
         "line": 547,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🩺 Stability & Availability** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Guard `contains` with the wrapper document’s `Node` constructor"
       },
       {
         "id": 4338568175,
@@ -52,9 +52,9 @@
         "startLine": 576,
         "line": 610,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Fall back to text when the file-list read fails"
       },
       {
         "id": 4338568194,
@@ -63,9 +63,9 @@
         "startLine": null,
         "line": 565,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🩺 Stability & Availability** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Handle rejections from the fire-and-forget `clipboard.writeText` calls"
       },
       {
         "id": 4338568204,
@@ -74,9 +74,9 @@
         "startLine": 21,
         "line": 22,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Replace POSIX-only quoting on `win32`"
       }
     ],
     "summaryComment": {

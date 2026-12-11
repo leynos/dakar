@@ -40,9 +40,9 @@
         "startLine": 49,
         "line": 50,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "State the first failing date correctly"
       },
       {
         "id": 4227297592,
@@ -51,9 +51,9 @@
         "startLine": 71,
         "line": 73,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject impossible expiry dates"
       },
       {
         "id": 4227297598,
@@ -62,9 +62,9 @@
         "startLine": 143,
         "line": 145,
         "severity": "minor",
-        "category": null,
-        "effort": null,
-        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win"
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Check every ledger entry for expiry"
       },
       {
         "id": 4227297604,
@@ -73,9 +73,9 @@
         "startLine": null,
         "line": 7,
         "severity": "major",
-        "category": null,
-        "effort": null,
-        "title": "🔒 Security & Privacy** | **🟠 Major** | **⚡ Quick win"
+        "category": "Security & Privacy",
+        "effort": "Quick win",
+        "title": "Correct the development-only exposure claim"
       },
       {
         "id": 4227297612,
@@ -84,9 +84,9 @@
         "startLine": 135,
         "line": 141,
         "severity": "major",
-        "category": null,
-        "effort": null,
-        "title": "🔒 Security & Privacy** | **🟠 Major** | **⚡ Quick win"
+        "category": "Security & Privacy",
+        "effort": "Quick win",
+        "title": "Reject malformed advisory entries instead of dropping them"
       },
       {
         "id": 4227297617,
@@ -95,9 +95,9 @@
         "startLine": null,
         "line": 10,
         "severity": "major",
-        "category": null,
-        "effort": null,
-        "title": "📐 Maintainability & Code Quality** | **🟠 Major** | **⚡ Quick win"
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Use the required Node test runner"
       }
     ],
     "summaryComment": {
