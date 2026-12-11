@@ -37,6 +37,7 @@
       {
         "id": 4834021472,
         "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021472",
+        "reviewId": 6231946567,
         "path": "docs/localization-glossary.md",
         "startLine": 48,
         "line": 50,
@@ -48,6 +49,7 @@
       {
         "id": 4834021484,
         "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021484",
+        "reviewId": 6231946567,
         "path": "docs/translators-guide.md",
         "startLine": 234,
         "line": 238,
@@ -59,6 +61,7 @@
       {
         "id": 4834021526,
         "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021526",
+        "reviewId": 6231946567,
         "path": "src/i18n/catalog/locales/de.rs",
         "startLine": null,
         "line": 20,
@@ -70,6 +73,7 @@
       {
         "id": 4834021534,
         "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021534",
+        "reviewId": 6231946567,
         "path": "src/i18n/catalog/locales/ru.rs",
         "startLine": null,
         "line": 19,
@@ -81,6 +85,7 @@
       {
         "id": 4834021541,
         "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021541",
+        "reviewId": 6231946567,
         "path": "src/i18n/catalog/locales/sv.rs",
         "startLine": null,
         "line": 39,
@@ -92,6 +97,7 @@
       {
         "id": 4834021548,
         "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021548",
+        "reviewId": 6231946567,
         "path": "src/i18n/catalog/locales/tests.rs",
         "startLine": null,
         "line": 30,
@@ -103,6 +109,7 @@
       {
         "id": 4834021563,
         "url": "https://github.com/leynos/gauss/pull/338#discussion_r4834021563",
+        "reviewId": 6231946567,
         "path": "typos.local.toml",
         "startLine": null,
         "line": 23,

@@ -37,6 +37,7 @@
       {
         "id": 4236563439,
         "url": "https://github.com/leynos/simulacat-core/pull/106#discussion_r4236563439",
+        "reviewId": 5477791476,
         "path": "package.json",
         "startLine": null,
         "line": 109,
@@ -48,9 +49,10 @@
       {
         "id": 4236563442,
         "url": "https://github.com/leynos/simulacat-core/pull/106#discussion_r4236563442",
+        "reviewId": 5477791476,
         "path": "scripts/run-audit.mjs",
-        "startLine": 133,
-        "line": 155,
+        "startLine": 132,
+        "line": 142,
         "severity": "trivial",
         "category": "Maintainability & Code Quality",
         "effort": "Low value",

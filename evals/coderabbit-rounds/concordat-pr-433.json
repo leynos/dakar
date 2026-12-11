@@ -36,6 +36,7 @@
       {
         "id": 4724169886,
         "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169886",
+        "reviewId": 6094022592,
         "path": "concordat/rules/lint_coverage_gate.py",
         "startLine": 172,
         "line": 173,
@@ -47,6 +48,7 @@
       {
         "id": 4724169893,
         "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169893",
+        "reviewId": 6094022592,
         "path": "concordat/rules/lint_coverage_surfaces.py",
         "startLine": null,
         "line": 87,
@@ -58,6 +60,7 @@
       {
         "id": 4724169897,
         "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169897",
+        "reviewId": 6094022592,
         "path": "platform-standards/canon/lint-rules/gate-lint-coverage/policy/gate_lint_coverage.rego",
         "startLine": 274,
         "line": 276,
@@ -69,9 +72,10 @@
       {
         "id": 4724169904,
         "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169904",
+        "reviewId": 6094022592,
         "path": "platform-standards/canon/lint-rules/gate-lint-coverage/policy/gate_lint_coverage.rego",
-        "startLine": 352,
-        "line": 357,
+        "startLine": 280,
+        "line": 284,
         "severity": "major",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -80,9 +84,10 @@
       {
         "id": 4724169910,
         "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169910",
+        "reviewId": 6094022592,
         "path": "platform-standards/canon/lint-rules/gate-lint-coverage/policy/gate_lint_coverage.rego",
         "startLine": null,
-        "line": 402,
+        "line": 328,
         "severity": "major",
         "category": "Functional Correctness",
         "effort": "Quick win",

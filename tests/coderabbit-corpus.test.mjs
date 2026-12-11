@@ -57,6 +57,14 @@ describe('committed corpus', () => {
     }
   })
 
+  test('every finding names the review that produced it: the one the record selected', () => {
+    for (const { file, record } of records) {
+      for (const finding of record.coderabbit.findings) {
+        assert.equal(finding.reviewId, record.coderabbit.review.id, `${file} ${finding.id}`)
+      }
+    }
+  })
+
   test('every finding records a severity and a title that is not a metadata banner', () => {
     for (const { file, record } of records) {
       for (const finding of record.coderabbit.findings) {

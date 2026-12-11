@@ -37,6 +37,7 @@
       {
         "id": 4327046536,
         "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046536",
+        "reviewId": 5587694734,
         "path": "scripts/run-audit.mjs",
         "startLine": 80,
         "line": 81,
@@ -48,9 +49,10 @@
       {
         "id": 4327046553,
         "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046553",
+        "reviewId": 5587694734,
         "path": "src/graphql/resolvers.ts",
-        "startLine": 44,
-        "line": 71,
+        "startLine": 22,
+        "line": 42,
         "severity": "major",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -59,9 +61,10 @@
       {
         "id": 4327046563,
         "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046563",
+        "reviewId": 5587694734,
         "path": "src/handlers/user.ts",
         "startLine": null,
-        "line": 150,
+        "line": 130,
         "severity": "minor",
         "category": "Stability & Availability",
         "effort": "Quick win",
@@ -70,6 +73,7 @@
       {
         "id": 4327046572,
         "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046572",
+        "reviewId": 5587694734,
         "path": "src/openapi/artifact.ts",
         "startLine": null,
         "line": 88,
@@ -81,6 +85,7 @@
       {
         "id": 4327046589,
         "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046589",
+        "reviewId": 5587694734,
         "path": "src/rest/index.ts",
         "startLine": 99,
         "line": 103,
@@ -92,6 +97,7 @@
       {
         "id": 4327046625,
         "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046625",
+        "reviewId": 5587694734,
         "path": "src/simulation.ts",
         "startLine": null,
         "line": 27,
@@ -103,6 +109,7 @@
       {
         "id": 4327046646,
         "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046646",
+        "reviewId": 5587694734,
         "path": "tests/logging.test.ts",
         "startLine": null,
         "line": 275,
@@ -114,9 +121,10 @@
       {
         "id": 4327046660,
         "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046660",
+        "reviewId": 5587694734,
         "path": "tests/run-audit.test.mjs",
-        "startLine": 191,
-        "line": 207,
+        "startLine": 185,
+        "line": 201,
         "severity": "trivial",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -125,6 +133,7 @@
       {
         "id": 4327046669,
         "url": "https://github.com/leynos/digitalpuddle/pull/101#discussion_r4327046669",
+        "reviewId": 5587694734,
         "path": "tests/support/startup-output.ts",
         "startLine": null,
         "line": 44,

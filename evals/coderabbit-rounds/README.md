@@ -58,17 +58,26 @@ the check's `explanationSource` is `table` rather than `details`.
 ## Harvesting rounds
 
 `scripts/coderabbit-rounds-cli.mjs` records rounds. The rules it applies live in
-`scripts/coderabbit-rounds.mjs` (parsing and selection),
-`scripts/tag-policy.mjs` (tag names and workflow triggers) and
-`scripts/rounds-table.mjs` (the table below); its GitHub and Git adapters are
-`scripts/coderabbit-github.mjs` and `scripts/coderabbit-clone.mjs`. It talks to
-GitHub through `gh api graphql` with the caller's normal `gh` login, and
-verifies commits in blobless bare clones kept under the system temporary
-directory unless `--work` names another. Every Git process runs without the
-caller's `GIT_DIR`, `GIT_WORK_TREE` and similar variables. `--records-dir` and
-`--corpus` write somewhere other than this directory and
-`scripts/live-corpus.json`, which is useful for a trial harvest. A failed `gh`
-or `git` command stops the run with the command's error.
+`scripts/coderabbit-comments.mjs` (parsing CodeRabbit's pre-merge table and
+finding headers), `scripts/coderabbit-round-record.mjs` (which review, summary
+revision and commits make up a round, and the record built from them),
+`scripts/coderabbit-corpus.mjs` (corpus eligibility, diff classification and
+pinning), `scripts/tag-policy.mjs` (tag names and workflow triggers) and
+`scripts/rounds-table.mjs` (the table below). Its adapters are
+`scripts/coderabbit-github.mjs` (with `scripts/github-graphql.mjs` underneath),
+`scripts/coderabbit-clone.mjs` and `scripts/coderabbit-record-store.mjs`; the
+GitHub adapter only translates responses and follows every connection to its
+last page. It talks to GitHub through `gh api graphql` with the caller's normal
+`gh` login, and verifies commits in blobless bare clones kept under the system
+temporary directory unless `--work` names another. The `gh` executable is not
+injected: tests put a fake `gh` first on `PATH`, so the real command line is
+exercised. Fetching a round's blobs is a named step; the questions asked of a
+clone afterwards run with lazy fetching disabled, so none can reach the network
+by surprise. Every Git process runs without the caller's `GIT_DIR`,
+`GIT_WORK_TREE` and similar variables. `--records-dir` and `--corpus` write
+somewhere other than this directory and `scripts/live-corpus.json`, which is
+useful for a trial harvest. A failed `gh` or `git` command stops the run with
+the command's error.
 
 ```sh
 # List merged pull requests whose first CodeRabbit review recorded a commit.
@@ -89,16 +98,26 @@ node scripts/coderabbit-rounds-cli.mjs table
 ```
 
 Recording is repeatable: a rerun rewrites the record and replaces the corpus
-entry, and refuses to overwrite an entry pinned under another tier. `record`
-accepts only merged pull requests, and refuses a record file that already
-belongs to a different repository with the same name and number. `tag` refuses
-when a tag exists at a different commit, or when a workflow would run for either
-`dakar-eval/` tag, through a `create` trigger or a `push` trigger whose
-filters select the tag. It reads the workflows on the remote's current default
-branch, fetched afresh on every run, and those at each tag's target commit, and
-it checks both tags before creating either. If the default branch cannot be
-fetched, it refuses rather than trusting the cached clone. Selection is a
-judgement the script leaves to its caller.
+entry, and refuses to overwrite an entry pinned under another tier. Each file
+is replaced atomically (a temporary file, then a rename), the record first and
+the corpus second. The two cannot change as one, so if the second replacement
+fails (or the process dies between them) the new record is on disk but not
+pinned: the corpus lacks its entry, or still holds the previous one. Rerun
+`record` for that round to repair it; the corpus test fails while the two
+disagree. `record` accepts only merged pull requests, and refuses a record file
+that already belongs to a different repository with the same name and number.
+`tag` refuses when a tag exists at a different commit, or when a workflow would
+run for either `dakar-eval/` tag, through a `create` trigger or a `push`
+trigger whose filters select the tag. It reads the workflows on the remote's
+current default branch, fetched afresh on every run, and those at each tag's
+target commit, and it checks both tags before creating either. If the default
+branch cannot be fetched, it refuses rather than trusting the cached clone.
+`--dry-run` skips only the tag creation. It still contacts GitHub (one
+read-only query for the round's existing tags) and the repository's remote, and
+it updates the clone cache: the default branch lands in
+`refs/dakar-eval/default-branch`, and any tagged commit or workflow file the
+clone lacks is fetched. It sends no mutation and changes no record or corpus
+file. Selection is a judgement the script leaves to its caller.
 
 ## Selection
 
@@ -142,9 +161,13 @@ Each `<repository>-pr-<number>.json` file holds one round:
 - `coderabbit.review`: the review's identifier, URL, state, submission time,
   and commit.
 - `coderabbit.findings`: each inline comment of that review, with its URL,
-  path, line range, severity, category, effort, and title. The comment bodies
-  are not copied; the URL leads to them. Replies CodeRabbit posted into earlier
-  threads are excluded.
+  `reviewId` (the review that produced it, which equals
+  `coderabbit.review.id`), path, line range, severity, category, effort, and
+  title. The line range is where the comment anchored when the review was
+  submitted, so it matches the pinned head even if later pushes moved the lines;
+  `null` where GitHub has no original line. The comment bodies are not copied;
+  the URL leads to them. Replies CodeRabbit posted into earlier threads are
+  excluded.
 - `coderabbit.summaryComment`: the summary comment's identifier and URL, the
   round's start time, the time the comment first named a later commit
   (`supersededAt`), the next round's start time, and the edit time of the

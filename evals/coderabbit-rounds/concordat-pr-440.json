@@ -36,6 +36,7 @@
       {
         "id": 4725821925,
         "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821925",
+        "reviewId": 6096253138,
         "path": "concordat/rules/nested_cargo_builders.py",
         "startLine": 192,
         "line": 195,
@@ -47,6 +48,7 @@
       {
         "id": 4725821927,
         "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821927",
+        "reviewId": 6096253138,
         "path": "concordat/rules/nested_cargo_compiles.py",
         "startLine": null,
         "line": 186,
@@ -58,6 +60,7 @@
       {
         "id": 4725821930,
         "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821930",
+        "reviewId": 6096253138,
         "path": "concordat/rules/nested_cargo_scratch.py",
         "startLine": 164,
         "line": 166,
@@ -69,9 +72,10 @@
       {
         "id": 4725821933,
         "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821933",
+        "reviewId": 6096253138,
         "path": "concordat/rules/nested_cargo_spawns.py",
         "startLine": null,
-        "line": 440,
+        "line": 434,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -80,6 +84,7 @@
       {
         "id": 4725821934,
         "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821934",
+        "reviewId": 6096253138,
         "path": "concordat/rules/nested_cargo_warmups.py",
         "startLine": null,
         "line": 60,
@@ -91,6 +96,7 @@
       {
         "id": 4725821939,
         "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821939",
+        "reviewId": 6096253138,
         "path": "concordat/rules/nested_cargo_warmups.py",
         "startLine": 159,
         "line": 162,
@@ -102,6 +108,7 @@
       {
         "id": 4725821941,
         "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821941",
+        "reviewId": 6096253138,
         "path": "docs/users-guide.md",
         "startLine": null,
         "line": 1022,
@@ -113,9 +120,10 @@
       {
         "id": 4725821945,
         "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821945",
+        "reviewId": 6096253138,
         "path": "platform-standards/canon/lint-rules/nested-cargo-test-builds/policy/nested_cargo_test_builds.rego",
         "startLine": null,
-        "line": 253,
+        "line": 252,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -124,6 +132,7 @@
       {
         "id": 4725821947,
         "url": "https://github.com/leynos/concordat/pull/440#discussion_r4725821947",
+        "reviewId": 6096253138,
         "path": "platform-standards/canon/lint-rules/nested-cargo-test-builds/README.md",
         "startLine": 109,
         "line": 111,

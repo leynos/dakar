@@ -37,6 +37,7 @@
       {
         "id": 4338568162,
         "url": "https://github.com/leynos/velocetty/pull/217#discussion_r4338568162",
+        "reviewId": 5601968522,
         "path": "lib/components/term.tsx",
         "startLine": 543,
         "line": 547,
@@ -48,9 +49,10 @@
       {
         "id": 4338568175,
         "url": "https://github.com/leynos/velocetty/pull/217#discussion_r4338568175",
+        "reviewId": 5601968522,
         "path": "lib/components/term.tsx",
-        "startLine": 576,
-        "line": 610,
+        "startLine": 549,
+        "line": 560,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -59,6 +61,7 @@
       {
         "id": 4338568194,
         "url": "https://github.com/leynos/velocetty/pull/217#discussion_r4338568194",
+        "reviewId": 5601968522,
         "path": "lib/components/term.tsx",
         "startLine": null,
         "line": 565,
@@ -70,6 +73,7 @@
       {
         "id": 4338568204,
         "url": "https://github.com/leynos/velocetty/pull/217#discussion_r4338568204",
+        "reviewId": 5601968522,
         "path": "lib/utils/paste.ts",
         "startLine": 21,
         "line": 22,

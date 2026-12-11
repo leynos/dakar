@@ -37,9 +37,10 @@
       {
         "id": 4819787935,
         "url": "https://github.com/leynos/netsuke/pull/1247#discussion_r4819787935",
+        "reviewId": 6214303629,
         "path": ".github/scripts/write_release_admission_evidence.py",
-        "startLine": 255,
-        "line": 257,
+        "startLine": 350,
+        "line": 352,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",

@@ -37,6 +37,7 @@
       {
         "id": 4510164149,
         "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164149",
+        "reviewId": 5822546956,
         "path": ".config/nextest.toml",
         "startLine": 149,
         "line": 155,
@@ -48,9 +49,10 @@
       {
         "id": 4510164159,
         "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164159",
+        "reviewId": 5822546956,
         "path": "ortho_config/tests/documentation_examples/identifier_artefact_cargo_messages.rs",
-        "startLine": 102,
-        "line": 111,
+        "startLine": 83,
+        "line": 89,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -59,6 +61,7 @@
       {
         "id": 4510164165,
         "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164165",
+        "reviewId": 5822546956,
         "path": "ortho_config/tests/documentation_examples/identifier_artefact_lease.rs",
         "startLine": 57,
         "line": 58,
@@ -70,6 +73,7 @@
       {
         "id": 4510164172,
         "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164172",
+        "reviewId": 5822546956,
         "path": "ortho_config/tests/documentation_examples/process_runner_capture.rs",
         "startLine": 55,
         "line": 59,
@@ -81,6 +85,7 @@
       {
         "id": 4510164189,
         "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164189",
+        "reviewId": 5822546956,
         "path": "ortho_l10n/tests/boundary/fixture_cargo/descendant_lock.rs",
         "startLine": 68,
         "line": 71,
@@ -92,6 +97,7 @@
       {
         "id": 4510164193,
         "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164193",
+        "reviewId": 5822546956,
         "path": "ortho_l10n/tests/boundary/fixture_cargo/probe_support.rs",
         "startLine": 99,
         "line": 101,
@@ -103,6 +109,7 @@
       {
         "id": 4510164197,
         "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164197",
+        "reviewId": 5822546956,
         "path": "ortho_l10n/tests/boundary/fixture_cargo/process.rs",
         "startLine": 125,
         "line": 129,
@@ -114,6 +121,7 @@
       {
         "id": 4510164203,
         "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164203",
+        "reviewId": 5822546956,
         "path": "ortho_l10n/tests/boundary/fixture_cargo/process.rs",
         "startLine": 170,
         "line": 176,

@@ -33,6 +33,7 @@
       {
         "id": 4725032490,
         "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032490",
+        "reviewId": 6095158785,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 88,
@@ -44,6 +45,7 @@
       {
         "id": 4725032492,
         "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032492",
+        "reviewId": 6095158785,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 599,
@@ -55,6 +57,7 @@
       {
         "id": 4725032494,
         "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032494",
+        "reviewId": 6095158785,
         "path": "scripts/uv_gate.py",
         "startLine": 787,
         "line": 789,
@@ -66,6 +69,7 @@
       {
         "id": 4725032496,
         "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032496",
+        "reviewId": 6095158785,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 837,
@@ -77,6 +81,7 @@
       {
         "id": 4725032499,
         "url": "https://github.com/leynos/agent-template-typescript-mockup/pull/10#discussion_r4725032499",
+        "reviewId": 6095158785,
         "path": "scripts/uv_gate.py",
         "startLine": 843,
         "line": 846,

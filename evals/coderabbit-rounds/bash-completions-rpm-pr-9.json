@@ -35,9 +35,10 @@
       {
         "id": 4727054598,
         "url": "https://github.com/leynos/bash-completions-rpm/pull/9#discussion_r4727054598",
+        "reviewId": 6097854078,
         "path": "Makefile",
         "startLine": null,
-        "line": 73,
+        "line": 72,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -46,6 +47,7 @@
       {
         "id": 4727054601,
         "url": "https://github.com/leynos/bash-completions-rpm/pull/9#discussion_r4727054601",
+        "reviewId": 6097854078,
         "path": "scripts/uv_gate.py",
         "startLine": 128,
         "line": 144,
@@ -57,6 +59,7 @@
       {
         "id": 4727054604,
         "url": "https://github.com/leynos/bash-completions-rpm/pull/9#discussion_r4727054604",
+        "reviewId": 6097854078,
         "path": "scripts/uv_gate.py",
         "startLine": 305,
         "line": 308,
@@ -68,6 +71,7 @@
       {
         "id": 4727054605,
         "url": "https://github.com/leynos/bash-completions-rpm/pull/9#discussion_r4727054605",
+        "reviewId": 6097854078,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 395,
@@ -79,6 +83,7 @@
       {
         "id": 4727054607,
         "url": "https://github.com/leynos/bash-completions-rpm/pull/9#discussion_r4727054607",
+        "reviewId": 6097854078,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 599,
@@ -90,6 +95,7 @@
       {
         "id": 4727054608,
         "url": "https://github.com/leynos/bash-completions-rpm/pull/9#discussion_r4727054608",
+        "reviewId": 6097854078,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 697,
@@ -101,6 +107,7 @@
       {
         "id": 4727054609,
         "url": "https://github.com/leynos/bash-completions-rpm/pull/9#discussion_r4727054609",
+        "reviewId": 6097854078,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 723,
@@ -112,6 +119,7 @@
       {
         "id": 4727054610,
         "url": "https://github.com/leynos/bash-completions-rpm/pull/9#discussion_r4727054610",
+        "reviewId": 6097854078,
         "path": "scripts/uv_gate.py",
         "startLine": 826,
         "line": 827,

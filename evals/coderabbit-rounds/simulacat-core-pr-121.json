@@ -37,6 +37,7 @@
       {
         "id": 4316557984,
         "url": "https://github.com/leynos/simulacat-core/pull/121#discussion_r4316557984",
+        "reviewId": 5574958525,
         "path": "src/extend-api.ts",
         "startLine": 101,
         "line": 102,
@@ -48,6 +49,7 @@
       {
         "id": 4316557998,
         "url": "https://github.com/leynos/simulacat-core/pull/121#discussion_r4316557998",
+        "reviewId": 5574958525,
         "path": "src/graphql/converters/repository.ts",
         "startLine": 131,
         "line": 134,
@@ -59,6 +61,7 @@
       {
         "id": 4316558023,
         "url": "https://github.com/leynos/simulacat-core/pull/121#discussion_r4316558023",
+        "reviewId": 5574958525,
         "path": "src/store/index.ts",
         "startLine": null,
         "line": 395,
@@ -70,6 +73,7 @@
       {
         "id": 4316558026,
         "url": "https://github.com/leynos/simulacat-core/pull/121#discussion_r4316558026",
+        "reviewId": 5574958525,
         "path": "src/store/repository-observability.ts",
         "startLine": 39,
         "line": 41,
@@ -81,9 +85,10 @@
       {
         "id": 4316558037,
         "url": "https://github.com/leynos/simulacat-core/pull/121#discussion_r4316558037",
+        "reviewId": 5574958525,
         "path": "tests/cross-owner-identity.steps.ts",
-        "startLine": 41,
-        "line": 48,
+        "startLine": 38,
+        "line": 45,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -92,6 +97,7 @@
       {
         "id": 4316558062,
         "url": "https://github.com/leynos/simulacat-core/pull/121#discussion_r4316558062",
+        "reviewId": 5574958525,
         "path": "tests/documented-surface.test-d.ts",
         "startLine": 106,
         "line": 107,
@@ -103,9 +109,10 @@
       {
         "id": 4316558070,
         "url": "https://github.com/leynos/simulacat-core/pull/121#discussion_r4316558070",
+        "reviewId": 5574958525,
         "path": "tests/request-url.test.ts",
         "startLine": 29,
-        "line": 37,
+        "line": 34,
         "severity": "trivial",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -114,6 +121,7 @@
       {
         "id": 4316558075,
         "url": "https://github.com/leynos/simulacat-core/pull/121#discussion_r4316558075",
+        "reviewId": 5574958525,
         "path": "tests/support/documented-example-child.ts",
         "startLine": 307,
         "line": 312,
@@ -125,6 +133,7 @@
       {
         "id": 4316558090,
         "url": "https://github.com/leynos/simulacat-core/pull/121#discussion_r4316558090",
+        "reviewId": 5574958525,
         "path": "tests/support/documented-example-cleanup.ts",
         "startLine": null,
         "line": 90,

@@ -38,6 +38,7 @@
       {
         "id": 4507667192,
         "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667192",
+        "reviewId": 5819517289,
         "path": "scripts/check-build-tools.sh",
         "startLine": null,
         "line": 70,
@@ -49,9 +50,10 @@
       {
         "id": 4507667197,
         "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667197",
+        "reviewId": 5819517289,
         "path": "tests/build_standard_support/build_tools_cases.rs",
-        "startLine": 95,
-        "line": 103,
+        "startLine": 88,
+        "line": 95,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -60,6 +62,7 @@
       {
         "id": 4507667199,
         "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667199",
+        "reviewId": 5819517289,
         "path": "tests/build_standard_support/build_tools_scripts.rs",
         "startLine": 11,
         "line": 12,
@@ -71,6 +74,7 @@
       {
         "id": 4507667201,
         "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667201",
+        "reviewId": 5819517289,
         "path": "tests/workflow_contracts/release_flags_test.py",
         "startLine": null,
         "line": 30,
@@ -82,6 +86,7 @@
       {
         "id": 4507667205,
         "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667205",
+        "reviewId": 5819517289,
         "path": "tests/workflow_contracts/suite_lane_install_test.py",
         "startLine": null,
         "line": 54,
@@ -93,6 +98,7 @@
       {
         "id": 4507667210,
         "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667210",
+        "reviewId": 5819517289,
         "path": "tests/workflow_contracts/suite_lane_rules.py",
         "startLine": null,
         "line": 21,
@@ -104,6 +110,7 @@
       {
         "id": 4507667214,
         "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667214",
+        "reviewId": 5819517289,
         "path": "tests/workflow_contracts/suite_lane_rules.py",
         "startLine": 220,
         "line": 228,

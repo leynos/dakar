@@ -34,6 +34,7 @@
       {
         "id": 4725423555,
         "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423555",
+        "reviewId": 6095711135,
         "path": "scripts/uv_gate.py",
         "startLine": 4,
         "line": 6,
@@ -45,6 +46,7 @@
       {
         "id": 4725423561,
         "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423561",
+        "reviewId": 6095711135,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 59,
@@ -56,6 +58,7 @@
       {
         "id": 4725423567,
         "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423567",
+        "reviewId": 6095711135,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 74,
@@ -67,6 +70,7 @@
       {
         "id": 4725423575,
         "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423575",
+        "reviewId": 6095711135,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 314,
@@ -78,6 +82,7 @@
       {
         "id": 4725423583,
         "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423583",
+        "reviewId": 6095711135,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 599,
@@ -89,6 +94,7 @@
       {
         "id": 4725423589,
         "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423589",
+        "reviewId": 6095711135,
         "path": "scripts/uv_gate.py",
         "startLine": 752,
         "line": 757,
@@ -100,6 +106,7 @@
       {
         "id": 4725423601,
         "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423601",
+        "reviewId": 6095711135,
         "path": "scripts/uv_gate.py",
         "startLine": 825,
         "line": 837,

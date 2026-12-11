@@ -37,6 +37,7 @@
       {
         "id": 4701392418,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392418",
+        "reviewId": 6065601220,
         "path": "docs/adrs/adr-0009-frontend-command-dispatcher-contract.md",
         "startLine": null,
         "line": 137,
@@ -48,9 +49,10 @@
       {
         "id": 4701392446,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392446",
+        "reviewId": 6065601220,
         "path": "docs/execplans/4-1-1-implement-frontend-command-dispatcher.md",
-        "startLine": 1000,
-        "line": 1003,
+        "startLine": 846,
+        "line": 849,
         "severity": "minor",
         "category": "Maintainability & Code Quality",
         "effort": "Quick win",
@@ -59,9 +61,10 @@
       {
         "id": 4701392457,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392457",
+        "reviewId": 6065601220,
         "path": "docs/execplans/4-1-1-implement-frontend-command-dispatcher.md",
-        "startLine": 1401,
-        "line": 1402,
+        "startLine": 1247,
+        "line": 1248,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -70,9 +73,10 @@
       {
         "id": 4701392474,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392474",
+        "reviewId": 6065601220,
         "path": "docs/execplans/4-1-1-implement-frontend-command-dispatcher.md",
         "startLine": null,
-        "line": 1408,
+        "line": 1254,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -81,9 +85,10 @@
       {
         "id": 4701392498,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392498",
+        "reviewId": 6065601220,
         "path": "lib/command-dispatch/adapters/renderer-executor.ts",
         "startLine": 59,
-        "line": 70,
+        "line": 62,
         "severity": "major",
         "category": "Data Integrity & Integration",
         "effort": "Heavy lift",
@@ -92,9 +97,10 @@
       {
         "id": 4701392513,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392513",
+        "reviewId": 6065601220,
         "path": "lib/command-dispatch/dispatcher.ts",
         "startLine": null,
-        "line": 296,
+        "line": 282,
         "severity": "minor",
         "category": "Stability & Availability",
         "effort": "Quick win",
@@ -103,6 +109,7 @@
       {
         "id": 4701392524,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392524",
+        "reviewId": 6065601220,
         "path": "lib/command-dispatch/inbound/plugin-api.ts",
         "startLine": null,
         "line": 41,
@@ -114,9 +121,10 @@
       {
         "id": 4701392531,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392531",
+        "reviewId": 6065601220,
         "path": "lib/command-dispatch/inbound/plugin-api.ts",
         "startLine": null,
-        "line": 109,
+        "line": 103,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -125,6 +133,7 @@
       {
         "id": 4701392541,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392541",
+        "reviewId": 6065601220,
         "path": "lib/command-schema-validator.ts",
         "startLine": 94,
         "line": 95,
@@ -136,6 +145,7 @@
       {
         "id": 4701392552,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392552",
+        "reviewId": 6065601220,
         "path": "lib/command-schema-validator.ts",
         "startLine": null,
         "line": 107,
@@ -147,6 +157,7 @@
       {
         "id": 4701392567,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392567",
+        "reviewId": 6065601220,
         "path": "lib/command-schema-validator.ts",
         "startLine": null,
         "line": 184,
@@ -158,6 +169,7 @@
       {
         "id": 4701392582,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392582",
+        "reviewId": 6065601220,
         "path": "lib/command-schema-validator.ts",
         "startLine": null,
         "line": 198,
@@ -169,9 +181,10 @@
       {
         "id": 4701392592,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392592",
+        "reviewId": 6065601220,
         "path": "lib/command-schema-validator.ts",
         "startLine": null,
-        "line": 304,
+        "line": 259,
         "severity": "major",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -180,6 +193,7 @@
       {
         "id": 4701392599,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392599",
+        "reviewId": 6065601220,
         "path": "lib/command-schema-validator.ts",
         "startLine": null,
         "line": 261,
@@ -191,6 +205,7 @@
       {
         "id": 4701392609,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392609",
+        "reviewId": 6065601220,
         "path": "lib/commands/search-close.ts",
         "startLine": null,
         "line": 120,
@@ -202,6 +217,7 @@
       {
         "id": 4701392621,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392621",
+        "reviewId": 6065601220,
         "path": "PLUGINS.md",
         "startLine": 223,
         "line": 226,
@@ -213,6 +229,7 @@
       {
         "id": 4701392628,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392628",
+        "reviewId": 6065601220,
         "path": "test/e2e-deep/command-dispatch.e2e.ts",
         "startLine": 176,
         "line": 179,
@@ -224,6 +241,7 @@
       {
         "id": 4701392635,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392635",
+        "reviewId": 6065601220,
         "path": "test/unit/command-dispatch/cancellation.property.test.ts",
         "startLine": 134,
         "line": 144,
@@ -235,6 +253,7 @@
       {
         "id": 4701392644,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392644",
+        "reviewId": 6065601220,
         "path": "test/unit/command-dispatch/keybinding-reload.property.test.ts",
         "startLine": 168,
         "line": 171,
@@ -246,6 +265,7 @@
       {
         "id": 4701392654,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392654",
+        "reviewId": 6065601220,
         "path": "test/unit/command-dispatch/search-close-button.test.tsx",
         "startLine": 78,
         "line": 79,
@@ -257,6 +277,7 @@
       {
         "id": 4701392666,
         "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392666",
+        "reviewId": 6065601220,
         "path": "test/unit/command-dispatch/validation.property.test.ts",
         "startLine": 230,
         "line": 233,

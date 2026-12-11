@@ -33,6 +33,7 @@
       {
         "id": 4725026245,
         "url": "https://github.com/leynos/css-view/pull/105#discussion_r4725026245",
+        "reviewId": 6095152025,
         "path": "scripts/uv_gate.py",
         "startLine": 5,
         "line": 6,
@@ -44,6 +45,7 @@
       {
         "id": 4725026249,
         "url": "https://github.com/leynos/css-view/pull/105#discussion_r4725026249",
+        "reviewId": 6095152025,
         "path": "scripts/uv_gate.py",
         "startLine": 86,
         "line": 94,
@@ -55,6 +57,7 @@
       {
         "id": 4725026252,
         "url": "https://github.com/leynos/css-view/pull/105#discussion_r4725026252",
+        "reviewId": 6095152025,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 96,
@@ -66,6 +69,7 @@
       {
         "id": 4725026259,
         "url": "https://github.com/leynos/css-view/pull/105#discussion_r4725026259",
+        "reviewId": 6095152025,
         "path": "scripts/uv_gate.py",
         "startLine": 310,
         "line": 315,
@@ -77,6 +81,7 @@
       {
         "id": 4725026261,
         "url": "https://github.com/leynos/css-view/pull/105#discussion_r4725026261",
+        "reviewId": 6095152025,
         "path": "scripts/uv_gate.py",
         "startLine": null,
         "line": 599,
@@ -88,6 +93,7 @@
       {
         "id": 4725026262,
         "url": "https://github.com/leynos/css-view/pull/105#discussion_r4725026262",
+        "reviewId": 6095152025,
         "path": "scripts/uv_gate.py",
         "startLine": 826,
         "line": 827,
@@ -99,6 +105,7 @@
       {
         "id": 4725026267,
         "url": "https://github.com/leynos/css-view/pull/105#discussion_r4725026267",
+        "reviewId": 6095152025,
         "path": "scripts/uv_gate.py",
         "startLine": 918,
         "line": 919,

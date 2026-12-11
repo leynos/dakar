@@ -36,9 +36,10 @@
       {
         "id": 4813959945,
         "url": "https://github.com/leynos/weaver/pull/489#discussion_r4813959945",
+        "reviewId": 6206814310,
         "path": "crates/weaverd/src/dispatch/observe/coverage_tests.rs",
         "startLine": null,
-        "line": 7,
+        "line": 6,
         "severity": "minor",
         "category": "Functional Correctness",
         "effort": "Quick win",
@@ -47,6 +48,7 @@
       {
         "id": 4813959948,
         "url": "https://github.com/leynos/weaver/pull/489#discussion_r4813959948",
+        "reviewId": 6206814310,
         "path": "crates/weaverd/src/dispatch/observe/graph_slice.rs",
         "startLine": 84,
         "line": 85,

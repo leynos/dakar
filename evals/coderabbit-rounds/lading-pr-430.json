@@ -35,6 +35,7 @@
       {
         "id": 4735333920,
         "url": "https://github.com/leynos/lading/pull/430#discussion_r4735333920",
+        "reviewId": 6107320697,
         "path": "lading/cli_options.py",
         "startLine": null,
         "line": 184,
@@ -46,6 +47,7 @@
       {
         "id": 4735333923,
         "url": "https://github.com/leynos/lading/pull/430#discussion_r4735333923",
+        "reviewId": 6107320697,
         "path": "tests/unit/publish/test_publish_outcome_run.py",
         "startLine": 196,
         "line": 197,
