@@ -81,9 +81,25 @@ function describe(args) {
 /**
  * @typedef {object} GitOptions How a Git process runs.
  * @property {boolean} [offline] When true, a partial clone may not fetch a
- *   missing object from its remote (`GIT_NO_LAZY_FETCH`), so Git fails instead
- *   of contacting the network.
+ *   missing object from its remote, so Git fails instead of contacting the
+ *   network. See {@link offlineEnvironment}.
  */
+
+/**
+ * Copy an environment for a Git process that must not reach any remote.
+ *
+ * Two guards apply. `GIT_NO_LAZY_FETCH` stops a partial clone from fetching a
+ * missing object on demand. Some Git releases still prefetch the blobs a diff
+ * needs through a path that ignores it, so `GIT_ALLOW_PROTOCOL` is also set to
+ * a protocol no transport implements. Every fetch Git attempts, including the
+ * one a lazy fetch spawns, is then refused, and the command fails closed.
+ *
+ * @param {NodeJS.ProcessEnv} [environment] - the environment to copy.
+ * @returns {NodeJS.ProcessEnv} the copy, safe for a local-only Git query.
+ */
+export function offlineEnvironment(environment = process.env) {
+  return { ...gitEnvironment(environment), GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none' }
+}
 
 /**
  * Run Git and return its exit status and output, whatever the status.
@@ -98,7 +114,7 @@ export function spawnGit(cwd, args, options = {}) {
   const result = spawnSync('git', args, {
     cwd,
     encoding: 'utf8',
-    env: options.offline ? { ...gitEnvironment(), GIT_NO_LAZY_FETCH: '1' } : gitEnvironment(),
+    env: options.offline ? offlineEnvironment() : gitEnvironment(),
     maxBuffer: 256 * 1024 * 1024,
   })
   if (result.error) {

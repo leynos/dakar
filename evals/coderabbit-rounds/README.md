@@ -72,12 +72,13 @@ last page. It talks to GitHub through `gh api graphql` with the caller's normal
 temporary directory unless `--work` names another. The `gh` executable is not
 injected: tests put a fake `gh` first on `PATH`, so the real command line is
 exercised. Fetching a round's blobs is a named step; the questions asked of a
-clone afterwards run with lazy fetching disabled, so none can reach the network
-by surprise. Every Git process runs without the caller's `GIT_DIR`,
-`GIT_WORK_TREE` and similar variables. `--records-dir` and `--corpus` write
-somewhere other than this directory and `scripts/live-corpus.json`, which is
-useful for a trial harvest. A failed `gh` or `git` command stops the run with
-the command's error.
+clone afterwards run with lazy fetching disabled and every Git transport
+refused, so none can reach the network by surprise, even on a Git release whose
+diff prefetch ignores the lazy-fetch switch. Every Git process runs without the
+caller's `GIT_DIR`, `GIT_WORK_TREE` and similar variables. `--records-dir` and
+`--corpus` write somewhere other than this directory and
+`scripts/live-corpus.json`, which is useful for a trial harvest. A failed `gh`
+or `git` command stops the run with the command's error.
 
 ```sh
 # List merged pull requests whose first CodeRabbit review recorded a commit.

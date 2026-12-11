@@ -7,8 +7,8 @@
  * description. A blobless clone holds commits and trees but not file contents,
  * so the two `fetch*Blobs` steps bring in the blobs the questions need;
  * `commitsAfter`, `describeDiff` and `triggeringWorkflows` then read what the
- * clone holds, and run with lazy fetching disabled so a missing blob fails the
- * question instead of reaching the network. Every Git process starts through
+ * clone holds, and run with lazy fetching disabled and every Git transport
+ * refused, so a missing blob fails the question instead of reaching the network. Every Git process starts through
  * `scripts/git-process.mjs`, which isolates it from the caller's repository
  * environment and throws with Git's diagnostic when a command fails.
  *

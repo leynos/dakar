@@ -16,6 +16,7 @@
  */
 
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,7 +35,7 @@ import {
   triggeringWorkflows,
 } from '../scripts/coderabbit-clone.mjs'
 import { countFileKinds } from '../scripts/coderabbit-corpus.mjs'
-import { git } from '../scripts/git-process.mjs'
+import { git, offlineEnvironment } from '../scripts/git-process.mjs'
 import { commit } from './helpers/rounds-sandbox.mjs'
 
 /** Make an empty directory that is removed when the test finishes. */
@@ -224,6 +225,21 @@ describe('a blob-filtered clone', () => {
     const { clone, base, head } = bloblessClone()
 
     assert.throws(() => describeDiff(clone, base, head), /git diff .* failed/u)
+  })
+
+  test('the protocol guard alone refuses the lazy fetch a diff would make', () => {
+    // Stands in for a Git release whose diff prefetch ignores GIT_NO_LAZY_FETCH.
+    const { clone, base, head } = bloblessClone()
+    const { GIT_NO_LAZY_FETCH: _ignored, ...protocolOnly } = offlineEnvironment()
+
+    const result = spawnSync('git', ['diff', '--shortstat', base, head], {
+      cwd: clone,
+      encoding: 'utf8',
+      env: protocolOnly,
+    })
+
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /not allowed/u)
   })
 
   test('fetchDiffBlobs prepares the blobs, after which describeDiff answers with the remote gone', () => {

@@ -639,7 +639,9 @@ one responsibility:
   Only `ensureClone` (which takes the remote base URL, so tests can clone from
   a local remote), `fetchCommits`, `fetchDiffBlobs`, `fetchWorkflowBlobs` and
   `refreshDefaultBranch` contact the remote. `commitsAfter`, `describeDiff` and
-  `triggeringWorkflows` run with lazy fetching disabled, so the fetch is a set
+  `triggeringWorkflows` run with lazy fetching disabled and every Git transport
+  refused (`GIT_ALLOW_PROTOCOL=none`, because some Git releases prefetch diff
+  blobs through a path that ignores `GIT_NO_LAZY_FETCH`), so the fetch is a set
   of named steps in the command layer and a later question can never fetch by
   surprise, or succeed only because the network was there.
 - `scripts/git-process.mjs` starts every Git process. It removes
