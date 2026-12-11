@@ -1,192 +1,26 @@
 /**
- * Exercise the CodeRabbit round harvester at its command boundary.
+ * Exercise the CodeRabbit round harvester's `record`, `candidates` and `table`
+ * commands at the command boundary.
  *
- * Each test runs `scripts/coderabbit-rounds-cli.mjs` as a child process. A
- * fake `gh` early on `PATH` answers GraphQL requests from fixture data and logs
- * every request, so the tests can prove what was read and that `--dry-run`
- * and refusals never send a mutation. A local Git repository stands in for
- * the source repository, pre-cloned into the work directory, so no test
- * contacts GitHub.
+ * Each test runs `scripts/coderabbit-rounds-cli.mjs` as a child process
+ * against the sandbox in `tests/helpers/rounds-sandbox.mjs`: a fake `gh`
+ * answers GraphQL requests from fixture data and logs them, and a local Git
+ * repository stands in for the source repository, pre-cloned into the work
+ * directory, so no test contacts GitHub. The `tag` command has its own file,
+ * `tests/coderabbit-tag-cli.test.mjs`.
  *
  * @module
  */
 
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, onTestFinished, test } from 'bun:test'
 
-import { triggeringWorkflows } from '../scripts/coderabbit-rounds-cli.mjs'
-import { NODE_BIN } from './helpers/node-runtime.mjs'
+import { findingNode, git, JSON_NULL, PR, REPO, roundFixtures, runCli, sandbox, TABLE } from './helpers/rounds-sandbox.mjs'
 
-const CLI = fileURLToPath(new URL('../scripts/coderabbit-rounds-cli.mjs', import.meta.url))
-const REPO = 'example/widget'
-const PR = 7
-
-/** A fake `gh` that answers `api graphql` from a fixture file and logs requests. */
-const FAKE_GH = `#!/usr/bin/env node
-const { appendFileSync, readFileSync } = require('node:fs')
-const args = process.argv.slice(2)
-const query = (args.find((arg) => arg.startsWith('query=')) ?? '').slice(6)
-const kinds = [['createRef', 'createRef'], ['search(', 'search'], ['userContentEdits', 'edits'],
-  ['refPrefix', 'tags'], ['pullRequest(number', 'round']]
-const kind = (kinds.find(([marker]) => query.includes(marker)) ?? [undefined, 'unknown'])[1]
-appendFileSync(process.env.FAKE_GH_LOG, kind + '\\n')
-const fixtures = JSON.parse(readFileSync(process.env.FAKE_GH_FIXTURES, 'utf8'))
-if (!(kind in fixtures)) {
-  process.stderr.write('no fixture for ' + kind + '\\n')
-  process.exit(1)
-}
-process.stdout.write(JSON.stringify({ data: fixtures[kind] }))
-`
-
-/** Run Git in a fixture repository. */
-const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
-
-/** Commit one file in the fixture repository and return the commit. */
-function commit(repo, path, text) {
-  mkdirSync(join(repo, path, '..'), { recursive: true })
-  writeFileSync(join(repo, path), text)
-  git(repo, ['add', path])
-  git(repo, ['commit', '--quiet', '-m', `change ${path}`])
-  return git(repo, ['rev-parse', 'HEAD'])
-}
-
-/**
- * Build a sandbox: a source repository with a base, a reviewed head and a
- * later push, its clone in the work directory, a records directory, a corpus
- * file, and the fake `gh`.
- */
-function sandbox({ workflow } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'dakar-rounds-cli-'))
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
-  const source = join(root, 'source')
-  mkdirSync(source)
-  git(source, ['init', '--quiet', '-b', 'main'])
-  git(source, ['config', 'user.name', 'Dakar test'])
-  git(source, ['config', 'user.email', 'dakar@example.invalid'])
-  const base = commit(source, 'README.md', 'one\n')
-  if (workflow) {
-    commit(source, '.github/workflows/ci.yml', workflow)
-  }
-  git(source, ['switch', '--quiet', '-c', 'feature'])
-  commit(source, 'src/lib.rs', 'fn main() {}\n')
-  const head = commit(source, 'src/util.ts', 'export {}\n')
-  const later = commit(source, 'src/more.ts', 'export {}\n')
-  git(source, ['switch', '--quiet', 'main'])
-  const work = join(root, 'work')
-  mkdirSync(work)
-  git(work, ['clone', '--quiet', '--bare', '--no-local', source, REPO.replace('/', '__')])
-  const records = join(root, 'records')
-  mkdirSync(records)
-  const corpus = join(root, 'corpus.json')
-  writeFileSync(corpus, '[]\n')
-  const bin = join(root, 'bin')
-  mkdirSync(bin)
-  writeFileSync(join(bin, 'gh'), FAKE_GH)
-  chmodSync(join(bin, 'gh'), 0o755)
-  return { root, base: workflow ? git(source, ['rev-parse', 'main']) : base, head, later, work, records, corpus, bin }
-}
-
-/** Run the CLI in a sandbox with the given fixtures. */
-function runCli(box, fixtures, args) {
-  const fixturePath = join(box.root, 'fixtures.json')
-  const log = join(box.root, 'gh.log')
-  writeFileSync(fixturePath, JSON.stringify(fixtures))
-  writeFileSync(log, '')
-  const result = spawnSync(
-    NODE_BIN,
-    [CLI, ...args, '--work', box.work, '--records-dir', box.records, '--corpus', box.corpus],
-    {
-      encoding: 'utf8',
-      env: { ...process.env, PATH: `${box.bin}:${process.env.PATH}`, FAKE_GH_FIXTURES: fixturePath, FAKE_GH_LOG: log },
-    },
-  )
-  return { ...result, requests: readFileSync(log, 'utf8').split('\n').filter(Boolean) }
-}
-
-/** A pre-merge table revision with one passing check. */
-const TABLE = [
-  '<strong>Pre-merge checks</strong>',
-  '| Check name | Status | Explanation |',
-  '| --- | --- | --- |',
-  '| Title check | ![Passed](https://x/pre-merge-checks-passed.svg) | Fine. |',
-].join('\n')
-
-/** GraphQL fixtures for one round reviewed on `head`, later pushed to `later`. */
-function roundFixtures(box, { visibility = 'PUBLIC' } = {}) {
-  const finding = {
-    databaseId: 31,
-    url: 'https://github.com/example/widget/pull/7#discussion_r31',
-    path: 'src/lib.rs',
-    line: 1,
-    originalLine: 1,
-    startLine: JSON.parse('null'),
-    originalStartLine: JSON.parse('null'),
-    body: '**Minor** · **Functional Correctness** · **Quick win**\n\n**Handle the empty case.**',
-    replyTo: JSON.parse('null'),
-  }
-  const reply = { ...finding, databaseId: 32, body: 'Thanks, resolved.', replyTo: { id: 'X' } }
-  return {
-    round: {
-      repository: {
-        visibility,
-        isArchived: false,
-        defaultBranchRef: { name: 'main' },
-        pullRequest: {
-          number: PR,
-          url: 'https://github.com/example/widget/pull/7',
-          title: 'Add a widget',
-          baseRefName: 'main',
-          comments: {
-            nodes: [
-              {
-                id: 'IC_1',
-                databaseId: 11,
-                url: 'https://github.com/example/widget/pull/7#issuecomment-11',
-                author: { login: 'coderabbitai' },
-                body: '<!-- This is an auto-generated comment: summarize by coderabbit.ai -->',
-              },
-            ],
-          },
-          commits: { nodes: [{ commit: { oid: box.head } }, { commit: { oid: box.later } }] },
-          timelineItems: { nodes: [] },
-          reviews: {
-            nodes: [
-              {
-                databaseId: 21,
-                url: 'https://github.com/example/widget/pull/7#pullrequestreview-21',
-                state: 'COMMENTED',
-                submittedAt: '2026-12-01T10:10:00Z',
-                author: { login: 'coderabbitai' },
-                commit: { oid: box.head },
-                comments: { nodes: [finding, reply] },
-              },
-            ],
-          },
-        },
-      },
-    },
-    edits: {
-      node: {
-        userContentEdits: {
-          pageInfo: { hasNextPage: false, endCursor: JSON.parse('null') },
-          nodes: [
-            { editedAt: '2026-12-01T10:00:00Z', diff: `Reviewing files that changed between ${box.base} and ${box.head}.` },
-            { editedAt: '2026-12-01T10:05:00Z', diff: TABLE },
-            { editedAt: '2026-12-01T11:00:00Z', diff: `${TABLE}\n> - Latest commit, not reviewed: ${box.later}` },
-            { editedAt: '2026-12-01T11:05:00Z', diff: TABLE.replace('Fine.', 'Fine at the later push.') },
-          ],
-        },
-      },
-    },
-    tags: { repository: { id: 'R_1', refs: { nodes: [] } } },
-    createRef: { createRef: { ref: { name: 'x' } } },
-  }
-}
+const RECORD = 'widget-pr-7.json'
 
 describe('record', () => {
   test('writes the record and corpus entry for the round and excludes replies', () => {
@@ -196,7 +30,7 @@ describe('record', () => {
 
     assert.equal(result.status, 0, result.stderr)
     assert.equal(result.stderr, `recorded ${REPO}#${PR}: small, rust\n`)
-    const record = JSON.parse(readFileSync(join(box.records, 'widget-pr-7.json'), 'utf8'))
+    const record = JSON.parse(readFileSync(join(box.records, RECORD), 'utf8'))
     assert.equal(record.round.head, box.head)
     assert.equal(record.round.base, box.base)
     assert.deepEqual(
@@ -211,6 +45,57 @@ describe('record', () => {
     assert.ok(!result.requests.includes('createRef'))
   })
 
+  test('reads every page of the selected review\'s comments before excluding replies', () => {
+    const box = sandbox()
+    const fixtures = roundFixtures(box)
+    const reply = { ...findingNode(33, 'Resolved.'), replyTo: { id: 'X' } }
+    const pageOne = { pageInfo: { hasNextPage: true, endCursor: 'CURSOR_1' }, nodes: [findingNode(31)] }
+    const pageTwo = { pageInfo: { hasNextPage: false, endCursor: JSON_NULL }, nodes: [findingNode(32), reply] }
+    fixtures.comments = [{ node: { comments: pageOne } }, { node: { comments: pageTwo } }]
+
+    const result = runCli(box, fixtures, ['record', '--round', `${REPO}#${PR}`])
+
+    assert.equal(result.status, 0, result.stderr)
+    const record = JSON.parse(readFileSync(join(box.records, RECORD), 'utf8'))
+    assert.deepEqual(record.coderabbit.findings.map(({ id }) => id), [31, 32])
+    assert.equal(result.requests.filter((kind) => kind === 'comments').length, 2)
+  })
+
+  test('treats a commit that only existed before a later force push as pushed after the head', () => {
+    const box = sandbox()
+    const fixtures = roundFixtures(box)
+    const pullRequest = fixtures.round.repository.pullRequest
+    pullRequest.commits = { nodes: [{ commit: { oid: box.head } }] }
+    pullRequest.timelineItems = {
+      nodes: [{ createdAt: '2026-12-01T12:00:00Z', beforeCommit: { oid: box.later }, afterCommit: { oid: box.head } }],
+    }
+    fixtures.edits.node.userContentEdits.nodes[2].diff = `${TABLE}\n> - Checked commit ${box.mid}`
+
+    const result = runCli(box, fixtures, ['record', '--round', `${REPO}#${PR}`])
+
+    assert.equal(result.status, 0, result.stderr)
+    const { summaryComment } = JSON.parse(readFileSync(join(box.records, RECORD), 'utf8')).coderabbit
+    assert.equal(summaryComment.supersededAt, '2026-12-01T11:00:00Z')
+    assert.equal(summaryComment.revisionEditedAt, '2026-12-01T10:05:00Z')
+  })
+
+  test('ignores Git repository variables inherited from the caller', () => {
+    const box = sandbox()
+    const decoy = mkdtempSync(join(tmpdir(), 'dakar-rounds-decoy-'))
+    onTestFinished(() => rmSync(decoy, { recursive: true, force: true }))
+    git(decoy, ['init', '--quiet', '--bare'])
+
+    const result = runCli(box, roundFixtures(box), ['record', '--round', `${REPO}#${PR}`], {
+      GIT_DIR: decoy,
+      GIT_WORK_TREE: decoy,
+      GIT_INDEX_FILE: join(decoy, 'index'),
+      GIT_OBJECT_DIRECTORY: join(decoy, 'objects'),
+    })
+
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(JSON.parse(readFileSync(join(box.records, RECORD), 'utf8')).round.head, box.head)
+  })
+
   test('refuses a private repository and writes nothing', () => {
     const box = sandbox()
 
@@ -218,13 +103,25 @@ describe('record', () => {
 
     assert.notEqual(result.status, 0)
     assert.match(result.stderr, /not a merge into the default branch of a public, active repository/u)
-    assert.ok(!existsSync(join(box.records, 'widget-pr-7.json')))
+    assert.ok(!existsSync(join(box.records, RECORD)))
+    assert.equal(readFileSync(box.corpus, 'utf8'), '[]\n')
+  })
+
+  test('refuses an unmerged pull request before reading its edit history', () => {
+    const box = sandbox()
+
+    const result = runCli(box, roundFixtures(box, { mergedAt: JSON_NULL }), ['record', '--round', `${REPO}#${PR}`])
+
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /example\/widget#7 is not merged/u)
+    assert.ok(!result.requests.includes('edits'))
+    assert.ok(!existsSync(join(box.records, RECORD)))
     assert.equal(readFileSync(box.corpus, 'utf8'), '[]\n')
   })
 
   test('refuses a pull request GitHub does not return', () => {
     const box = sandbox()
-    const fixtures = { ...roundFixtures(box), round: { repository: { pullRequest: JSON.parse('null') } } }
+    const fixtures = { ...roundFixtures(box), round: { repository: { pullRequest: JSON_NULL } } }
 
     const result = runCli(box, fixtures, ['record', '--round', `${REPO}#${PR}`])
 
@@ -242,90 +139,32 @@ describe('record', () => {
     assert.notEqual(result.status, 0)
     assert.match(result.stderr, /already pinned under tier skill-clean/u)
     assert.equal(readFileSync(box.corpus, 'utf8'), pinned)
-    assert.ok(!existsSync(join(box.records, 'widget-pr-7.json')))
+    assert.ok(!existsSync(join(box.records, RECORD)))
   })
-})
 
-describe('tag', () => {
-  /** Record the round so it can be tagged. */
-  function recorded(box) {
+  test('refuses to overwrite another repository\'s record that shares the file name', () => {
+    const box = sandbox()
+    const foreign = `${JSON.stringify({ repo: 'other-owner/widget', pr: PR })}\n`
+    writeFileSync(join(box.records, RECORD), foreign)
+
     const result = runCli(box, roundFixtures(box), ['record', '--round', `${REPO}#${PR}`])
-    assert.equal(result.status, 0, result.stderr)
-  }
-
-  test('a dry run reports the tags it would create and sends no mutation', () => {
-    const box = sandbox()
-    recorded(box)
-
-    const result = runCli(box, roundFixtures(box), ['tag', '--dry-run', '--round', `${REPO}#${PR}`])
-
-    assert.equal(result.status, 0, result.stderr)
-    assert.equal(
-      result.stdout,
-      `${REPO} refs/tags/dakar-eval/pr-7-base: would create\n${REPO} refs/tags/dakar-eval/pr-7-head: would create\n`,
-    )
-    assert.deepEqual(result.requests, ['tags'])
-  })
-
-  test('creates each missing tag with one mutation', () => {
-    const box = sandbox()
-    recorded(box)
-
-    const result = runCli(box, roundFixtures(box), ['tag', '--round', `${REPO}#${PR}`])
-
-    assert.equal(result.status, 0, result.stderr)
-    assert.deepEqual(result.requests, ['tags', 'createRef', 'createRef'])
-  })
-
-  /** Each refusal must hold with and without `--dry-run`. */
-  const modes = [[[]], [['--dry-run']]]
-
-  test.each(modes)('refuses when a workflow would run on the tag, before any GitHub request (flags %j)', (flags) => {
-    const box = sandbox({ workflow: 'on: create\njobs: {}\n' })
-    recorded(box)
-
-    const result = runCli(box, roundFixtures(box), ['tag', ...flags, '--round', `${REPO}#${PR}`])
 
     assert.notEqual(result.status, 0)
-    assert.match(result.stderr, /would trigger workflows:\n\.github\/workflows\/ci\.yml: create runs on every tag creation/u)
+    assert.match(result.stderr, /records other-owner\/widget, not example\/widget/u)
     assert.deepEqual(result.requests, [])
+    assert.equal(readFileSync(join(box.records, RECORD), 'utf8'), foreign)
+    assert.equal(readFileSync(box.corpus, 'utf8'), '[]\n')
   })
 
-  test.each(modes)('refuses when an existing tag points at another commit (flags %j)', (flags) => {
+  test('replaces the record of the same repository and pull request', () => {
     const box = sandbox()
-    recorded(box)
-    const fixtures = roundFixtures(box)
-    fixtures.tags.repository.refs.nodes = [{ name: 'pr-7-base', target: { oid: box.later } }]
+    const args = ['record', '--round', `${REPO}#${PR}`]
+    assert.equal(runCli(box, roundFixtures(box), args).status, 0)
 
-    const result = runCli(box, fixtures, ['tag', ...flags, '--round', `${REPO}#${PR}`])
+    const again = runCli(box, roundFixtures(box), args)
 
-    assert.notEqual(result.status, 0)
-    assert.match(result.stderr, new RegExp(`pr-7-base already points at ${box.later}`, 'u'))
-    assert.ok(!result.requests.includes('createRef'))
-  })
-
-  test.each(modes)('names the repository and the failed command when the workflows cannot be listed (flags %j)', (flags) => {
-    const box = sandbox()
-    recorded(box)
-    const clone = join(box.work, REPO.replace('/', '__'))
-    rmSync(clone, { recursive: true, force: true })
-    mkdirSync(clone)
-
-    const result = runCli(box, roundFixtures(box), ['tag', ...flags, '--round', `${REPO}#${PR}`])
-
-    assert.notEqual(result.status, 0)
-    assert.match(
-      result.stderr,
-      /^example\/widget: could not read the workflows on the default branch: git ls-tree --name-only failed \(exit 128\): fatal: not a git repository/u,
-    )
-    assert.deepEqual(result.requests, [])
-  })
-
-  test('a failed workflow listing throws instead of reporting no workflows', () => {
-    const notARepository = mkdtempSync(join(tmpdir(), 'dakar-rounds-not-git-'))
-    onTestFinished(() => rmSync(notARepository, { recursive: true, force: true }))
-
-    assert.throws(() => triggeringWorkflows(notARepository, 'dakar-eval/pr-7-head'), /git ls-tree --name-only failed/u)
+    assert.equal(again.status, 0, again.stderr)
+    assert.equal(JSON.parse(readFileSync(box.corpus, 'utf8')).length, 1)
   })
 })
 
@@ -355,7 +194,7 @@ describe('candidates', () => {
   })
   const fixtures = {
     search: {
-      search: { pageInfo: { hasNextPage: false, endCursor: JSON.parse('null') }, nodes: [result(7, 'PUBLIC'), result(8, 'PRIVATE')] },
+      search: { pageInfo: { hasNextPage: false, endCursor: JSON_NULL }, nodes: [result(7, 'PUBLIC'), result(8, 'PRIVATE')] },
     },
   }
   const expected = [
@@ -376,6 +215,21 @@ describe('candidates', () => {
 
     assert.equal(run.status, 0, run.stderr)
     assert.deepEqual(JSON.parse(run.stdout), expected)
+  })
+
+  test('follows the search cursor and prints the qualifying candidates of every page', () => {
+    const box = sandbox()
+    const pageOne = { search: { pageInfo: { hasNextPage: true, endCursor: 'CURSOR_1' }, nodes: [result(7, 'PUBLIC')] } }
+    const pageTwo = { search: { pageInfo: { hasNextPage: false, endCursor: JSON_NULL }, nodes: [result(9, 'PUBLIC')] } }
+
+    const run = runCli(box, { search: [pageOne, pageTwo] }, ['candidates', '--search', 'org:example is:pr is:merged'])
+
+    assert.equal(run.status, 0, run.stderr)
+    assert.deepEqual(
+      JSON.parse(run.stdout).map(({ round }) => round),
+      [`${REPO}#7`, `${REPO}#9`],
+    )
+    assert.deepEqual(run.requests, ['search', 'search'])
   })
 
   test('writes the candidates to --out instead of standard output', () => {

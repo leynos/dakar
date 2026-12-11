@@ -615,32 +615,86 @@ forwarding regressions for the harness belong in that same test file.
 `evals/coderabbit-rounds/` and their `cr-round-*` entries in
 `scripts/live-corpus.json`. Its `candidates`, `record`, `tag`, and `table`
 commands, and the method behind them, are described in that directory's
-`README.md`. The command module owns every side effect: `gh api graphql` calls,
-blobless bare clones, and file writes. `scripts/coderabbit-rounds.mjs` is pure
-and owns the rules: which summary-comment revision holds a round's final
-pre-merge table, how the table, its "Full details" sections, and finding
-headers parse, how a diff is classified, and whether a workflow would run for a
-`dakar-eval/` tag.
+`README.md`. The harvester is split by reason to change, and each module has
+one responsibility:
 
-The command module only fetches and translates: the rules that decide which
+- `scripts/coderabbit-rounds-cli.mjs` is the command layer. It sequences the
+  adapters, owns file writes, refuses a record file that belongs to another
+  repository, and prints results.
+- `scripts/coderabbit-github.mjs` is the GitHub adapter. It owns every
+  `gh api graphql` call, pages through the search results, the review's inline
+  comments, and the summary comment's edit history, requires the pull request
+  to be merged, and sends the one mutation, `createRef`, through a separately
+  named function.
+- `scripts/coderabbit-clone.mjs` is the Git adapter over blobless bare clones.
+  Only `ensureClone`, `fetchCommits` and `refreshDefaultBranch` contact the
+  remote; `commitsAfter`, `describeDiff` and `triggeringWorkflows` read what
+  the clone holds, so the fetch is one named step in `buildRecord` and a later
+  question can never fetch by surprise.
+- `scripts/git-process.mjs` starts every Git process. It removes
+  `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the other
+  repository-selecting variables from the child environment, so the working
+  directory alone picks the repository, and the test fixtures use the same
+  helper.
+- `scripts/coderabbit-rounds.mjs` is pure and owns the rules: which
+  summary-comment revision holds a round's final pre-merge table, how the
+  table, its "Full details" sections, and finding headers parse, how a diff is
+  classified, which pull requests qualify, and how a record is built.
+- `scripts/tag-policy.mjs` is pure and owns the `dakar-eval` tag names, the
+  plan that creates only missing tags, and GitHub Actions filter matching, so a
+  change to GitHub's filter rules never touches the comment parser.
+- `scripts/rounds-table.mjs` is pure and owns how records are ordered and
+  rendered into the README table.
+
+The command layer only sequences and translates: the rules that decide which
 pull requests qualify (`isCorpusEligible`, `firstReviewBy`), which comments are
 findings (`roundFindings`), how the corpus is pinned (`pinCorpusEntry`), and
-which tags to create (`planTags`) are pure functions in the rules module. Every
-`git` and `gh` call goes through one helper that throws on failure, so a failed
-listing can never pass for "no triggering workflows", and the one GitHub write,
-`createRef`, goes through a separately named mutation function.
+which tags to create (`planTags`) are pure functions.
 
-`tests/coderabbit-rounds.test.mjs` covers the rules from inline fixtures,
-property tests of the round window, and a throwaway Git repository, and checks
-that the committed records, the corpus entries, and the README table agree.
-`tests/coderabbit-rounds-cli.test.mjs` runs the command module as a child
-process against a local source repository and a fake `gh` placed first on
-`PATH`, which answers from fixture data and logs every request. It covers each
-command and each refusal, and proves that `tag --dry-run` and refused tags send
-no mutation. Neither file contacts GitHub. When CodeRabbit changes its comment
-format, add the new format as a fixture before changing a parser, then rerun
-`record` over the existing rounds and confirm that the records change only
-where the new format applies.
+Every Git call fails closed in the sense that a failing command throws an error
+naming the command with Git's own diagnostic; none can pass for an empty result.
+`ls-tree`, `show`, `fetch`, `diff`, `rev-list` and `merge-base` go through
+`git` or `gitRaw` in `git-process.mjs`, which throw on any non-zero exit. The
+one yes-or-no probe, `hasCommit` (`git rev-parse --verify --quiet`), goes
+through `gitAnswers`, which accepts only status 0 (yes) and 1 (no): a missing
+object reads as "no" and is what lets `commitsAfter` keep a commit the clone
+does not hold, while any other status, such as a directory that is not a
+repository, throws. `tag` also fails closed on staleness: it fetches the
+remote's current default branch into `refs/dakar-eval/default-branch` before
+reading its workflows, then reads the tree at each tag's target commit as well,
+and refuses both tags if either would trigger a workflow. A failed refresh
+refuses the tag instead of falling back to the cached `HEAD`.
+
+Selecting a round's window needs every commit pushed after its head, including
+commits that exist only on a branch a later force push replaced. The GitHub
+adapter therefore returns the current commits and both ends of each later force
+push, `commitsAfter` lists everything those tips reach beyond the head, and the
+summary revisions that name any of them end the window.
+
+The tests follow the same boundaries and none contacts GitHub:
+
+- `tests/coderabbit-comment-parsing.test.mjs` pins window selection (with
+  property tests derived independently from generated histories), the pre-merge
+  table, and the finding header formats, and reads no committed file.
+- `tests/coderabbit-rounds.test.mjs` pins the corpus rules, diff
+  classification, and record building.
+- `tests/tag-policy.test.mjs` pins tag planning and workflow trigger rules.
+- `tests/coderabbit-clone.test.mjs` pins the Git adapter against throwaway
+  repositories, including that history questions answer without a remote.
+- `tests/git-process.test.mjs` pins the sanitized Git environment.
+- `tests/coderabbit-corpus.test.mjs` checks that the committed records, the
+  corpus entries, and the README table agree.
+- `tests/coderabbit-rounds-cli.test.mjs` and `tests/coderabbit-tag-cli.test.mjs`
+  run the command module as a child process against a local source repository
+  and a fake `gh` placed first on `PATH` (`tests/helpers/rounds-sandbox.mjs`),
+  which answers from fixture data and logs every request and each mutation's
+  variables. They cover each command and refusal, and prove that
+  `tag --dry-run` and refused tags send no mutation and that each created tag
+  points at its own commit.
+
+When CodeRabbit changes its comment format, add the new format as a fixture
+before changing a parser, then rerun `record` over the existing rounds and
+confirm that the records change only where the new format applies.
 
 ## 4. Routed review conventions
 

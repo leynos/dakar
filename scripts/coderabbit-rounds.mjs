@@ -5,13 +5,17 @@
  * the pure parts of recording one: finding which revision of CodeRabbit's
  * summary comment carries the round's final pre-merge table, parsing that
  * table and the inline findings, classifying the reviewed diff, building the
- * committed record, and deciding whether a tag push could trigger a workflow.
- * Network and Git access live in `scripts/coderabbit-rounds-cli.mjs`, so every
- * rule here can be tested from fixtures. `evals/coderabbit-rounds/README.md`
- * describes the method and the record format.
+ * committed record, and deciding which pull requests qualify for the corpus.
+ * Tag policy lives in `scripts/tag-policy.mjs` and the README table in
+ * `scripts/rounds-table.mjs`; network and Git access live in the adapters
+ * behind `scripts/coderabbit-rounds-cli.mjs`. Every rule here can be tested
+ * from fixtures. `evals/coderabbit-rounds/README.md` describes the method and
+ * the record format.
  *
  * @module
  */
+
+import { roundTags } from './tag-policy.mjs'
 
 /** JSON `null`, written into records for absent values. */
 const JSON_NULL = JSON.parse('null')
@@ -65,7 +69,7 @@ const FILE_KINDS = new Map([
 const CODE_KINDS = ['rust', 'python', 'typescript', 'javascript', 'shell']
 
 /** Size tiers in display order, with the largest file count each admits. */
-const SIZE_TIERS = [
+export const SIZE_TIERS = [
   ['tiny', 1],
   ['small', 5],
   ['medium', 20],
@@ -104,6 +108,19 @@ const SIZE_TIERS = [
 export function reviewRange(body) {
   const match = REVIEW_RANGE.exec(body)
   return match ? { base: match[1], head: match[2] } : undefined
+}
+
+/**
+ * Find the base CodeRabbit recorded for the round that reviewed a head.
+ *
+ * @param {SummaryRevision[]} revisions - every revision, in any order.
+ * @param {string} head - the commit the round reviewed.
+ * @returns {string | undefined} the recorded base, or `undefined` when no
+ *   revision marks the start of a round on that head.
+ */
+export function recordedBaseOf(revisions, head) {
+  const ordered = revisions.toSorted((left, right) => left.editedAt.localeCompare(right.editedAt))
+  return ordered.map((revision) => reviewRange(revision.body)).find((range) => range?.head === head)?.base
 }
 
 /**
@@ -230,6 +247,26 @@ function isHeadingCell(cell) {
 }
 
 /**
+ * Normalize a check's name so the table and the "Full details" section agree.
+ *
+ * Only Markdown that formats the name is removed: wrapping emphasis, bold
+ * markers and code spans. Underscores inside a name such as `unit_tests` are
+ * literal and stay.
+ *
+ * @param {string} text - a check's name as written in the table or a summary.
+ * @returns {string} the name without formatting delimiters.
+ */
+function checkName(text) {
+  let name = text.trim()
+  let previous
+  while (previous !== name) {
+    previous = name
+    name = name.replace(/^(\*\*|__|\*|_|`)(.+)\1$/u, '$2').trim()
+  }
+  return name.replaceAll(/\*\*|`/gu, '')
+}
+
+/**
  * Parse one Markdown table row of the pre-merge table.
  *
  * @param {string} line - a line of the summary comment.
@@ -251,7 +288,7 @@ function tableRow(line) {
     return
   }
   const explanation = explanationCell ? explanationCell.replaceAll(/<[^>]+>/gu, '').trim() : ''
-  return { name: first.replaceAll(/[*_`]/gu, '').trim(), status, explanation }
+  return { name: checkName(first), status, explanation }
 }
 
 /**
@@ -284,7 +321,7 @@ function checkDetails(body) {
   const details = new Map()
   const pattern = /<summary>(?:<strong>)?Full details: (.+?)(?:<\/strong>)?<\/summary>([\s\S]*?)<\/details>/gu
   for (const match of body.matchAll(pattern)) {
-    details.set(match[1].trim(), {
+    details.set(checkName(match[1]), {
       explanation: detailPart(match[2], 'Explanation'),
       resolution: detailPart(match[2], 'Resolution'),
     })
@@ -316,6 +353,35 @@ function quoted(text) {
  */
 
 /**
+ * A Markdown heading that is not part of the pre-merge section. Older
+ * summaries group the checks under headings such as `### ❌ Failed checks`, so
+ * headings that speak of checks or their statuses do not end the section.
+ */
+const NON_CHECK_HEADING = /^#{1,6}\s(?!.*(?:checks?|passed|failed|warning|inconclusive|skipped|error))/imu
+
+/**
+ * Cut a revision down to its pre-merge section.
+ *
+ * The section ends at CodeRabbit's end-of-section marker, at the tips
+ * footer, or at the first heading that is not about the checks, whichever
+ * comes first, so that a table elsewhere in the comment is never read as a
+ * check.
+ *
+ * @param {string} body - one summary-comment revision.
+ * @param {number} start - where the section begins.
+ * @returns {string} the text of the section.
+ */
+function premergeSection(body, start) {
+  const rest = body.slice(start)
+  const ends = [
+    rest.indexOf('<!-- pre_merge_checks_walkthrough_end -->'),
+    rest.indexOf('<!-- tips_start -->'),
+    rest.search(NON_CHECK_HEADING),
+  ].filter((index) => index !== -1)
+  return ends.length === 0 ? rest : rest.slice(0, Math.min(...ends))
+}
+
+/**
  * Parse every pre-merge check in one summary-comment revision.
  *
  * The table may be rendered more than once, so rows are kept once by name, in
@@ -331,7 +397,7 @@ export function parsePremergeChecks(body) {
     return []
   }
   const rows = new Map()
-  for (const line of body.slice(start).split('\n')) {
+  for (const line of premergeSection(body, start).split('\n')) {
     const row = tableRow(line)
     if (row && !rows.has(row.name)) {
       rows.set(row.name, row)
@@ -403,25 +469,82 @@ function bareTitle(title) {
   return title.trim().replace(/\.+$/u, '')
 }
 
+/** Severity words CodeRabbit uses, from most to least serious. */
+const SEVERITIES = new Set(['critical', 'major', 'minor', 'trivial'])
+
+/** A line of three or more bold fields separated by pipes. */
+const PIPE_HEADER = /^\*\*[^*]+\*\*(?:\s*\|\s*\*\*[^*]+\*\*){2,}$/u
+
 /**
- * Parse a header written as `Severity · Category · Effort` and a bold title.
+ * Read the bold fields of a header line, without their emoji decoration.
+ *
+ * @param {string} line - a header line.
+ * @returns {string[]} the fields, trimmed, without leading symbols.
+ */
+function headerFields(line) {
+  return [...line.matchAll(/\*\*([^*]+)\*\*/gu)].map((match) => match[1].replace(/^[^\p{L}\p{N}]+/u, '').trim())
+}
+
+/**
+ * Parse the fields of a `Category | Severity | Effort` header, which carries
+ * its severity in the middle.
+ *
+ * @param {string} line - the header line.
+ * @returns {string[] | undefined} severity, category, and effort, or
+ *   `undefined` when no field names a severity.
+ */
+function pipeFields(line) {
+  const fields = headerFields(line)
+  const at = fields.findIndex((field) => SEVERITIES.has(field.toLowerCase()))
+  return at === -1 ? undefined : [fields[at], ...fields.filter((_, index) => index !== at)]
+}
+
+/**
+ * Read the fields of one header line in either format.
+ *
+ * @param {string} line - a visible line of the comment.
+ * @returns {string[] | undefined} severity, category, and effort, or
+ *   `undefined` when the line is not a header.
+ */
+function fieldsOf(line) {
+  if (line.includes('·') && line.split('**').length > 4) {
+    return headerFields(line)
+  }
+  return PIPE_HEADER.test(line) ? pipeFields(line) : undefined
+}
+
+/**
+ * Find a finding's header line and read its fields.
+ *
+ * @param {string[]} lines - the comment's visible lines.
+ * @returns {{ index: number, fields: string[] } | undefined} where the header
+ *   is and its fields as severity, category, effort; `undefined` when the
+ *   comment uses neither header format.
+ */
+function findHeader(lines) {
+  const index = lines.slice(0, 12).findIndex((line) => fieldsOf(line) !== undefined)
+  return index === -1 ? undefined : { index, fields: fieldsOf(lines[index]) }
+}
+
+/**
+ * Parse a header written as `Severity · Category · Effort` or as
+ * `Category | Severity | Effort`, followed by a bold title.
  *
  * @param {string[]} lines - the comment's visible lines.
  * @returns {FindingHeader | undefined} the header, or `undefined` when the
- *   comment does not use this format.
+ *   comment does not use either format.
  */
 function currentHeader(lines) {
-  const index = lines.slice(0, 12).findIndex((line) => line.includes('·') && line.split('**').length > 4)
-  if (index === -1) {
+  const found = findHeader(lines)
+  if (!found) {
     return
   }
-  const fields = [...lines[index].matchAll(/\*\*([^*]+)\*\*/gu)].map((match) => match[1].trim())
-  const severity = fields.at(0)
-  const titleLine = lines.slice(index + 1, index + 6).find((line) => /^\*\*.+?\*\*$/u.test(line))
+  const severity = found.fields.at(0)
+  const titleLine = lines.slice(found.index + 1, found.index + 6).find((line) => /^\*\*.+?\*\*$/u.test(line))
   return {
     severity: severity ? severity.toLowerCase() : JSON_NULL,
-    category: fields.at(1) ?? JSON_NULL,
-    effort: fields.at(2) ?? JSON_NULL,
+    category: found.fields.at(1) ?? JSON_NULL,
+    effort: found.fields.at(2) ?? JSON_NULL,
     title: titleLine ? bareTitle(titleLine.slice(2, -2)) : '',
   }
 }
@@ -429,8 +552,9 @@ function currentHeader(lines) {
 /**
  * Parse an inline finding's severity, category, effort, and title.
  *
- * Current comments open with `**Minor** · **Category** · **Effort**` and then
- * a bold title. Older comments name the severity in prose and give only a
+ * Current comments open with `**Minor** · **Category** · **Effort**` or
+ * `**Category** | **Minor** | **Effort**`, each field optionally prefixed
+ * with an emoji, and then a bold title. Older comments name the severity in prose and give only a
  * title.
  *
  * @param {string} body - an inline review comment.
@@ -594,19 +718,6 @@ export function buildRoundRecord({ pullRequest, review, findings, summaryComment
 }
 
 /**
- * Name the tags that keep a round's commits reachable.
- *
- * @param {number} pr - the pull request number.
- * @returns {CommitRange} the full tag ref names for the two commits.
- */
-export function roundTags(pr) {
-  return {
-    base: `refs/tags/dakar-eval/pr-${pr}-base`,
-    head: `refs/tags/dakar-eval/pr-${pr}-head`,
-  }
-}
-
-/**
  * @typedef {object} CorpusEntry One pinned pull request in `scripts/live-corpus.json`.
  * @property {string} tier The corpus tier, `cr-round-<size>` for rounds.
  * @property {string} repo `owner/name`.
@@ -730,200 +841,4 @@ export function pinCorpusEntry(corpus, entry) {
     throw new Error(`${entry.repo}#${entry.pr} is already pinned under tier ${corpus[index].tier}`)
   }
   return corpus.with(index, entry)
-}
-
-/**
- * @typedef {object} TagAction What to do with one round tag.
- * @property {string} name The full tag ref name.
- * @property {string} oid The commit the tag must point at.
- * @property {string} action `create` when the tag is missing, `exists` when it
- *   already points at the commit.
- */
-
-/**
- * Plan the tags for a round against the tags that already exist.
- *
- * @param {[string, string][]} wanted - tag ref names and the commits they must name.
- * @param {Map<string, string>} existing - existing tags, by full ref name.
- * @returns {TagAction[]} one action per wanted tag.
- * @throws {Error} when a tag already points at a different commit; moving it
- *   would silently change what an earlier record pinned.
- */
-export function planTags(wanted, existing) {
-  return wanted.map(([name, oid]) => {
-    const current = existing.get(name)
-    if (current !== undefined && current !== oid) {
-      throw new Error(`${name} already points at ${current}, not ${oid}`)
-    }
-    return { name, oid, action: current === undefined ? 'create' : 'exists' }
-  })
-}
-
-/**
- * Translate a GitHub Actions filter pattern into a regular expression.
- *
- * `*` matches within one path segment and `**` across segments; `?`, `+` and
- * character classes keep their regular-expression meaning, as GitHub's
- * filter syntax gives them.
- *
- * @param {string} pattern - a branch or tag filter pattern.
- * @returns {RegExp} an anchored expression for the pattern.
- */
-function filterExpression(pattern) {
-  let source = ''
-  for (let index = 0; index < pattern.length; index += 1) {
-    const character = pattern[index]
-    if (pattern.startsWith('**', index)) {
-      source += '.*'
-      index += 1
-    } else if (character === '*') {
-      source += '[^/]*'
-    } else if ('?+[]'.includes(character)) {
-      source += character
-    } else {
-      source += character.replaceAll(/[$().\\^{|}]/gu, String.raw`\$&`)
-    }
-  }
-  return new RegExp(`^${source}$`, 'u')
-}
-
-/**
- * Decide whether a list of filter patterns selects a ref name.
- *
- * Patterns apply in order; a `!` pattern removes a ref that earlier patterns
- * selected.
- *
- * @param {string | string[]} patterns - the filter's patterns.
- * @param {string} name - the tag or branch name.
- * @returns {boolean} whether the ref is selected.
- */
-export function filterSelects(patterns, name) {
-  let selected = false
-  for (const pattern of [patterns].flat().map(String)) {
-    const negated = pattern.startsWith('!')
-    if (filterExpression(negated ? pattern.slice(1) : pattern).test(name)) {
-      selected = !negated
-    }
-  }
-  return selected
-}
-
-/**
- * Read a workflow's event map, however its `on` key was written.
- *
- * @param {object} workflow - a parsed workflow file.
- * @returns {Record<string, unknown>} events by name, with `null` settings for
- *   events given without configuration.
- */
-function workflowEvents(workflow) {
-  // YAML 1.1 reads an unquoted `on` key as the boolean true.
-  const on = workflow.on ?? workflow.true
-  if (on === undefined || on === JSON_NULL) {
-    return {}
-  }
-  if (Array.isArray(on)) {
-    return Object.fromEntries(on.map((name) => [String(name), JSON_NULL]))
-  }
-  return Object(on) === on ? on : { [String(on)]: JSON_NULL }
-}
-
-/**
- * Explain whether a `push` event configuration runs on a tag.
- *
- * @param {Record<string, unknown> | null} push - the `push` event settings.
- * @param {string} tag - the tag name, without `refs/tags/`.
- * @returns {string | undefined} why the tag triggers the workflow, or
- *   `undefined` when it does not.
- */
-function pushTrigger(push, tag) {
-  const settings = push ?? {}
-  if (settings.tags !== undefined) {
-    return filterSelects(settings.tags, tag) ? `push tags filter selects ${tag}` : undefined
-  }
-  if (settings['tags-ignore'] !== undefined) {
-    return filterSelects(settings['tags-ignore'], tag) ? undefined : `push tags-ignore does not exclude ${tag}`
-  }
-  const hasBranchFilter = settings.branches !== undefined || settings['branches-ignore'] !== undefined
-  return hasBranchFilter ? undefined : 'push has no branch or tag filter, so every tag triggers it'
-}
-
-/**
- * Explain whether creating a tag would trigger a workflow.
- *
- * Creating a tag fires both `push` and `create`, so both are checked.
- *
- * @param {object} workflow - a parsed workflow file.
- * @param {string} tag - the tag name, without `refs/tags/`.
- * @returns {string[]} the reasons the tag would trigger the workflow; empty
- *   when it would not.
- */
-export function tagTriggerReasons(workflow, tag) {
-  const events = workflowEvents(workflow)
-  const reasons = []
-  if (Object.hasOwn(events, 'create')) {
-    reasons.push('create runs on every tag creation')
-  }
-  if (Object.hasOwn(events, 'push')) {
-    const reason = pushTrigger(events.push, tag)
-    if (reason) {
-      reasons.push(reason)
-    }
-  }
-  return reasons
-}
-
-/**
- * Describe the pre-merge checks that did not pass.
- *
- * @param {PremergeCheck[]} checks - a round's checks.
- * @returns {string} for example `14 (2 failed, 1 warning)`.
- */
-function checkSummary(checks) {
-  const counts = new Map()
-  for (const { status } of checks.filter((check) => check.status !== 'passed')) {
-    counts.set(status, (counts.get(status) ?? 0) + 1)
-  }
-  const parts = [...counts]
-    .toSorted(([left], [right]) => left.localeCompare(right))
-    .map(([status, count]) => `${count} ${status}`)
-  return `${checks.length} (${parts.length > 0 ? parts.join(', ') : 'none'})`
-}
-
-/**
- * Order records by size tier, then repository, then pull request.
- *
- * @param {object[]} records - round records.
- * @returns {object[]} the records in table order.
- */
-export function orderRecords(records) {
-  const tierIndex = new Map(SIZE_TIERS.map(([name], index) => [name, index]))
-  return records.toSorted(
-    (left, right) =>
-      tierIndex.get(left.round.sizeTier) - tierIndex.get(right.round.sizeTier) ||
-      left.repo.localeCompare(right.repo) ||
-      left.pr - right.pr,
-  )
-}
-
-/**
- * Render the round table for `evals/coderabbit-rounds/README.md`.
- *
- * @param {object[]} records - round records, in any order.
- * @returns {string} a Markdown table, ending with a newline.
- */
-export function renderRoundsTable(records) {
-  const header = ['Round', 'Size', 'Toolchain', 'Files', 'Findings', 'Pre-merge checks (not passed)', 'Head']
-  const rows = orderRecords(records).map((record) => [
-    `\`${record.repo}#${record.pr}\``,
-    record.round.sizeTier,
-    record.round.toolchain,
-    String(record.round.changedFiles),
-    String(record.coderabbit.findings.length),
-    checkSummary(record.coderabbit.premergeChecks),
-    `\`${record.round.head.slice(0, 8)}\``,
-  ])
-  const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column].length)))
-  const line = (cells) => `| ${cells.map((cell, column) => cell.padEnd(widths[column])).join(' | ')} |`
-  const separator = `| ${widths.map((width) => '-'.repeat(width)).join(' | ')} |`
-  return `${[line(header), separator, ...rows.map((row) => line(row))].join('\n')}\n`
 }
