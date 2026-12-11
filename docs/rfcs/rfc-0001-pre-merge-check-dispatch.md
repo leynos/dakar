@@ -414,9 +414,19 @@ _Table 3: Corpus tiers and the arms each runs._
 - 47 rounds carry 173 inline findings between them. The 11 rounds without
   findings test precision.
 - Every round records CodeRabbit's pre-merge check results, recovered from the
-  edit history of its summary comment. Most rounds ran the 4 built-in checks
-  and the 10 df12 organization checks, so the per-check reference exists for
-  the whole corpus rather than for a subset.
+  edit history of its summary comment. Fifty-five rounds carry both the 4
+  built-in checks and the 10 df12 organization checks. `netsuke-pr-1274`
+  carries only the 10 df12 checks, and the two `leynos/concordat` rounds
+  (`concordat-pr-433` and `concordat-pr-440`) carry only the 4 built-in checks.
+  Of the 15 checks in `examples/df12-code-review.yaml`, 10 appear in the
+  records with a CodeRabbit status. Five appear in no record: Security and
+  Privacy; Performance and Resource Use; Concurrency and State; Architectural
+  Complexity and Maintainability; and Rust Compiler Lint Integrity. Dakar's
+  verdicts on those five have no CodeRabbit status to agree with, and the
+  adjudication protocol has no item for them, because its pre-merge items come
+  from the records. Record names differ from policy names in case (for example,
+  `User-Facing Documentation` for `User-facing documentation`), so matching
+  must ignore case.
 - Each round is CodeRabbit's first review, which covers the whole change. This
   removes the incremental-round confound recorded in section 4.4 of the review
   skill design.
@@ -452,11 +462,12 @@ decision criteria respect that.
   Some check results are `inconclusive`, which is CodeRabbit's own outcome.
   Recall is reported as recall against CodeRabbit, not against ground truth.
 - The primary condition holds the df12 policy fixed for every Dakar arm, which
-  isolates dispatch. CodeRabbit ran the df12 organization checks on most
-  rounds, so its statuses are a like-for-like reference for those checks. A
-  secondary condition runs arm `relevant` with each repository's own policy,
-  where one exists and differs from the df12 policy, against CodeRabbit's check
-  statuses.
+  isolates dispatch. CodeRabbit ran the df12 organization checks on 56 of the
+  58 rounds, so its statuses are a like-for-like reference for the 10 policy
+  checks it reports, in those rounds. The other five policy checks have no
+  reference (see Corpus). A secondary condition runs arm `relevant` with each
+  repository's own policy, where one exists and differs from the df12 policy,
+  against CodeRabbit's check statuses.
 
 ### Arms and fixed inputs
 
@@ -502,24 +513,30 @@ both figures.
 
 ### Metrics
 
-- **Recall:** adjudicated-real CodeRabbit inline findings matched by an accepted
-  Dakar finding. A match needs the same file, an anchor within five lines, and
-  an adjudicated judgement that both findings describe the same defect; two
-  unrelated defects near each other do not match. The five-line window is a
-  proposed starting point.
-- **Precision:** adjudicated-real accepted Dakar findings, divided by all
-  accepted Dakar findings, including those CodeRabbit did not report.
+- **Strict recall:** adjudicated-real CodeRabbit inline findings matched by an
+  accepted Dakar finding. A match needs the same file, an anchor within five
+  lines, and an adjudicated `same_issue` label: both findings describe the same
+  defect. Two unrelated defects near each other do not match. The five-line
+  window is a proposed starting point. The protocol's semantic and lenient
+  recall (adjudication protocol, §7.2) are reported under those names.
+- **Precision:** accepted Dakar findings adjudicated `valid` or
+  `partially_valid`, divided by accepted Dakar findings with a non-abstained
+  label, including those CodeRabbit did not report. Abstentions are reported
+  beside it (adjudication protocol, §7.2).
 - **Per-check coverage:** relevant checks with a verdict or citation, divided by
   relevant checks. Relevance is adjudicated blind to the arm.
-- **Per-check agreement:** Dakar verdicts that match CodeRabbit's status for the
-  same check, where CodeRabbit reports a conclusive status for it. CodeRabbit
-  colours a failed check by its `mode` (`warning` or `error`), so agreement
-  compares outcomes, not severity: Dakar `fail` agrees with CodeRabbit
+- **Per-check status agreement:** Dakar verdicts that match CodeRabbit's status
+  for the same check, where CodeRabbit reports a conclusive status for it.
+  CodeRabbit colours a failed check by its `mode` (`warning` or `error`), so
+  agreement compares outcomes, not severity: Dakar `fail` agrees with CodeRabbit
   `warning` or `error`, and Dakar `pass` agrees with CodeRabbit `pass`.
   CodeRabbit reports a check that does not apply as `pass`, so Dakar
   `not_applicable` agrees with `pass` and is also counted separately. Every
   other pair disagrees. A check with `mode: off` is not dispatched, and an
-  inconclusive or missing CodeRabbit status is excluded and counted.
+  inconclusive or missing CodeRabbit status is excluded and counted. Per-check
+  reference agreement, against the adjudicated `referenceVerdict`, is reported
+  beside this metric. It also covers the stale inconclusive results that the
+  protocol scores for Dakar (adjudication protocol, §7.2).
 - **Duplicate rate** before and after deduplication, and **wrongly merged
   findings**, meaning merged pairs that adjudicate as distinct.
 - **Cost:** reported USD per review, from `reportedUsd` in the harness summary

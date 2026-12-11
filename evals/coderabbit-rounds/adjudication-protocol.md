@@ -118,7 +118,8 @@ _Table 2: adopted practices and their sources._
 - **Gold-set size.** OL recommends 200 to 500 annotated cases. DO samples 200
   per week. FAGI and PF do not fix a size. The corpus has 173 CodeRabbit
   findings in total, so the OL range is unreachable for task 1. The protocol
-  uses a stratified third of the reference and reports bootstrap intervals.
+  uses a stratified sample of 52 of the 173 findings (about 30%) as its gold
+  reference and reports bootstrap intervals.
 - **Single strong judge or panel.** MLAI §9.3 asks for a judge more capable
   than the evaluated model. FAGI and PF cite Verga et al.: a panel of smaller
   judges from different families beat one large judge at over seven times lower
@@ -232,9 +233,13 @@ Results that need no model judgement are labelled by rule, with
 ### 3.4 Queue order
 
 All task 1 cards from both sources and all rounds are interleaved in one seeded
-random order; the seed is recorded. Task 2 items are shuffled within each round
-(round context stays cached, §8.2) and rounds are shuffled. The same order is
-given to human labellers, so fatigue does not fall on one source or one round.
+random order; the seed is recorded. The queue is formed only after the cards of
+both sources have been collected, so a judge cannot infer the source from where
+a card falls in the batch. A Dakar run set collected after the CodeRabbit
+labels exist is queued with sentinels from both sources (§6.4), so no batch
+holds one source alone. Task 2 items are shuffled within each round (round
+context stays cached, §8.2) and rounds are shuffled. The same order is given to
+human labellers, so fatigue does not fall on one source or one round.
 
 ## 4. Protocol
 
@@ -256,13 +261,17 @@ Controls:
   instructions and the check text. It cannot execute code, run tests or reach
   the network. A claim that needs execution to settle is a legitimate reason to
   abstain.
-- **Citations.** Every `valid`, `partially_valid` and `invalid` label, every
-  check verdict and every match label must cite at least one `path`, line range
-  and short quote at the head (or base, for regressions). The orchestrator
-  validates each citation mechanically: the path exists at that commit, the
-  range lies within the file, and the quote matches those lines after
-  whitespace normalization. A verdict with no valid citation is retried once
-  with the validation error appended; a second failure counts as
+- **Citations.** Every `valid`, `partially_valid` and `invalid` label and every
+  match label must cite code: at least one `path`, line range and short quote
+  at the head (or base, for regressions). Every check verdict must cite at
+  least one source, which may be code or pull request metadata (`pr_title`,
+  `pr_body` or `linked_issues`, with null path and line range). The
+  orchestrator validates each code citation mechanically: the path exists at
+  that commit, the range lies within the file, and the quote matches those
+  lines after whitespace normalization. It validates each metadata citation
+  against the metadata snapshot in §3.1: the quote must appear in the named
+  field after whitespace normalization. A verdict with no valid citation is
+  retried once with the validation error appended; a second failure counts as
   `cannot_determine` with `abstainReason: "citation_invalid"`.
 - **Internal consistency.** Where the schema decomposes a verdict (task 2
   requirements, task 3 fix-resolution answers), the orchestrator recomputes the
@@ -312,7 +321,8 @@ Rules, applied in order:
      result.
    - task 3 `same_issue` between two findings of the same source (a duplicate
      removes an item from the recall denominator).
-   If such an outcome has only a 2-to-1 majority, the item escalates to a human.
+   Such an outcome needs three matching votes and no abstention. A 2-to-1
+   split, or two matching votes with one abstention, escalates to a human.
 2. **Two or more abstentions**: escalate to a human.
 3. **Majority**: two or three votes for one label decide it. Unanimous gives
    `confidence: "high"`; 2-to-1 gives `"medium"`.
@@ -441,14 +451,17 @@ the gold label.
 
 ### 6.2 Gold subset
 
-| Task | Gold items                                                                                       | Stratification                                  |
-| ---- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| 1    | 40 CodeRabbit findings (all 22 `major` and 18 others) and 20 Dakar findings from a pilot run     | Severity, category, toolchain, size tier        |
-| 2    | 60 check results: 30 of the 82 `warning` or `failed`, 30 `passed`; rule-triaged results excluded | Check name, toolchain, recorded status          |
-| 3    | 40 candidate pairs from the pilot run                                                            | Anchor distance: ≤ 5 lines, 6 to 50, other file |
+| Task | Gold items                                                                                    | Stratification                                  |
+| ---- | --------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 1    | 52 CodeRabbit findings (all 34 `major` and 18 others) and 20 Dakar findings from a pilot run  | Severity, category, toolchain, size tier        |
+| 2    | 60 check results: 30 of 115 `warning` or `failed`, 30 `passed`; rule-triaged results excluded | Check name, toolchain, recorded status          |
+| 3    | 40 candidate pairs from the pilot run                                                         | Anchor distance: ≤ 5 lines, 6 to 50, other file |
 
 _Table 3: gold subset. Items used as few-shot examples are drawn from a
-separate hold-out of four items per task and never appear in the gold set._
+separate hold-out of four items per task and never appear in the gold set. The
+task 1 CodeRabbit items are every `major` finding (34) plus 18 others, a seeded
+random sample of the 139 `minor` and `trivial` findings, allocated in
+proportion to their 112 and 27 counts (15 minor and 3 trivial)._
 
 Because the reference set is small, labelling all 173 CodeRabbit findings by
 hand is a reasonable upgrade when time allows; it removes the largest single
@@ -704,21 +717,42 @@ Field rules:
   or `partially_valid`, any `inScope` value except `preexisting_unchanged`, and
   no `duplicateOf`. `partially_valid` findings count towards recall (§10). A
   sensitivity variant counts `valid` only.
-- **Strict recall**: reference findings assigned a `same_issue` match by an
-  accepted Dakar finding, divided by the reference set. **Lenient recall** also
-  counts `related`.
-- **Precision**: accepted Dakar findings labelled `valid` or `partially_valid`,
-  divided by accepted Dakar findings with a non-abstained label. Abstentions
-  are reported beside it.
-- **Per-check agreement**: each tool's per-check outcome against
-  `referenceVerdict`, excluding `not_assessable` and recorded `none`.
+- **Anchor distance**: the smallest number of lines separating the two
+  findings' cited ranges, zero when they overlap. Each pair records it as
+  `anchorDistance`.
+- **Strict recall** (RFC 0001 "Strict recall"): reference findings with a
+  `same_issue` match to an accepted Dakar finding in the same file at an anchor
+  distance of five lines or fewer, divided by the reference set.
+- **Semantic recall**: reference findings with a `same_issue` match to an
+  accepted Dakar finding in any file, divided by the reference set.
+- **Lenient recall**: semantic recall, also counting `related` matches. Strict
+  recall is never higher than semantic recall, and semantic recall is never
+  higher than lenient recall.
+- **Precision** (RFC 0001 "Precision"): accepted Dakar findings labelled `valid`
+  or `partially_valid`, divided by accepted Dakar findings with a non-abstained
+  label, including findings CodeRabbit did not report. Abstentions are reported
+  beside it.
+- **Per-check reference agreement**: each arm's per-check outcome against
+  `referenceVerdict`, on every check result that has a reference verdict. For
+  Dakar this includes the 70 stale results that §3.3 scores against a reference
+  verdict. Results with no reference verdict are excluded and counted.
+- **CodeRabbit's recorded outcome** against `referenceVerdict`: the same
+  comparison for CodeRabbit. Recorded `none` is excluded here, and only here,
+  because it has no outcome to score.
+- **Per-check status agreement** (RFC 0001): Dakar's outcome against
+  CodeRabbit's recorded status, using the RFC's agreement table. Results where
+  CodeRabbit's status is `inconclusive` (recorded `none`) are excluded, because
+  there is no status to agree with. It is reported beside per-check reference
+  agreement, under its own name.
 - **Anchor-rule agreement**: agreement between RFC 0001's five-line anchor rule
   and the task 3 label, reported to show what the deterministic rule misses.
 
-Assignment from pair labels to matches: a maximum-weight bipartite matching per
-round, with weight 2 for `same_issue`, 1 for `related`, and 0 otherwise, ties
-broken by the smaller anchor distance. Many-to-one cases (one Dakar finding
-covering two CodeRabbit findings) are reported alongside the one-to-one figures.
+Assignment from pair labels to matches: a one-to-one bipartite matching per
+round, optimized in this order: (1) the number of `same_issue` assignments,
+maximized; (2) the number of `related` assignments, maximized; (3) the total
+anchor distance, minimized. Pairs labelled `different` or `cannot_determine`
+are never assigned. Many-to-one cases (one Dakar finding covering two
+CodeRabbit findings) are reported alongside the one-to-one figures.
 
 ## 8. Cost and operational notes
 
@@ -756,8 +790,13 @@ below bring it down.
   turn's cached context.
 - **Reuse.** The task 2 blind verdict is computed once per round and check and
   reused for every Dakar arm and repeat. Task 1 and task 3 labels are cached by
-  the content hash of the normalized card or pair; Dakar repeats that produce
-  identical findings cost nothing.
+  the content hash of the normalized card or pair, together with the base and
+  head commits, the policy and AGENTS digests (§7.1 `inputs`), the protocol
+  version and the normalizer version. Identical card text in two rounds can
+  rest on different code or policy, so a hash alone could reuse a label that
+  the second round's evidence does not support. Task 2 verdicts use the same
+  key, plus the round and check. Dakar repeats that produce identical findings
+  cost nothing.
 - **Pair pre-filter for task 3.** Judge every same-round pair on the same path.
   Judge cross-path pairs only for the highest lexical or embedding similarity
   above a threshold calibrated on the 40 gold pairs, keeping the threshold that
@@ -771,10 +810,12 @@ below bring it down.
 
 - **Order of work.** (1) Preparation and rule triage. (2) Pilot Dakar run on
   12 rounds for gold material. (3) Human gold labelling. (4) Calibration of
-  mode A and mode B. (5) Task 1 on the CodeRabbit reference, then same-source
-  duplicate detection with task 3. (6) Task 2 blind and reveal. (7) Benchmark
-  runs: task 1 on accepted Dakar findings (pooled, with sentinels), task 3 on
-  pairs, task 2 reveal on Dakar per-check verdicts.
+  mode A and mode B. (5) Task 1 on the CodeRabbit reference, queued together
+  with the first benchmark Dakar run set so that both sources are collected
+  before the queue is formed (§3.4), then same-source duplicate detection with
+  task 3. (6) Task 2 blind and reveal. (7) Benchmark runs: task 1 on the
+  accepted Dakar findings of the later run sets (pooled, with sentinels), task
+  3 on pairs, task 2 reveal on Dakar per-check verdicts.
 - **Reproducibility.** The prompts, rubric, normalizer, tool definitions, model
   snapshots and decoding settings are versioned and stored with the corpus (SPR
   §7.6, §8.2); the record carries their digests.
@@ -1449,7 +1490,10 @@ by the normalizer. The same turn is used for each Dakar arm's per-check verdict.
 Orchestrator validation: the turn 1 verdict must equal the verdict recomputed
 from `requirements`; `revisedFromBlind: true` requires a non-null
 `revisionBasis` that names a `verified_true` claim; `incorrect` and `correct`
-must be consistent with `finalVerdict` and the recorded outcome.
+must be consistent with `finalVerdict` and the recorded outcome. A citation
+whose `source` is `pr_title`, `pr_body` or `linked_issues` must quote the named
+field of the §3.1 snapshot, with null path and line range; the other sources
+are checked as in §4.1.
 
 ### 9.3 Task 3: match between two findings
 
@@ -1514,12 +1558,15 @@ Then classify location:
 - same_file_elsewhere: same file, different region;
 - different_files.
 
-Label, computed from the two answers:
-- same_issue: both yes;
-- related: at least one yes or partly, but not both yes (one subsumes the
-  other, they share a root cause, or they overlap in part);
-- different: both no;
-- cannot_determine: either answer unknown and neither answer yes.
+Label, computed from the two answers. Apply the rules in this order, so that
+every pair of answers receives exactly one label:
+- cannot_determine: neither answer is yes, and at least one is unknown;
+- same_issue: both answers are yes;
+- related: at least one answer is yes or partly (one subsumes the other, they
+  share a root cause, or they overlap in part);
+- different: both answers are no.
+For example, (partly, unknown) is cannot_determine, and (yes, unknown) is
+related.
 
 Location informs the answers but does not decide the label: two findings at
 the same lines can be different issues, and findings in different files can be
