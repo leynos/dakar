@@ -139,6 +139,21 @@ describe('tag', () => {
     assert.deepEqual(result.requests, [])
   })
 
+  test('asks only for the round\'s tags and ignores another round that matches as a substring', () => {
+    const box = sandbox()
+    recorded(box)
+    const fixtures = roundFixtures(box)
+    // GitHub's ref query matches substrings, so pr-7- also returns spr-7-base.
+    fixtures.tags.repository.refs.nodes = [{ name: 'spr-7-base', target: { oid: box.later } }]
+
+    const result = runCli(box, fixtures, ['tag', '--dry-run', ...ROUND])
+
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.tagQueries.length, 1)
+    assert.equal(result.tagQueries[0].prefix, 'pr-7-')
+    assert.match(result.stdout, /pr-7-base [0-9a-f]{40}: would create/u)
+  })
+
   test.each(modes)('refuses when an existing tag points at another commit (flags %j)', (flags) => {
     const box = sandbox()
     recorded(box)

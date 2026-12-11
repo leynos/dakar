@@ -375,19 +375,27 @@ export function fetchRound(round) {
  */
 
 /**
- * Read the `dakar-eval` tags a repository already has.
+ * Read the round's existing `dakar-eval` tags.
  *
- * @param {RoundReference} round - any round in the repository.
- * @returns {ExistingTags} the repository's node identifier and existing tags.
+ * The request asks only for names containing `pr-<n>-`, so a repository with
+ * more than one page of `dakar-eval` tags cannot hide the round's own two; the
+ * answer is then filtered to exact `pr-<n>-` names, because GitHub's ref query
+ * matches substrings.
+ *
+ * @param {RoundReference} round - the round whose tags are wanted.
+ * @returns {ExistingTags} the repository's node identifier and the round's
+ *   existing tags.
  * @throws {Error} when the request fails.
  */
 export function existingTags(round) {
+  const prefix = `pr-${round.pr}-`
   const data = graphqlQuery(
-    `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
-       id refs(refPrefix: "refs/tags/dakar-eval/", first: 100) { nodes { name target { oid } } } } }`,
-    { owner: round.owner, name: round.name },
+    `query($owner: String!, $name: String!, $prefix: String!) { repository(owner: $owner, name: $name) {
+       id refs(refPrefix: "refs/tags/dakar-eval/", query: $prefix, first: 100) { nodes { name target { oid } } } } }`,
+    { owner: round.owner, name: round.name, prefix },
   ).repository
-  const tags = new Map(data.refs.nodes.map((node) => [`refs/tags/dakar-eval/${node.name}`, node.target.oid]))
+  const own = data.refs.nodes.filter((node) => node.name.startsWith(prefix))
+  const tags = new Map(own.map((node) => [`refs/tags/dakar-eval/${node.name}`, node.target.oid]))
   return { id: data.id, tags }
 }
 

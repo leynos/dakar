@@ -6,7 +6,8 @@
  * directory, a corpus file, and a fake `gh` early on `PATH`. The fake answers
  * GraphQL requests from fixture data (a fixture given as an array answers
  * successive requests of its kind in turn, which is how pagination is
- * exercised) and logs every request, with the variables of each mutation, so
+ * exercised) and logs every request, with the variables of each mutation and
+ * tag query, so
  * tests can prove what was read and written. Nothing here contacts GitHub, and
  * every Git process goes through the harvester's own sanitized helper.
  *
@@ -52,7 +53,7 @@ args.forEach((arg, index) => {
 })
 const log = readFileSync(process.env.FAKE_GH_LOG, 'utf8').split('\\n').filter(Boolean)
 const seen = log.filter((line) => (line.startsWith('{') ? JSON.parse(line).kind : line) === kind).length
-appendFileSync(process.env.FAKE_GH_LOG, (kind === 'createRef' ? JSON.stringify({ kind, ...variables }) : kind) + '\\n')
+appendFileSync(process.env.FAKE_GH_LOG, (kind === 'createRef' || kind === 'tags' ? JSON.stringify({ kind, ...variables }) : kind) + '\\n')
 const fixtures = JSON.parse(readFileSync(process.env.FAKE_GH_FIXTURES, 'utf8'))
 const fixture = Array.isArray(fixtures[kind]) ? fixtures[kind][seen] : fixtures[kind]
 if (fixture === undefined) {
@@ -124,8 +125,8 @@ export function sandbox({ workflow, headWorkflow } = {}) {
  * @param {object} fixtures - fake `gh` answers by request kind.
  * @param {string[]} args - CLI arguments.
  * @param {Record<string, string>} [environment] - extra environment variables.
- * @returns {object} the process result, the request kinds in order, and the
- *   variables of each `createRef` mutation.
+ * @returns {object} the process result, the request kinds in order, the
+ *   variables of each `createRef` mutation, and those of each tag query.
  */
 export function runCli(box, fixtures, args, environment = {}) {
   const fixturePath = join(box.root, 'fixtures.json')
@@ -152,6 +153,7 @@ export function runCli(box, fixtures, args, environment = {}) {
     ...result,
     requests: entries.map(({ kind }) => kind),
     mutations: entries.filter(({ kind }) => kind === 'createRef').map(({ kind: _kind, ...variables }) => variables),
+    tagQueries: entries.filter(({ kind }) => kind === 'tags').map(({ kind: _kind, ...variables }) => variables),
   }
 }
 
