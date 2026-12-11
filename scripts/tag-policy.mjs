@@ -15,6 +15,15 @@
 /** JSON `null`, for absent workflow settings. */
 const JSON_NULL = JSON.parse('null')
 
+// GitHub filter syntax: `**` crosses path separators, `*` does not, and `?`,
+// `+`, `[` and `]` keep their regular-expression meaning. Every other regular
+// expression metacharacter is matched literally.
+const GLOB_TOKEN = /\*\*|\*|[$().\\^{|}]/gu
+const GLOB_SOURCE = new Map([
+  ['**', '.*'],
+  ['*', '[^/]*'],
+])
+
 /**
  * @typedef {object} TagNames The two tags a round needs.
  * @property {string} base The full tag ref name for the round's base commit.
@@ -72,20 +81,7 @@ export function planTags(wanted, existing) {
  * @returns {RegExp} an anchored expression for the pattern.
  */
 function filterExpression(pattern) {
-  let source = ''
-  for (let index = 0; index < pattern.length; index += 1) {
-    const character = pattern[index]
-    if (pattern.startsWith('**', index)) {
-      source += '.*'
-      index += 1
-    } else if (character === '*') {
-      source += '[^/]*'
-    } else if ('?+[]'.includes(character)) {
-      source += character
-    } else {
-      source += character.replaceAll(/[$().\\^{|}]/gu, String.raw`\$&`)
-    }
-  }
+  const source = pattern.replaceAll(GLOB_TOKEN, (token) => GLOB_SOURCE.get(token) ?? `\\${token}`)
   return new RegExp(`^${source}$`, 'u')
 }
 
@@ -161,15 +157,9 @@ function pushTrigger(push, tag) {
  */
 export function tagTriggerReasons(workflow, tag) {
   const events = workflowEvents(workflow)
-  const reasons = []
-  if (Object.hasOwn(events, 'create')) {
-    reasons.push('create runs on every tag creation')
-  }
-  if (Object.hasOwn(events, 'push')) {
-    const reason = pushTrigger(events.push, tag)
-    if (reason) {
-      reasons.push(reason)
-    }
-  }
-  return reasons
+  const reasons = [
+    Object.hasOwn(events, 'create') ? 'create runs on every tag creation' : undefined,
+    Object.hasOwn(events, 'push') ? pushTrigger(events.push, tag) : undefined,
+  ]
+  return reasons.filter((reason) => reason !== undefined)
 }

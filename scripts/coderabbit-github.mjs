@@ -325,15 +325,15 @@ function pushedCommits(pullRequest, review) {
 }
 
 /**
- * Fetch what GitHub records about one round.
+ * Read a round's pull request and refuse one the corpus cannot hold.
  *
  * @param {RoundReference} round - the round.
- * @returns {object} the pull request, review, findings, summary comment, its
- *   revisions, and the commits that may post-date the round's head.
- * @throws {Error} when the pull request is missing, unmerged, not eligible for
- *   the corpus, has no CodeRabbit review or summary, or a request fails.
+ * @returns {object} the pull request as `ROUND_QUERY` returns it.
+ * @throws {Error} when the pull request is missing, unmerged, or not a merge
+ *   into the default branch of a public, active repository, or the request
+ *   fails.
  */
-export function fetchRound(round) {
+function eligiblePullRequest(round) {
   const repository = graphqlQuery(ROUND_QUERY, { owner: round.owner, name: round.name, number: round.pr }).repository
   const pullRequest = repository?.pullRequest
   if (!pullRequest) {
@@ -345,11 +345,38 @@ export function fetchRound(round) {
   if (!isCorpusEligible(targetOf(pullRequest, repository))) {
     throw new Error(`${round.repo}#${round.pr} is not a merge into the default branch of a public, active repository`)
   }
+  return pullRequest
+}
+
+/**
+ * Select a pull request's first CodeRabbit review and its summary comment.
+ *
+ * @param {RoundReference} round - the round, for the error message.
+ * @param {object} pullRequest - the pull request as `ROUND_QUERY` returns it.
+ * @returns {{review: object, summary: object}} the review and summary comment.
+ * @throws {Error} when either is missing.
+ */
+function coderabbitRound(round, pullRequest) {
   const review = firstReviewBy(pullRequest.reviews.nodes.map((node) => reviewSummary(node)), BOT)
   const summary = summaryCommentOf(pullRequest)
   if (!review || !summary) {
     throw new Error(`${round.repo}#${round.pr} has no CodeRabbit review on a commit, or no summary comment`)
   }
+  return { review, summary }
+}
+
+/**
+ * Fetch what GitHub records about one round.
+ *
+ * @param {RoundReference} round - the round.
+ * @returns {object} the pull request, review, findings, summary comment, its
+ *   revisions, and the commits that may post-date the round's head.
+ * @throws {Error} when the pull request is missing, unmerged, not eligible for
+ *   the corpus, has no CodeRabbit review or summary, or a request fails.
+ */
+export function fetchRound(round) {
+  const pullRequest = eligiblePullRequest(round)
+  const { review, summary } = coderabbitRound(round, pullRequest)
   const comments = readAllPages(REVIEW_COMMENTS_QUERY, review.id, (data) => data.node.comments)
   return {
     pullRequest: { repo: round.repo, pr: round.pr, url: pullRequest.url, title: pullRequest.title },
