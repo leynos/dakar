@@ -831,6 +831,8 @@ export function roundFindings(comments) {
  * @param {CorpusEntry[]} corpus - the current corpus.
  * @param {CorpusEntry} entry - the round's entry.
  * @returns {CorpusEntry[]} the updated corpus; the input is not modified.
+ * @throws {Error} when the pull request is already pinned under a tier that is
+ *   not a `cr-round-*` tier.
  */
 export function pinCorpusEntry(corpus, entry) {
   const index = corpus.findIndex((existing) => existing.repo === entry.repo && existing.pr === entry.pr)

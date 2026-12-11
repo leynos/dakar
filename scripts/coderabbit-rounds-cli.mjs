@@ -153,6 +153,8 @@ function buildRecord(round, workDir) {
  * @param {CorpusPaths} paths - the corpus locations.
  * @param {import('./coderabbit-github.mjs').RoundReference} round - the round.
  * @param {object} record - the round's record.
+ * @throws {Error} when the corpus cannot be read or parsed, the round is
+ *   already pinned under another tier, or a file cannot be written.
  */
 function writeRecord(paths, round, record) {
   const corpus = pinCorpusEntry(JSON.parse(readFileSync(paths.corpus, 'utf8')), corpusEntryFor(record))
@@ -254,6 +256,8 @@ function tagRound(paths, reference, workDir, dryRun) {
  *
  * @param {CorpusPaths} paths - the corpus locations.
  * @returns {object[]} the records.
+ * @throws {Error} when the records directory or a record cannot be read, or a
+ *   record is not valid JSON.
  */
 function loadRecords(paths) {
   return readdirSync(paths.recordsDir)
