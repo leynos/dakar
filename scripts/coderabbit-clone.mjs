@@ -160,7 +160,10 @@ export function fetchDiffBlobs(cloneDir, recordedBase, head) {
   const base = git(cloneDir, ['merge-base', recordedBase, head], OFFLINE)
   const fields = gitRaw(cloneDir, ['diff-tree', '-r', '-z', '--no-renames', base, head], OFFLINE).split('\0').filter(Boolean)
   const oids = []
-  for (const meta of fields.filter((field) => field.startsWith(':'))) {
+  // With `-z --no-renames` each change is one metadata field then one verbatim
+  // path field, so a path that begins with a colon must not be read as metadata.
+  for (let index = 0; index + 1 < fields.length; index += 2) {
+    const meta = fields[index]
     const [oldMode, newMode, oldOid, newOid] = meta.slice(1).split(' ')
     oids.push(...withoutNull([oldMode === GITLINK_MODE ? NULL_OID : oldOid, newMode === GITLINK_MODE ? NULL_OID : newOid]))
   }
@@ -231,7 +234,7 @@ export function commitsAfter(cloneDir, head, tips, excluded = []) {
  *   blobs; call `fetchDiffBlobs` first.
  * @param {string} recordedBase - the base CodeRabbit recorded.
  * @param {string} head - the reviewed head.
- * @returns {import('./coderabbit-round-record.mjs').RoundDiff} the diff.
+ * @returns {import('./coderabbit-record-builder.mjs').RoundDiff} the diff.
  * @throws {Error} when Git cannot read either commit or a changed blob.
  */
 export function describeDiff(cloneDir, recordedBase, head) {

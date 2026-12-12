@@ -79,7 +79,7 @@ process.stdout.write(JSON.stringify({ data: answer }))
 export function commit(repo, path, text) {
   mkdirSync(join(repo, path, '..'), { recursive: true })
   writeFileSync(join(repo, path), text)
-  git(repo, ['add', path])
+  git(repo, ['add', '--', `:(literal)${path}`])
   git(repo, ['commit', '--quiet', '-m', `change ${path}`])
   return git(repo, ['rev-parse', 'HEAD'])
 }

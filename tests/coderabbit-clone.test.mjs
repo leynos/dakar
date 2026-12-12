@@ -198,6 +198,11 @@ describe('a blob-filtered clone', () => {
     commit(source, '.github/workflows/ci.yml', WORKFLOW)
     commit(source, 'src/lib.rs', 'fn main() {}\n')
     const head = commit(source, 'README.md', 'one\ntwo\n')
+    return { ...cloneOf(source), base, head }
+  }
+
+  /** Serve a repository as a filtering remote, and make the blobless clone of it. */
+  function cloneOf(source) {
     const remotes = scratch('dakar-rounds-remotes-')
     const remote = join(remotes, 'example', 'widget.git')
     git(remotes, ['clone', '--quiet', '--bare', '--no-local', source, remote])
@@ -205,7 +210,7 @@ describe('a blob-filtered clone', () => {
     git(remote, ['config', 'uploadpack.allowAnySHA1InWant', 'true'])
     const work = scratch('dakar-rounds-work-')
     const clone = ensureClone('example/widget', work, `file://${remotes}`)
-    return { clone, base, head, remote }
+    return { clone, remote }
   }
 
   /** Point the clone at a remote that does not exist. */
@@ -271,6 +276,24 @@ describe('a blob-filtered clone', () => {
     assert.deepEqual(triggeringWorkflows(clone, 'dakar-eval/pr-1-head', tip), [
       '.github/workflows/ci.yml: push tags filter selects dakar-eval/pr-1-head',
     ])
+  })
+
+  test('fetchDiffBlobs reads each change as a metadata and path pair, whatever the path starts with', () => {
+    const source = initRepository()
+    commit(source, 'README.md', 'one\n')
+    commit(source, 'gone.md', 'bye\n')
+    const base = commit(source, 'keep.md', 'keep\n')
+    git(source, ['rm', '--quiet', 'gone.md'])
+    commit(source, ':notes.md', 'colon\n')
+    git(source, ['update-index', '--add', '--cacheinfo', `160000,${base},vendor`])
+    git(source, ['commit', '--quiet', '-m', 'add a submodule'])
+    const head = git(source, ['rev-parse', 'HEAD'])
+    const { clone } = cloneOf(source)
+
+    fetchDiffBlobs(clone, base, head)
+    dropRemote(clone)
+
+    assert.deepEqual(describeDiff(clone, base, head).paths, [':notes.md', 'gone.md', 'vendor'])
   })
 
   test('fetchDiffBlobs throws with the fetch diagnostic when the remote is unreachable', () => {
