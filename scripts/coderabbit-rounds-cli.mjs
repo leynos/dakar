@@ -23,8 +23,9 @@
  * Git access in `scripts/coderabbit-clone.mjs`, file writes in
  * `scripts/coderabbit-record-store.mjs`, and every rule about which rounds
  * qualify and what a record holds in `scripts/coderabbit-comments.mjs`,
- * `scripts/coderabbit-round-record.mjs` and `scripts/coderabbit-corpus.mjs`. A failed `gh`
- * or `git` command always throws, naming the command, so no safeguard can
+ * `scripts/coderabbit-round-record.mjs`, `scripts/coderabbit-candidates.mjs`,
+ * `scripts/coderabbit-record-builder.mjs` and `scripts/coderabbit-corpus.mjs`.
+ * A failed `gh` or `git` command always throws, naming the command, so no safeguard can
  * pass on missing evidence.
  *
  * @module
@@ -53,7 +54,8 @@ import {
   findCandidates,
   parseRoundReference,
 } from './coderabbit-github.mjs'
-import { buildRoundRecord, recordedBaseOf, roundRevision } from './coderabbit-round-record.mjs'
+import { buildRoundRecord } from './coderabbit-record-builder.mjs'
+import { recordedBaseOf, roundRevision } from './coderabbit-round-record.mjs'
 import { assertRecordBelongsTo, jsonText, loadRecords, readRecord, writeRecord } from './coderabbit-record-store.mjs'
 import { withRoundsTable } from './rounds-table.mjs'
 import { planTags, roundTags } from './tag-policy.mjs'
@@ -83,7 +85,7 @@ export const DEFAULT_PATHS = Object.freeze({
  * @throws {Error} when GitHub or Git fails, a commit cannot be fetched, or the
  *   round has no pre-merge table.
  */
-function buildRecord(round, workDir) {
+function fetchVerifiedRound(round, workDir) {
   const fetched = fetchRound(round)
   const head = fetched.review.commit
   const cloneDir = ensureClone(round.repo, workDir)
@@ -120,7 +122,7 @@ function buildRecord(round, workDir) {
  * @throws {Error} naming the repository when the default branch cannot be
  *   refreshed or a workflow cannot be read; the check fails closed.
  */
-function workflowBlockers(round, workDir, wanted) {
+function fetchTriggeringWorkflowLines(round, workDir, wanted) {
   try {
     const cloneDir = ensureClone(round.repo, workDir)
     const defaultBranch = refreshDefaultBranch(cloneDir)
@@ -151,7 +153,7 @@ function workflowBlockers(round, workDir, wanted) {
  * `--dry-run` withholds only the writes to GitHub. It still contacts GitHub
  * (one read-only query for the round's existing tags) and the repository's
  * remote, and it updates the clone cache under the work directory (see
- * `workflowBlockers`). It never changes a record, the corpus, or a tag.
+ * `fetchTriggeringWorkflowLines`). It never changes a record, the corpus, or a tag.
  *
  * @param {import('./coderabbit-record-store.mjs').CorpusPaths} paths - the corpus locations.
  * @param {string} reference - `owner/repo#number`.
@@ -169,7 +171,7 @@ function tagRound(paths, reference, workDir, dryRun) {
     [names.base, record.round.base],
     [names.head, record.round.head],
   ]
-  const blockers = workflowBlockers(round, workDir, wanted)
+  const blockers = fetchTriggeringWorkflowLines(round, workDir, wanted)
   if (blockers.length > 0) {
     throw new Error(`${reference}: a dakar-eval tag would trigger workflows:\n${blockers.join('\n')}`)
   }
@@ -193,7 +195,25 @@ const OPTIONS = {
   'records-dir': { type: 'string' },
   corpus: { type: 'string' },
   'dry-run': { type: 'boolean' },
+  help: { type: 'boolean' },
 }
+
+/** The text `--help` prints; `tag --dry-run` is stated in full because it is not read-only. */
+const USAGE = `usage: coderabbit-rounds-cli.mjs <command> [options]
+
+commands:
+  candidates --search <query> [--out <file>]   list candidate rounds
+  record --round <owner/repo#pr> ...           write each record and pin it
+  tag --round <owner/repo#pr> ... [--dry-run]  create the dakar-eval tags
+  table                                        rewrite the README round table
+
+options: --work <dir> --records-dir <dir> --corpus <file> --help
+
+tag --dry-run withholds only the tag creation. It still contacts GitHub and
+the repository's remote, and it writes to the clone cache (the default branch
+ref, and any tagged commit or workflow file the clone lacks). It sends no
+mutation and changes no record or corpus file.
+`
 
 /**
  * @typedef {object} CommandContext What every command receives.
@@ -221,7 +241,7 @@ const COMMANDS = new Map([
       for (const reference of values.round ?? []) {
         const round = parseRoundReference(reference)
         assertRecordBelongsTo(paths, round)
-        const record = buildRecord(round, workDir)
+        const record = fetchVerifiedRound(round, workDir)
         writeRecord(paths, round, record)
         process.stderr.write(`recorded ${reference}: ${record.round.sizeTier}, ${record.round.toolchain}\n`)
       }
@@ -254,6 +274,10 @@ const COMMANDS = new Map([
 function main(argv) {
   const { positionals, values } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true })
   const [command] = positionals
+  if (values.help) {
+    process.stdout.write(USAGE)
+    return
+  }
   const runCommand = COMMANDS.get(command)
   if (!runCommand) {
     throw new TypeError(`unknown command ${command ?? '(none)'}; expected ${[...COMMANDS.keys()].join(', ')}`)

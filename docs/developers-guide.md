@@ -652,11 +652,14 @@ one responsibility:
 - `scripts/coderabbit-comments.mjs` is pure and owns parsing CodeRabbit's text:
   the pre-merge table and its "Full details" sections, finding headers, and
   recognizing the summary comment.
-- `scripts/coderabbit-round-record.mjs` is pure and owns round selection and
-  construction: the first review, the summary revision that holds a round's
-  final table, the commits pushed later, the findings of the selected review
-  (each carrying its `reviewId`), the candidate summary of a search result, and
-  the record.
+- `scripts/coderabbit-round-record.mjs` is pure and owns round selection: the
+  first review, the summary revision that holds a round's final table, the
+  commits pushed later, and the findings of the selected review (each carrying
+  its `reviewId`).
+- `scripts/coderabbit-candidates.mjs` is pure and owns candidate selection: the
+  summary of a search result that is eligible and has a CodeRabbit review.
+- `scripts/coderabbit-record-builder.mjs` is pure and owns record construction
+  and the record format version.
 - `scripts/coderabbit-corpus.mjs` is pure and owns the corpus: which pull
   requests qualify, how a diff is classified into the size tier that names the
   corpus tier, and how an entry is pinned.

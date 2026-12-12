@@ -60,25 +60,27 @@ the check's `explanationSource` is `table` rather than `details`.
 `scripts/coderabbit-rounds-cli.mjs` records rounds. The rules it applies live in
 `scripts/coderabbit-comments.mjs` (parsing CodeRabbit's pre-merge table and
 finding headers), `scripts/coderabbit-round-record.mjs` (which review, summary
-revision and commits make up a round, and the record built from them),
-`scripts/coderabbit-corpus.mjs` (corpus eligibility, diff classification and
-pinning), `scripts/tag-policy.mjs` (tag names and workflow triggers) and
-`scripts/rounds-table.mjs` (the table below). Its adapters are
-`scripts/coderabbit-github.mjs` (with `scripts/github-graphql.mjs` underneath),
-`scripts/coderabbit-clone.mjs` and `scripts/coderabbit-record-store.mjs`; the
-GitHub adapter only translates responses and follows every connection to its
-last page. It talks to GitHub through `gh api graphql` with the caller's normal
-`gh` login, and verifies commits in blobless bare clones kept under the system
-temporary directory unless `--work` names another. The `gh` executable is not
-injected: tests put a fake `gh` first on `PATH`, so the real command line is
-exercised. Fetching a round's blobs is a named step; the questions asked of a
-clone afterwards run with lazy fetching disabled and every Git transport
-refused, so none can reach the network by surprise, even on a Git release whose
-diff prefetch ignores the lazy-fetch switch. Every Git process runs without the
-caller's `GIT_DIR`, `GIT_WORK_TREE` and similar variables. `--records-dir` and
-`--corpus` write somewhere other than this directory and
-`scripts/live-corpus.json`, which is useful for a trial harvest. A failed `gh`
-or `git` command stops the run with the command's error.
+revision and commits make up a round), `scripts/coderabbit-candidates.mjs`
+(which search results are candidates), `scripts/coderabbit-record-builder.mjs`
+(the record built from a round), `scripts/coderabbit-corpus.mjs` (corpus
+eligibility, diff classification and pinning), `scripts/tag-policy.mjs` (tag
+names and workflow triggers) and `scripts/rounds-table.mjs` (the table below).
+Its adapters are `scripts/coderabbit-github.mjs` (with
+`scripts/github-graphql.mjs` underneath), `scripts/coderabbit-clone.mjs` and
+`scripts/coderabbit-record-store.mjs`; the GitHub adapter only translates
+responses and follows every connection to its last page. It talks to GitHub
+through `gh api graphql` with the caller's normal `gh` login, and verifies
+commits in blobless bare clones kept under the system temporary directory unless
+`--work` names another. The `gh` executable is not injected: tests put a fake
+`gh` first on `PATH`, so the real command line is exercised. Fetching a round's
+blobs is a named step; the questions asked of a clone afterwards run with lazy
+fetching disabled and every Git transport refused, so none can reach the
+network by surprise, even on a Git release whose diff prefetch ignores the
+lazy-fetch switch. Every Git process runs without the caller's `GIT_DIR`,
+`GIT_WORK_TREE` and similar variables. `--records-dir` and `--corpus` write
+somewhere other than this directory and `scripts/live-corpus.json`, which is
+useful for a trial harvest. A failed `gh` or `git` command stops the run with
+the command's error.
 
 ```sh
 # List merged pull requests whose first CodeRabbit review recorded a commit.
@@ -113,12 +115,13 @@ trigger whose filters select the tag. It reads the workflows on the remote's
 current default branch, fetched afresh on every run, and those at each tag's
 target commit, and it checks both tags before creating either. If the default
 branch cannot be fetched, it refuses rather than trusting the cached clone.
-`--dry-run` skips only the tag creation. It still contacts GitHub (one
-read-only query for the round's existing tags) and the repository's remote, and
-it updates the clone cache: the default branch lands in
-`refs/dakar-eval/default-branch`, and any tagged commit or workflow file the
-clone lacks is fetched. It sends no mutation and changes no record or corpus
-file. Selection is a judgement the script leaves to its caller.
+`--help` prints usage, including this `--dry-run` caveat. `--dry-run` skips
+only the tag creation. It still contacts GitHub (one read-only query for the
+round's existing tags) and the repository's remote, and it updates the clone
+cache: the default branch lands in `refs/dakar-eval/default-branch`, and any
+tagged commit or workflow file the clone lacks is fetched. It sends no mutation
+and changes no record or corpus file. Selection is a judgement the script
+leaves to its caller.
 
 ## Selection
 
