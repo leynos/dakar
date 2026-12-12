@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/mriya",
+  "pr": 322,
+  "url": "https://github.com/leynos/mriya/pull/322",
+  "title": "Make teardown structural and share it between run and init (#202)",
+  "round": {
+    "number": 1,
+    "base": "0e08d6c6cd20543302af6ba3502735e822523c6c",
+    "head": "3bccb48381c1c5d7e9509eb35f01c3ddde37dd76",
+    "coderabbitRecordedBase": "0e08d6c6cd20543302af6ba3502735e822523c6c",
+    "changedFiles": 33,
+    "shortstat": "33 files changed, 2087 insertions(+), 553 deletions(-)",
+    "fileKinds": {
+      "docs": 3,
+      "other": 2,
+      "rust": 28
+    },
+    "sizeTier": "large",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-322-base",
+      "head": "refs/tags/dakar-eval/pr-322-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6265986577,
+      "url": "https://github.com/leynos/mriya/pull/322#pullrequestreview-6265986577",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-12-09T17:42:45Z",
+      "commit": "3bccb48381c1c5d7e9509eb35f01c3ddde37dd76"
+    },
+    "findings": [
+      {
+        "id": 4860973904,
+        "url": "https://github.com/leynos/mriya/pull/322#discussion_r4860973904",
+        "reviewId": 6265986577,
+        "path": "docs/developers-guide.md",
+        "startLine": null,
+        "line": 750,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Describe a destroy attempt, not confirmed deletion"
+      },
+      {
+        "id": 4860973916,
+        "url": "https://github.com/leynos/mriya/pull/322#discussion_r4860973916",
+        "reviewId": 6265986577,
+        "path": "tests/features/run.feature",
+        "startLine": null,
+        "line": 204,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Queue a successful mount before the sync failure"
+      }
+    ],
+    "summaryComment": {
+      "id": 7521288051,
+      "url": "https://github.com/leynos/mriya/pull/322#issuecomment-7521288051",
+      "roundStartedAt": "2026-12-09T17:33:40Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": "2026-12-09T17:49:34Z",
+      "revisionEditedAt": "2026-12-09T17:42:51Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "The PR changes the teardown architecture, and the developers' guide is updated to match. The technical design document is not. Evidence: 1. **Developers' guide: met.** `docs/developers-guide.md` (+32/-13) documents the new `src/provisioned/` scope (`run_or_destroy`, `release`, `with_provisioned`), `src/init/teardown.rs`, the revised `src/bootstrap.rs` boundary (`detach_failure_note`, which exists at head), and the run teardown policy in `src/run/lifecycle.rs`. The new module and the init helper teardown are internal boundaries, so this documentation is the required location for them. 2. **Technical design document: not updated.** `docs/mriya-technical-design.md` is unchanged in the diff. It still describes the pre-PR teardown design in these places: - Around line 266: \"On any post-POST failure, destroy the server best-effort and return the original error, appending the teardown outcome as `src/run/mod.rs` does.\" The destroy-note helper was removed from the run phases, and `src/run/mod.rs` at head no longer performs that per-branch teardown. The reference is now stale. - Around lines 185–195 and 371–378: a transport failure \"attempts to destroy the instance, appending any teardown failure to the error.\" These passages do not state the new detach-first and retain-on-failed-detach policy. The policy now differs between `run` and `init`. - Around line 488 and in the \"Cache survival through teardown is unverified\" bullet: the statement that `destroy` does not detach the cache volume now applies only to the completed-run path. The design text does not say so. - The design document has no description of the shared teardown scope that the PR introduces. 3. **Deliberate policy not recorded in a design document or ADR.** The PR accepts a documented risk: after successful `init` formatting, a failed detach still destroys the helper, and the provider may delete the attached cache volume. This decision appears in the user guide, migration notes and developers' guide. It does not appear in the design document. No ADR covers it. 4. **Roadmap and execplans: not applicable.** Issue `#202` has no roadmap item in `docs/roadmap.md`. The PR adds no execplan, and no existing execplan describes this work as in progress. Because the architecture changed and the design document still describes the old teardown behaviour and a removed code path, the check's requirement that architecture changes be reflected in the relevant design documents is not met.",
+        "explanationSource": "details",
+        "resolution": "Update `docs/mriya-technical-design.md` in the same PR: - Replace the reference to `src/run/mod.rs` at around line 266 with the current location of the teardown policy. Use `src/provisioned/mod.rs` for the shared scope, and `src/run/lifecycle.rs` or `src/init/teardown.rs` for each workflow's policy. - Update the mount transport-failure text at around lines 185–195 and 371–378. State that a failed run detaches a configured cache volume before destroy, retains the instance when detach cannot be confirmed, and that a completed run destroys without detach. - Update the \"Cache survival through teardown\" and \"Teardown is server disappearance only\" bullets, around lines 63–68 and 486–490, so they distinguish the failed-work path from the completed-run path. - Add a short design note describing the shared `src/provisioned/` teardown scope, the `RunError::Mount` and `RunError::Teardown { completed, source }` contract, and the init policy. State that init destroys the helper after successful formatting even when detach fails, and that the attached cache volume may be lost with it. Cross-reference `docs/developers-guide.md` and `docs/migration-0.2.0.md`. - Re-check the sequence diagram around lines 396–410 against the final behaviour after the edits. ~~~ Update docs/mriya-technical-design.md so its teardown text matches src/provisioned/mod.rs, src/run/lifecycle.rs and src/init/teardown.rs at head. Remove the stale reference to src/run/mod.rs and record the init post-format destroy policy. ~~~"
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "warning",
+        "explanation": "**Summary:** The PR adds compile-time guarantees but no trybuild compile-fail test for them, and the check requires a trybuild test for compile-time behaviour where present. **Evidence:** - The PR's structural claim is that work added inside a provisioned scope cannot skip teardown. The PR's acceptance criterion states this as \"A new step inside the work closure cannot skip teardown\". `src/provisioned/mod.rs` (`refs/coderabbit/pre-merge-check/head`, lines 122–152) enforces part of this in the type signature. `run_or_destroy` and `with_provisioned` bind `Work: AsyncFnOnce(&amp;InstanceHandle)`. The work closure therefore borrows the handle and cannot move it out, and the scope keeps ownership for teardown. - That borrow-based signature is the compile-time guard. If the bound were changed to take `InstanceHandle` by value, work could consume the handle and skip teardown. The module docs (lines 10–14) and the PR description rely on this property. - The PR diff adds no compile-fail test for this property. It adds no `tests/ui/` cases and no `trybuild` dependency change. The runtime tests in `src/provisioned/tests.rs` and the BDD and observer suites exercise teardown behaviour, not the compile-time restriction. A later refactor could weaken the bound without any test failing. - The repository already uses trybuild for this kind of guarantee. `crates/mriya-process-group/tests/ui.rs` proves that an unchecked ID cannot reach the signaller. `crates/mriya-test-macros/tests/ui.rs` covers macro compile errors. The same convention applies here. - The rendered `RunError` and teardown-note text is asserted with substring checks rather than snapshots. The check only recommends snapshots for multi-variant output, so this is advisory and does not decide the verdict. **Limits:** The change is mostly runtime behaviour. The trybuild requirement applies here only because the PR depends on a compile-time restriction on the work closure. I did not build or run the tests.",
+        "explanationSource": "details",
+        "resolution": "~~~text Add a trybuild compile-fail suite for the provisioned scope in src/provisioned/ (or a crate that can name it), with a fail case showing that a work closure cannot take the InstanceHandle by value. 1. Add trybuild as a dev-dependency where the suite lives, following crates/mriya-process-group/tests/ui.rs. 2. Add a pass case where the work closure borrows the handle and returns a value. 3. Add a fail case where the work closure tries to consume the handle, with its committed .stderr file. 4. Wire the suite into the existing ui test target so make test runs it. 5. Optionally add insta-style or literal snapshots for the multi-variant RunError and teardown-note text, with the instance ID and remote exit status redacted where they vary. ~~~"
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Make teardown structural and share it between run and init (`#202`)\" matches the main change. The changeset moves run and init onto a shared provisioned scope for teardown, and the linked issue `#202` is referenced by number. The title meets the stated requirement for referencing an issue by number.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose of the PR. It explains that run and init share a post-handle teardown scope in src/provisioned/, adds RunError::Mount, makes RunError::Teardown carry the completed ObservedRun, migrates init to with_provisioned, and updates the guides and tests. It is directly related to the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Directly linked issue `#202` has four coding acceptance criteria. The reviewed head meets each one, based on the PR summary and the file-level changes listed in the raw summary.\n1. Helpers exist once [`#202`]: `destroy_with_note` is removed from `src/run/phases.rs` and `src/init/mod.rs`. `append_teardown_note` and the detach-and-destroy policy are removed from `src/bootstrap.rs`. The shared teardown scope lives in `src/provisioned/mod.rs` (`run_or_destroy`, `release`, `with_provisioned`). Init-specific policy is in `src/init/teardown.rs`, and run-specific policy is in `src/run/lifecycle.rs`. The duplicated helpers are gone.\n2. Work steps cannot skip teardown [`#202`]: `RunPhase` no longer carries an instance handle. Phase helpers return errors without destroying locally. `execute_observed` and init `execute` release the provisioned scope after work, so every resolved outcome from readiness onward passes through one teardown attempt. Unit tests in `src/provisioned/tests.rs` and BDD tests check exactly one destroy.\n3. Mount failure has its own error [`#202`]: `RunError::Mount { message, source }` is added in `src/run/error.rs`. `mount_volume_if_needed` returns it for command invocation failures. The former `RunError::Sync` misreport is removed for this path. The BDD scenario expects `RunFailureKind::Mount`.\n4. Teardown preserves primary error and remote exit status [`#202`]: `RunError::Teardown` carries `completed: Option&lt;Box&lt;ObservedRun&gt;&gt;` and `source`. `completed_run()` and `exit_code()` expose the remote status. `src/main_tests.rs` and `tests/run/errors.rs` check preservation of exit codes 7, 0 and `None`. `tests/bench_observer/teardown.rs` and `tests/run/teardown_steps.rs` check that a post-hook or work error stays primary when teardown also fails. Init keeps the formatting or readiness error primary when teardown fails (`tests/features/init.feature`).\nThe PR also targets the shared point needed by `#154` and `#181`. Those issues are not directly linked targets, so they add no requirements here.\nUnresolved uncertainty: CI results were not available at review time. The compile and test outcome is therefore not verified by this assessment. Provider-side deletion is outside the code scope of `#202` and was not verified.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "The changes stay within the teardown-unification objective of `#202`.\n- Core structure: `src/provisioned/` and `src/lib.rs` add the shared scope. `src/run/*` and `src/init/*` move onto it. These changes implement the linked issue directly.\n- Init policy: `src/init/teardown.rs`, `src/init/error.rs` and `src/init/mod.rs` move init detach and destroy handling into one place. Init writes configuration only after teardown succeeds. This follows the issue's shared-teardown goal and the PR's stated intent.\n- Error contract: `RunError::Mount` and the revised `RunError::Teardown` implement acceptance criteria 3 and 4.\n- Test doubles and tests: `tests/run/test_doubles.rs`, `tests/init/test_doubles.rs`, `tests/init/then_steps.rs`, `tests/run/teardown_steps.rs` and related scenario files support the new behaviour. They do not add unrelated behaviour.\n- Bootstrap budget: `src/bootstrap.rs` loses its shared `Cleanup` helper and `detach_and_destroy`. Its documentation now states that the shared module keeps the common budget and detach-failure wording. This is a consequence of consolidating cleanup.\n- Documentation: `docs/users-guide.md`, `docs/developers-guide.md` and `docs/migration-0.2.0.md` describe the new teardown and error contract. These changes document the implemented behaviour and are not unrelated.\nThe PR summary states that the benchmark keeps its split lifecycle ownership. This is an existing design choice, and the change set does not show a benchmark refactor that falls outside `#202`.\nNo demonstrated unrelated change was found. Verification of the documentation against runtime behaviour relies on the stated code changes and was not independently executed.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "Summary: The new and changed teardown behaviour is guarded by substantive tests. Some secondary gaps exist, but none makes a key behaviour vacuous. Primary PR: leynos/mriya `#322` (github.com), head branch issue-202-…, author login leynos. Evidence checked (diff range refs/coderabbit/pre-merge-check/base..head): - Shared scope (src/provisioned/mod.rs, src/provisioned/tests.rs). The unit tests cover: - successful work returns the handle without teardown; - failed work tears down exactly once with the created handle; - `with_provisioned` destroys once after success; - work and teardown errors both survive mapping; - a teardown failure after success keeps the completed value; - `release` maps a teardown failure alone. Removing the teardown call, or skipping it on the success path, would fail these tests. - Run policy (src/run/lifecycle.rs). `tests/run/teardown_detach.rs` asserts exact event order: `[\"detach_volume\", \"destroy\"]` for a readiness failure, and `[\"detach_volume\"]` with zero destroy calls when detach fails. It also checks the \"retained\" note. Reversing the order or destroying on a failed detach would fail these tests. - Run error contract. `tests/features/run.feature` and `tests/run/teardown_steps.rs` cover: - exactly one destroy with `scripted-id`; - a preserved remote exit status of 7 through `exit_code()`; - a missing-status message; - a mount-spawn failure mapped to `RunFailureKind::Mount`, not sync; - a readiness failure mapped to `Wait`; - retention after a sync failure followed by a failed detach. `tests/main_tests.rs` checks the status for 7, 0 and None. - Init policy (src/init/teardown.rs). `tests/features/init.feature` covers: - destroy after a failed detach following successful formatting; - retention when format and detach both fail (`then_steps.rs` checks \"destroy\" is absent); - a format error that keeps the primary error with a teardown note; - a detach-before-destroy ordering helper with a reversed-order unit test. Gaps (non-blocking, not vacuous): 1. Run success path. `tear_down(WorkSucceeded)` calls destroy without detach, but no test asserts the event list on success with a volume configured. Scenarios assert destroy count only, so an added detach on success would pass. Behaviour matches the base, but the policy is documented as new. 2. Split lifecycle. `execute_phases` and `teardown_observed` (used by `src/bench/campaign/scaleway_bounds.rs`) have no direct test in the diff. The `release`-based mapping to `RunError::Teardown { completed: None }` is covered only at scope level. 3. Init config ordering. The docs say configuration is written only after teardown succeeds. The base already had this order, and no scenario asserts `write_calls() == 0` on teardown failure. 4. Weak unit tests. `provisioned_failure_is_debug` checks only that Debug output contains a string. `mount_and_teardown_failures_explain_themselves` builds the error variants directly, so it tests Display formatting only; the orchestrator mapping is covered by BDD. 5. CLI exit status. No test checks the process exit code of 1; `main_tests.rs` tests rendered text only. Recommendation: Add a run success-path scenario that asserts the event list is `[\"destroy\"]` when a volume is configured. Add a split-path test for `teardown_observed` failure mapping. Optionally assert `write_calls() == 0` in the teardown-failure init scenario.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "Check the user-facing documentation criteria against the PR diff (base `refs/coderabbit/pre-merge-check/base`, head `refs/coderabbit/pre-merge-check/head`). The PR changes user-visible behaviour in the CLI: - A teardown failure now exits 1 and reports the preserved remote status in the error text. - A failed `run` detaches a configured cache volume on every failure path and retains the instance if detach cannot be confirmed. - A cache mount that cannot start is reported as `RunError::Mount`, not as a sync failure. - `mriya init` writes configuration only after teardown succeeds, and its post-format destroy policy differs from its pre-format policy. Documentation evidence: - `docs/users-guide.md` (+68/-38) documents each of these behaviours. It covers the teardown exit-code and error-text rules for `run`, the structural teardown scope and its limits, the cache-mount failure path, and the `init` cleanup policy before and after formatting. - `docs/migration-0.2.0.md` (+32/-0) adds a section \"Structural teardown changes `RunError`\". It covers the `RunError::Teardown` struct-variant change, the new `RunError::Mount` variant, the `completed_run()` and `exit_code()` accessors, the changed `run` detach policy, and the `init` configuration-write timing. - The crate version is `0.1.0` (`Cargo.toml`), so `migration-0.2.0.md` is the n+1 migration document that the check requires for this breaking change to the public `RunError` contract. - `README.md` remains a signpost. Its existing statements that a teardown failure makes the run fail and reports the teardown error still hold. The check does not require README changes for this detail. I found no changed user-facing behaviour that lacks documentation. The check is satisfied.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "PASS. The check requires every module to carry a docstring that explains its purpose, utility and function, and sets out its relationship to other components where that is not obvious. Evidence: - I checked every `.rs` file under `src/` and `tests/` at `refs/coderabbit/pre-merge-check/head`. Each file contains at least one `//!` module doc line. No file lacks module docs. - The 6 new modules and test modules added by this PR all carry module docs: - `src/provisioned/mod.rs` (lines 1–21) explains the purpose (single owner of teardown for provisioned instances), the work and teardown closures, the `TeardownCause` distinction, and the guarantee's limits. It names `run` and `init` as the consumers, so its relationship to other components is set out. - `src/init/teardown.rs` (lines 1–8) explains the init helper's teardown policy and why it differs between failed and completed work. It does not name `crate::provisioned::with_provisioned` or `InitOrchestrator::execute` as the caller. It imports `provisioned::TeardownCause` and `super::InitOrchestrator`, so the relationship is visible in the code, but the module doc does not state it. - `src/provisioned/tests.rs` (lines 1–4), `tests/bench_observer/teardown.rs` (lines 1–6), `tests/run/teardown_steps.rs` (lines 1–5) and `tests/run/test_doubles.rs` (lines 1–4) each state their purpose. - Module wiring is present: `mod provisioned;` in `src/lib.rs` (line 19), `mod teardown;` in `src/init/mod.rs` (line 32), and `mod teardown;` in `tests/bench_observer.rs` (line 41) and `tests/run/mod.rs` (line 16). - Modified modules keep or extend their docs, for example `src/run/phases.rs`, `src/run/observation.rs` and `src/run/lifecycle.rs`. Optional improvement, not required for PASS: In `src/init/teardown.rs`, name the composing scope in the module docs. Write that `InitOrchestrator::execute` runs this policy through `crate::provisioned::with_provisioned`.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "Testing (Unit and Behavioural) check: PASS, with gaps to close. Primary PR: leynos/mriya `#322`, author leynos. The reviewed range adds 33 changed files, including new unit tests (src/provisioned/tests.rs, 297 lines) and new behavioural tests (tests/bench_observer/teardown.rs, tests/run/teardown_steps.rs, new feature scenarios in tests/features/run.feature and init.feature). Unit tests: - src/provisioned/tests.rs covers success without teardown, work failure with one teardown, a later-step failure with one teardown, work and teardown both failing, a teardown failure after success that keeps the completed value, and release success and failure. These cover error paths and the exactly-once invariant. - src/main_tests.rs covers the rendered teardown error for exit statuses 7, 0 and missing. - tests/run/errors.rs covers the new RunError accessors and the Mount variant. Behavioural tests: - The BDD scenarios drive the public RunOrchestrator and InitOrchestrator through a scripted backend. Every new step phrase has a matching definition in tests/run or tests/init. - The scenarios cover exactly-once destroy with the created handle, mount spawn failure, backend readiness failure, preserved and missing remote exit status, format failure plus teardown failure, and retention after a failed detach. - tests/bench_observer/teardown.rs drives the real orchestrator and checks observed phases, including a post-hook failure with a failed teardown. - These tests do not only drive internal helpers, so they meet the behavioural-boundary requirement. Gaps (imperative actions): 1. Add an assertion that init does not write configuration when teardown fails after successful formatting. The PR's documented invariant is that configuration is written only after the scope resolves successfully (src/init/mod.rs lines 136-137, 200-202). No feature step or unit test checks the write_calls counter on a failure path. The \"the config is updated\" step checks only the success case. 2. Add a scenario for init where the cache detach fails after successful formatting and the destroy also fails. The completed-work branch in src/init/teardown.rs (lines 133-139) appends the destroy failure into the Detach message. Existing scenarios cover only a successful destroy on that path. 3. Add a direct unit test for InitTeardownError::into_init_error and the Retained/Detach/Destroy mapping in src/init/teardown.rs. Coverage currently comes only from BDD scenarios. 4. Document the binary-level limit. The retired MRIYA_FAKE_RUN_* controls were removed, and tests/cli_run.rs covers only the fail-closed argument stop. No CLI-level test exercises the teardown output of mriya run or mriya init without a live Scaleway account. The behavioural scripted-backend tests are the highest feasible boundary in this repository, so this does not fail the check. Record the limit in the PR or in issue `#202`. Verification limits: the sandbox cannot build or run the tests, so pass or fail results were not confirmed. The assessment relies on the test source and the step definitions.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The Testing (Property / Proof) check is advisory. It recommends a property test when a change adds an invariant over a broad range of inputs, states, orderings or transitions, and it recommends a proof when the change adds lemmas or proof assumptions. It does not state a separate failure condition, so this assessment passes the PR unless the change falls clearly into one of those cases without an adequate alternative. Evidence: - The PR adds the scope in `src/provisioned/mod.rs` (`run_or_destroy`, `release`, `with_provisioned`). Its invariant is that each resolved outcome after handle creation passes through one teardown attempt. The outcome space is small and finite: work succeeds or fails, teardown succeeds or fails, and the teardown cause is `WorkFailed` or `WorkSucceeded`. - `src/provisioned/tests.rs` (head `refs/coderabbit/pre-merge-check/head`) covers that space with explicit example tests. They include success with no teardown, `with_provisioned` destroying once after success, a failed work step tearing down once, a work failure and teardown failure both reported, a teardown failure preserving the completed value, a later-step failure still tearing down once, and `release` success and failure mapping. - `src/main_tests.rs` uses an `rstest` table for remote exit statuses `Some(7)`, `Some(0)` and `None`. The table is complete for its three cases. - The PR adds no proof assumptions or lemmas. The `Infallible` match arms in `ProvisionedFailure` are type-level exhaustiveness, not a proof assumption. - `proptest` is already a dev-dependency (`Cargo.toml`, line 49) and is used elsewhere in the repository. The PR adds no property test, but tooling is not a gap. Gap noted, not a failure: the invariant \"teardown runs exactly once wherever work fails\" is tested at one later step only. A property test over the failing step index, using the existing `proptest` dependency, would strengthen that claim. The check does not require it.",
+        "explanationSource": "details",
+        "resolution": "Optional: Add a `proptest` case in `src/provisioned/tests.rs` that generates the index of the failing work step and asserts one teardown attempt with `TeardownCause::WorkFailed` for each index. Reuse the existing `Recorder` helper."
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check passes. The change makes fallibility, state changes and responsibilities more visible, not less. Evidence from the reviewed range (refs/coderabbit/pre-merge-check/base to head): - **Shared scope with explicit causes (src/provisioned/mod.rs:27-207).** `TeardownCause` distinguishes `WorkFailed` from `WorkSucceeded`. `ProvisionedFailure` keeps the work error, the teardown error and the completed value as separate typed fields. `run_or_destroy`, `release` and `with_provisioned` are small composable units. The teardown and work logic arrive as injected `AsyncFnMut`/`AsyncFnOnce` closures, so the scope does not depend on a concrete backend. - **Responsibilities split (src/run/phases.rs, src/run/mod.rs, src/run/mount/mod.rs).** Per the summary, phase helpers no longer take `InstanceHandle` and no longer destroy the instance. Teardown is owned by the provisioned scope. Each unit now has one reason to change. - **Policy isolated in its own unit.** Init teardown policy lives in src/init/teardown.rs (lines 82-142). Its retained and detach outcomes are typed (`InitTeardownError`, lines 21-40) and mapped explicitly through `into_init_error` (lines 65-72). - **Explicit fallibility.** `into_composed` uses an uninhabited `Infallible` (src/provisioned/mod.rs:93-99) to encode the impossible completed value in the type system. `RunError::completed_run()` and `exit_code()` are read-only accessors, per the summary. - **Ordering of side-effects visible.** In src/init/mod.rs:186-198, the config write is no longer done inside the teardown scope. It happens only after `with_provisioned` resolves successfully. Dependencies stay injected through `with_env` and the reporter, and no new global state appears. - **Tests at the right seams.** src/provisioned/tests.rs uses closure recorders to test the scope in isolation. BDD and observer suites exercise the functional boundary through scripted backends (tests/run/teardown_steps.rs, tests/bench_observer/teardown.rs). Minor observations, not failure conditions: - Run and init each have a detach-then-destroy routine (src/run/lifecycle.rs:197-212 and src/init/teardown.rs:98-114). The policies differ on purpose, and the code is documented that way. - `RunTeardownError::Retained` holds a `String` and drops the detach source. The init equivalent keeps `source`. This asymmetry is worth aligning. - `cleanup_after_failure` emits its teardown observation by hand, but the success path uses `destroy_observed`. Routing both through one observation helper would reduce duplication. Verification limit: the sandbox could not build or run tests. This verdict relies on source reads of the changed files and the provided summaries, not on test execution.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check passes for PR `#322` (leynos/mriya, head branch issue-202-make-teardown-structural-and-share-it-between-run-and-init). The change does not add HTTP, SQL, ORM, environment, filesystem, CLI or vendor concerns to the domain model. Evidence from the reviewed range (refs/coderabbit/pre-merge-check/base..head): - **New shared scope (`src/provisioned/mod.rs`, added).** Its only crate import is `crate::backend::InstanceHandle` (line 25). It is generic over work and teardown closures and error types. Its `TeardownCause` enum (`WorkFailed` / `WorkSucceeded`) expresses the teardown policy in domain terms. The module doc (lines 16–21) states the limits of its guarantee: cancellation, panic, process kill and provider-side deletion are outside it. That is an honest description of what the unit enforces. - **Adapter boundary.** Teardown policy calls the existing `Backend` and `VolumeBackend` ports (`src/backend.rs:254`, `src/volume.rs:56`). The orchestrators in `src/init/teardown.rs` and `src/run/lifecycle.rs` depend on those ports, as they did before the PR. No provider client code is introduced into the shared scope. - **Error types.** `RunError` gains `Mount` and a `Teardown` variant carrying `Option&lt;Box&lt;ObservedRun&gt;&gt;` (`src/run/error.rs`). `exit_code()` exposes the remote workload's exit status. That is a workload concept, not a CLI or process concept, and the process exit is still decided outside the domain. - **Human-readable text in errors.** The error helpers still build message strings through `append_teardown_note` (`src/teardown.rs`). This pattern predates the PR, and the PR moves it rather than adding a new leak. It is a minor presentation concern, not a boundary violation under this check. No new environment reads, filesystem paths, HTTP status handling or transport headers appear in the domain-side code. The teardown policy is injectable through the existing port traits and is exercised by the scripted-backend tests (`tests/run/test_doubles.rs`, `tests/init/test_doubles.rs`). The PR therefore makes the lifecycle policy more explicit and easier to test without infrastructure.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check applies, because the PR changes teardown behaviour in `run` and `init`. On the evidence gathered, the PR does not introduce a failure mode that maintainers cannot diagnose. Evi…",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

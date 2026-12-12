@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/concordat",
+  "pr": 433,
+  "url": "https://github.com/leynos/concordat/pull/433",
+  "title": "Add the gate-lint-coverage rule (DF12-121)",
+  "round": {
+    "number": 1,
+    "base": "e52aa675b5f2178e10c8139444af8453dcd44fbc",
+    "head": "dfc0330f732fde38733046e56f61bf8633d0c708",
+    "coderabbitRecordedBase": "e52aa675b5f2178e10c8139444af8453dcd44fbc",
+    "changedFiles": 22,
+    "shortstat": "22 files changed, 6112 insertions(+), 4 deletions(-)",
+    "fileKinds": {
+      "config": 3,
+      "docs": 5,
+      "other": 3,
+      "python": 11
+    },
+    "sizeTier": "large",
+    "toolchain": "python",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-433-base",
+      "head": "refs/tags/dakar-eval/pr-433-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6094022592,
+      "url": "https://github.com/leynos/concordat/pull/433#pullrequestreview-6094022592",
+      "state": "COMMENTED",
+      "submittedAt": "2026-11-27T22:41:45Z",
+      "commit": "dfc0330f732fde38733046e56f61bf8633d0c708"
+    },
+    "findings": [
+      {
+        "id": 4724169886,
+        "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169886",
+        "reviewId": 6094022592,
+        "path": "concordat/rules/lint_coverage_gate.py",
+        "startLine": 172,
+        "line": 173,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Keep alternative shell branches indeterminate"
+      },
+      {
+        "id": 4724169893,
+        "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169893",
+        "reviewId": 6094022592,
+        "path": "concordat/rules/lint_coverage_surfaces.py",
+        "startLine": null,
+        "line": 87,
+        "severity": "major",
+        "category": "Data Integrity & Integration",
+        "effort": "Heavy lift",
+        "title": "LC-002 credits an unchecked package feature when another member declares the same name"
+      },
+      {
+        "id": 4724169897,
+        "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169897",
+        "reviewId": 6094022592,
+        "path": "platform-standards/canon/lint-rules/gate-lint-coverage/policy/gate_lint_coverage.rego",
+        "startLine": 274,
+        "line": 276,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Use the effective warning level, not the first matching deny flag"
+      },
+      {
+        "id": 4724169904,
+        "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169904",
+        "reviewId": 6094022592,
+        "path": "platform-standards/canon/lint-rules/gate-lint-coverage/policy/gate_lint_coverage.rego",
+        "startLine": 280,
+        "line": 284,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Apply Makefile exports only to Make runs"
+      },
+      {
+        "id": 4724169910,
+        "url": "https://github.com/leynos/concordat/pull/433#discussion_r4724169910",
+        "reviewId": 6094022592,
+        "path": "platform-standards/canon/lint-rules/gate-lint-coverage/policy/gate_lint_coverage.rego",
+        "startLine": null,
+        "line": 328,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Report indeterminate warning coverage for Clippy and Whitaker"
+      }
+    ],
+    "summaryComment": {
+      "id": 7229296973,
+      "url": "https://github.com/leynos/concordat/pull/433#issuecomment-7229296973",
+      "roundStartedAt": "2026-11-27T22:30:56Z",
+      "nextRoundStartedAt": "2026-11-27T22:56:00Z",
+      "supersededAt": "2026-11-27T22:56:00Z",
+      "revisionEditedAt": "2026-11-27T22:41:49Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Description Check",
+        "status": "passed",
+        "explanation": "Check skipped - CodeRabbit’s high-level summary is enabled.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title names the main change: adding the gate-lint-coverage rule package, with its DF12-121 roadmap reference. The objectives describe this rule package as the main deliverable (LC-001 to LC-004 and EN-001 across Cargo surfaces). The title is short, specific, and free of file lists or vague terms. It does not mention the secondary public rename of split_cargo_subcommand, which is expected.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/lading",
+  "pr": 430,
+  "url": "https://github.com/leynos/lading/pull/430",
+  "title": "publish: report per-crate versions and outcomes in logs and metrics (#380)",
+  "round": {
+    "number": 1,
+    "base": "8c3cb2d257e23ada6c357c378c34126acacc9862",
+    "head": "cd09ba1c16203aaf911021080a753b2794b3824d",
+    "coderabbitRecordedBase": "8c3cb2d257e23ada6c357c378c34126acacc9862",
+    "changedFiles": 35,
+    "shortstat": "35 files changed, 3578 insertions(+), 221 deletions(-)",
+    "fileKinds": {
+      "docs": 3,
+      "other": 5,
+      "python": 27
+    },
+    "sizeTier": "large",
+    "toolchain": "python",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-430-base",
+      "head": "refs/tags/dakar-eval/pr-430-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6107320697,
+      "url": "https://github.com/leynos/lading/pull/430#pullrequestreview-6107320697",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-30T05:37:01Z",
+      "commit": "cd09ba1c16203aaf911021080a753b2794b3824d"
+    },
+    "findings": [
+      {
+        "id": 4735333920,
+        "url": "https://github.com/leynos/lading/pull/430#discussion_r4735333920",
+        "reviewId": 6107320697,
+        "path": "lading/cli_options.py",
+        "startLine": null,
+        "line": 184,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Append `summary_json` after `keep_staging`"
+      },
+      {
+        "id": 4735333923,
+        "url": "https://github.com/leynos/lading/pull/430#discussion_r4735333923",
+        "reviewId": 6107320697,
+        "path": "tests/unit/publish/test_publish_outcome_run.py",
+        "startLine": 196,
+        "line": 197,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Stop asserting the exact elapsed value in the dry-run success message"
+      }
+    ],
+    "summaryComment": {
+      "id": 7267914213,
+      "url": "https://github.com/leynos/lading/pull/430#issuecomment-7267914213",
+      "roundStartedAt": "2026-11-30T05:27:06Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": "2026-11-30T06:16:31Z",
+      "revisionEditedAt": "2026-11-30T05:37:07Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Unit Architecture",
+        "status": "failed",
+        "explanation": "Most of the change keeps the architectural boundaries the check asks for. The main exception is `PublishOutcomeFinalizer` in `lading/commands/publish_outcome_report.py`, which combines several unrelated responsibilities and hides side-effects. **Strengths (head `refs/coderabbit/pre-merge-check/head`):** - `publish_outcomes.py` keeps the ledger largely pure. `derive_outcome` and `final_outcomes()` are queries. Mutation is explicit through `begin_phase`, `complete_phase` and `abort`. - `publish_pipeline.py` keeps the phase actions side-effect-light. `_package_crate` and `_publish_crate` return `_PhaseCompletion`. `_for_each_publishable_crate` records the result into the ledger. This separates command results from state recording. - `_PublicationPipelineState` takes an injected `clock` (`time.perf_counter`). - `publish.py` makes fallibility explicit. `_finalize_publication` and `_emit_outcome_report` log reporting failures and do not replace the publish result. **Concern (responsibilities and visibility):** `PublishOutcomeFinalizer` does four jobs in one object: 1. Derives outcomes and totals from the ledger (query). 2. Renders the human-readable log summary and group headings (presentation). 3. Increments the global `publish.crate` counter through `metrics.increment_counter`, from inside `_emit_summary` (observability). 4. Builds the versioned JSON payload and writes it with `write_atomically` (storage shape and file I/O). Each job has a different reason to change. The counter write sits inside a method named `_emit_summary`. A reviewer reading the summary path cannot see that it also writes metrics. The branch for publishable crates returns early, so the counter behaviour differs by branch. The metrics facade, the logger and `write_atomically` are hard-wired at module level. Tests therefore depend on the global metrics registry and `metrics.reset()` in an autouse fixture (`tests/unit/publish/test_publish_outcome_report.py`). They cannot substitute a counter sink or a writer. The check states that a unit with rendering, observability and storage concerns needs a split, unless the coupling is deliberately justified. The module docstring justifies a single emission point. It does not justify coupling formatting, metrics and file I/O. The coupling makes side-effects less visible, so the check requires refactoring before merge. **Minor points:** `_crate_entries` calls `ledger.final_outcomes()` once per outcome group. `_emit_outcome_report` wraps `finalizer.emit()`, which already catches `Exception`. Both layers should either share one boundary or document why both remain. No test or build was run. The verdict rests on source inspection of the head revision.",
+        "explanationSource": "details",
+        "resolution": "Split `PublishOutcomeFinalizer` in `lading/commands/publish_outcome_report.py` so that derivation, rendering, metrics and file writes are separate units. 1. Create a pure query that builds a report value from `plan`, `ledger`, `live` and `error`. It returns outcomes, totals, crate entries and skipped crates. It performs no logging, metrics or I/O. Compute `ledger.final_outcomes()` once. 2. Make the log summary and the JSON payload pure renderers of that report value. Keep `write_atomically` out of the renderers. 3. Keep `emit()` as the only command. Its body sequences, in order: log the summary, record the `publish.crate` counters, and write the JSON report when `summary_json` is set. Move the `metrics.increment_counter` call out of `_emit_summary` into this body. 4. Accept the counter sink and the report writer as explicit parameters with the current `metrics.increment_counter` and `write_atomically` as defaults. Do not introduce one-method traits. 5. Remove the duplicate exception layer, or document in one place why both `emit()` and `_emit_outcome_report` must catch `Exception`. Add tests that: - call the report query twice and assert identical results with no counter or file changes; - verify the counter and report writes through the injected sinks, without relying on the global registry reset. ~~~ In lading/commands/publish_outcome_report.py, split PublishOutcomeFinalizer into a pure report query, pure log and JSON renderers, and one emit() command. Move the metrics.increment_counter call out of _emit_summary into emit(). Inject the counter sink and the report writer with the current functions as defaults. Compute ledger.final_outcomes() once. Remove or document the duplicate Exception wrapper with _emit_outcome_report in lading/commands/publish.py. Add unit tests for query idempotence and for injected sink verification. Run make check-fmt, make lint, make typecheck and make test. ~~~"
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"publish: report per-crate versions and outcomes in logs and metrics (`#380`)\" matches the main change. The changeset adds name@version log lines, registry labels, an end-of-run outcome summary, a publish.crate counter, and an optional JSON report. The title also references issue `#380`, which the PR description closes. No roadmap item is referenced, so none is required. The title is specific and accurate.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description summarises the change: per-crate name@version lines, registry reporting from Cargo's output, an end-of-run outcome summary, a publish.crate counter, and an optional JSON report. It also gives a review walkthrough, validation results, and notes on limits such as SIGTERM and dry-run outcomes. It is directly related to the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "[`#380`] The changes at head cd09ba1 cover each acceptance criterion.\n1. Per-crate log lines carry name@version and the registry. publish_pipeline.py adds name@version labels to package and publish progress lines. Successful live publishes extract the registry through cargo_registry_output.extract_published_registry and log it. Dry runs, skips, failures and ambiguous output log `registry unknown`. Tests in test_crate_timing.py, test_cargo_output_adapter.py and the snapshot files cover these lines.\n2. A live run ends with a per-crate outcome summary, including on failure. publish.py runs PublishOutcomeFinalizer in a finally block that catches BaseException. publish_outcome_report.py emits grouped published, already-published, failed and not-attempted lines. The tests in test_publish_outcome_run.py and test_publish_outcome_run_recovery.py cover publish-phase failure and KeyboardInterrupt.\n3. Metrics distinguish outcomes. publish.crate is incremented once per planned crate with {crate, outcome} labels. The outcome values are published, already_published, failed, not_attempted and dry_run_ok, with the dry-run and downgrade cases documented. The BDD step then_publish_crate_metrics checks these series.\nThe optional --summary-json PATH option is implemented in cli_options.py, cli.py and PublishOptions, with a positional-compatibility test. The adopted plan items (run-owned ledger, single finalizer after staging cleanup, registry unknown when unestablished, KeyboardInterrupt finalization) are implemented in publish_outcomes.py and publish.py.\nLimits: this assessment relies on the supplied summary, the PR description and the prior assessment. I did not run the test suite or the hosted checks. The colour-extraction test uses synthetic Cargo output.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "The changed files serve the `#380` objectives or their supporting tests and documentation.\n- Core behaviour: publish_outcomes.py, publish_outcome_report.py, publish_pipeline.py, publish.py, cargo_output_adapter.py and cargo_registry_output.py implement the ledger, summary, counter, registry display and finalizer.\n- CLI: cli.py and cli_options.py add --summary-json, which the issue proposes as optional.\n- Log-format changes in publish_index_check.py and the snapshot files follow from the required name@version and registry labels.\n- _DispatchRequest in publish_pipeline.py and the test updates carry the run-owned ledger. This is an internal refactor needed for the ledger and does not change Cargo arguments.\n- PublishOptions.summary_json is added last, and a positional-compatibility test covers the existing argument order.\n- Documentation changes in users-guide.md, lading-design.md and developers-guide.md describe the new contracts.\nI found no change that lacks a connection to `#380`. The limits noted in the linked-issue assessment also apply here.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "Overall verdict: PASS. The new behaviour is guarded by substantive tests that would fail for plausible incorrect implementations. One residual gap is noted below as a non-blocking improvement. Evidence reviewed (committed range refs/coderabbit/pre-merge-check/base..head; 35 files, +3578/-221): - Ledger precedence (tests/unit/publish/test_publish_outcomes.py, lines 185-290): a parametrised table covers each precedence branch in derive_outcome (lading/commands/publish_outcomes.py, lines 202-211). Failed and in-progress phases dominate. Already-published precedes downgrade. Live success is `published` and dry-run success is `dry_run_ok`. Packaged-only dry runs are `not_attempted`. Swapping any branch would change at least one expected value. - Abort semantics (same file, lines 94-165): in-progress phases become FAILED, the detail is set, and completed phases survive. Registry is recorded only for publish success (lines 79-91). - Full-pipeline run tests (tests/unit/publish/test_publish_outcome_run.py, test_publish_outcome_run_recovery.py): these exercise a real three-crate chain through publish.run with a scripted Cargo runner. They assert exact summary groups and headers, `publish.crate` counter values per crate and outcome, and ordering. Failure cases cover package failure (live and dry-run), publish-phase failure, KeyboardInterrupt in package and publish phases, a raising preflight, a missing staged root, and a failing ledger abort. The failing finalizer and failing abort tests confirm the original exception is preserved (lines 207-249, 374-399). - Registry extraction (test_cargo_output_adapter.py lines 150-310; test_cargo_output_adapter_properties.py lines 200-end): tests cover stdout and stderr, backtick and bare registry forms, ANSI colour, a different crate or version, missing lines, and conflicting registries. The property tests use generated status lines, so a mutation in matching or conflict handling would be caught. - JSON report and finalizer (test_publish_outcome_json.py, test_publish_outcome_report.py): these assert schema fields, plan_available, error, totals, skipped groups, idempotent emit, and a write failure that only warns. - CLI and compatibility (tests/unit/test_cli_flags.py; test_publish_options_compatibility.py): tests cover the flag, the environment default, flag-over-environment precedence, and positional compatibility of the twelfth field. - Snapshots: the message snapshots assert concrete operator-facing text (name@version, registry label, details). They are not empty oracles. Residual gaps (non-blocking): - Per-crate registry in full runs is asserted for alpha only. tests/unit/publish/test_publish_outcome_run.py line 53 checks `Successfully published crate alpha@0.1.0 to registry crates-io`. No full-run test checks the registry label for beta or gamma. The `registry` parameter of `cargo_runner` (tests/unit/publish/publish_outcome_run_helpers.py, line 124) is never varied from its default. A regression that drops or mislabels the registry for later crates in the live pipeline would not fail the full-run tests. - The property test `test_every_planned_crate_has_exactly_one_outcome` (test_publish_outcomes.py, lines 310-340) asserts only length and type. The table test carries the semantic weight, so this does not make the suite vacuous. Recommended follow-up (imperative): - Add a live full-run test with a multi-crate chain. Assert the registry label for every crate in the success lines and in the JSON `registry` field. - Add a full-run live test with a non-default registry. Use the existing `registry` parameter of `cargo_runner`. ~~~ Extend tests/unit/publish/test_publish_outcome_run.py. Add a live three-crate test that runs cargo_runner(CargoScript(), registry=\"internal\"). Assert that each \"Successfully published crate &lt;name&gt;`@0.1.0` to registry internal\" line appears, and that the JSON report registry field equals \"internal\" for every published crate. ~~~",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check requires new or changed user-facing behaviour to be documented in `docs/users-guide.md`. This PR does that. Evidence from the reviewed range (`refs/coderabbit/pre-merge-check/base` to `head`): - `docs/users-guide.md` is modified. The diff adds the `--summary-json PATH` option, including `LADING_SUMMARY_JSON` and the report contents (plan status, errors, crate results, totals, skipped crates). - The same diff documents the `publish.crate` metric, its labels, and when no series is recorded. - It documents the per-crate `name@version` log lines and the `registry unknown` rule for dry runs, skips, failures, and absent or conflicting registry evidence. - The new end-of-run publish outcome summary and its categories are documented in the same file. - `docs/lading-design.md` and `docs/developers-guide.md` are also updated. The check requires the users' guide, so these are supporting only. Migration guide: the check says new functionality should be signposted in an n+1 migration document. The repository has `docs/v0-3-0-migration-guide.md` and `docs/v0-4-0-migration-guide.md`, and this PR does not touch either. The new behaviour is additive. The change to existing log line text (now `name@version` and `registry unknown`) could affect scripts that parse those lines. The check's policy sets the migration-guide signpost as a \"should\" and does not clearly define it as a failure condition for this case. The check therefore does not fail on this point. Maintainers should decide whether the log-format change needs a migration note. Result: the user-facing behaviour is clearly documented in `docs/users-guide.md`.",
+        "explanationSource": "details",
+        "resolution": "None required for this check. Optionally, add a short note to the current migration guide that log lines for `publish` now include `name@version` and `registry unknown`, for users who parse them."
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check applies to new or changed internal APIs, architecture, and design decisions. This PR adds such changes, and the developer documentation covers them. Evidence: - `docs/developers-guide.md` (diff at lines 2015-2022) documents `cargo_registry_output.py` and `extract_published_registry()`. It states that the result is display-only and that publication never depends on it. - The same guide adds a \"Publish outcome ledger\" section (diff at lines 2411-2434). It covers `publish_outcomes` and `PublishLedger`, `CrateRecord`, `begin_phase`, `complete_phase`, `_PhaseCompletion`, the single `ledger.abort(error)` call, and the `PublishOutcomeFinalizer` run from a `finally` block after staging cleanup. It also covers idempotence and failure suppression. - The guide's metrics table adds a `publish.crate` row with its `crate, outcome` labels and outcome values. - `docs/lading-design.md` adds a \"Publish outcome ledger and finalizer\" section (around line 820). It also documents the `--summary-json` option. This records the design decision in the design document, as the check requires. - The changes touch no ADR, execplan, or roadmap file. `docs/roadmap.md` has no item for issue `#380`, so no roadmap check-off is due. No new execplan is present. - Locale files: no other-language documentation was found in the diff. Gaps (non-blocking): - The developers guide does not name the new module `publish_outcome_report.py`. It names `PublishOutcomeFinalizer` and describes its responsibilities. Add a short module entry to the guide to make the boundary explicit. - The developers guide does not mention the test helper modules `publish_outcome_report_helpers.py` and `publish_outcome_run_helpers.py`. These are test-only, so the check does not clearly require documentation for them.",
+        "explanationSource": "details",
+        "resolution": "None required for PASS. Optional: add a short entry for `lading/commands/publish_outcome_report.py` to the publish outcome ledger section of `docs/developers-guide.md`, so the module boundary is named as well as the class."
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "**Summary:** All 27 Python modules added or changed by PR `#430` carry a module docstring at head (`refs/coderabbit/pre-merge-check/head`). The production modules also state their relationship to other components. **Method:** I listed the `.py` entries in the reviewed diff range and checked each file's first statement for a docstring. I used `ast` where the sandbox could parse the file. **Findings:** - **Docstring present, parsed:** 24 files. Examples: - `lading/commands/publish_outcome_report.py` names `PublishLedger` as the evidence source and says reporting observes only. - `lading/commands/publish_pipeline.py` names `lading.commands.publish` as its coordinator and `publish_execution` as the owner of phase execution. - `lading/commands/cargo_registry_output.py` states that Cargo's success line is the only authoritative registry evidence and that the module is display-only. - `lading/commands/publish.py` documents `run()` and its delegation to helpers. - **Parse failures, not defects:** `lading/cli.py`, `lading/cli_options.py` and `lading/commands/publish_outcomes.py` failed `ast.parse` because the sandbox runs Python 3.9. The project declares `requires-python = \"&gt;=3.14\"` and these files use PEP 695 `type` statements (for example `type PhaseName = ...` at `publish_outcomes.py` line 38). Each file's first statement is a module docstring when read directly (`cli.py` lines 1–17, `cli_options.py` lines 1–6, `publish_outcomes.py` lines 1–21). These files pass. - **Thin docstrings:** Several test modules have one-line docstrings. Examples: `tests/unit/publish/publish_outcome_report_helpers.py`, `publish_outcome_run_helpers.py`, `test_publish_options_compatibility.py`, `test_publish_outcome_json.py`. Each still states its purpose. None is missing. Their relationship to the production modules is short, but the existing repository test modules use the same style. **Conclusion:** No changed module lacks a docstring. The check passes. **Optional improvement, not required by the check:** For the helper modules, state which test modules import them. For example, write \"Imported by the outcome report and run tests\" in `publish_outcome_run_helpers.py`.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "Summary: The PR adds substantial unit and behavioural coverage for the publish outcome changes. The check has no explicit failure condition that the PR breaks, so the verdict is PASS. One coverage gap is noted below. Evidence (PR diff refs/coderabbit/pre-merge-check/base..head): - Error paths and invariants (unit): - tests/unit/publish/test_publish_outcome_run_recovery.py covers a raising runner, `KeyboardInterrupt` (line 74), a publish-phase interrupt (line 341), an abort failure that preserves the publish failure (line 374), a finalizer failure that does not mask a publish failure (lines 207, 232), and option-validation and preflight failures. - tests/unit/publish/test_publish_outcome_json.py covers a JSON write `OSError` that only warns (line 162). - tests/unit/publish/test_publish_outcomes.py covers ledger rejection of unplanned crates, abort conversion of in-progress phases, precedence, and a property test that every planned crate gets exactly one outcome. - tests/unit/publish/test_cargo_output_adapter.py and its properties module cover registry extraction, conflicting lines, mismatched crates and ANSI-coloured output. - Command-line boundary: - tests/unit/test_cli_flags.py (lines 340–401) covers `--summary-json` defaults, the flag, `LADING_SUMMARY_JSON`, precedence, and unresolved forwarding to `PublishOptions`. - tests/unit/publish/test_publish_options_compatibility.py guards positional compatibility. - Behavioural (BDD): - tests/bdd/features/publish.feature adds a scenario that runs `lading publish` and asserts the dry-run summary log, per-crate `dry_run_ok` lines, the `publish.crate` metric series, and no `PublishPreflightError`. - tests/bdd/steps/test_publish_diagnostics_then_steps.py adds `then_publish_crate_metrics`, which parses the child process metrics summary. Gap (not a failure under the stated check): - No CLI-level or BDD test writes the `--summary-json` file through the executable. The file output is exercised through `publish.run` in unit tests (test_publish_outcome_run_recovery.py, line 253 onward), and the CLI test checks option forwarding only. - The BDD scenario covers dry-run mode only. Live-mode CLI behaviour is covered by unit tests with a scripted Cargo runner. These gaps fall short of the ideal end-to-end coverage the check describes for command-line behaviour. The check does not state a FAIL condition for them, and the workflow boundary is tested at the public `publish.run` entry point.",
+        "explanationSource": "details",
+        "resolution": "Optional follow-up, not required for this verdict: add a BDD or CLI-level scenario that runs `lading publish --summary-json &lt;path&gt;` and asserts the written JSON file, and a live-mode scenario using a stubbed Cargo, so the externally observable `--summary-json` contract is verified through the executable."
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check asks for property-based tests where the change adds an invariant over many inputs, states, orderings or transitions. This PR adds such invariants, and it covers them with Hypothesis property tests. Evidence from the head ref `refs/coderabbit/pre-merge-check/head`: - `tests/unit/publish/test_publish_outcomes.py` imports `hypothesis.given`, `settings` and `strategies`. It defines generators for crate names, versions and `PhaseResult` values. A `@given` test at about line 310 (`@settings(max_examples=80)`) draws crate name lists, phase results and a `live` flag. Per the helper summary, it checks that each planned crate receives exactly one valid outcome. This covers the ledger's phase transitions and outcome precedence. - `tests/unit/publish/test_cargo_output_adapter_properties.py` uses `@given` with composite strategies for Cargo status lines, registries and versions. It has several `@settings(max_examples=80 or 100)` tests. Per the summary, they check that matching crate and version evidence yields the reported registry, and that mismatched or conflicting evidence yields `None`. The PR also keeps parameterised tests where a small, complete table suits the contract. Examples include the outcome-case table in `test_publish_outcomes.py` and the registry-extraction cases in `test_cargo_output_adapter.py`. The check permits this. The check does not define an explicit failure condition for missing property tests. Its wording is a recommendation. The PR meets that recommendation for the ledger and registry-extraction invariants. I did not run the test suite. The PR description reports `make test` as passing (2165 passed, 29 skipped). That report is contributor-supplied and I did not verify it.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check passes. It does not fail on any explicit condition. **Compile-time behaviour.** The repository is Python (lading). The reviewed range changes no `.rs`, `.ts` or `.tsx` files and adds no trybuild or equivalent compile-time test. The trybuild requirement does not apply. **Text and structured output.** The PR covers text output (per-crate log lines, end-of-run summary, `publish.crate` metric) and structured output (the `--summary-json` report). It uses syrupy snapshots, which the project already depends on (`pyproject.toml`, `syrupy&gt;=5.1.0`). The new or changed snapshots are: - `tests/unit/publish/__snapshots__/test_publish_outcome_report.ambr`, for the summary log messages. - `test_snapshot_messages.ambr`, `test_phase_dispatch.ambr` and `test_packaging.ambr`, for warning, error and progress text. The snapshots assert specific outcome text, for example registry labels and `name@version` labels, so they are not generic. **Behavioural assertions around snapshots.** The JSON report tests in `test_publish_outcome_json.py` and `test_publish_outcome_report.py` assert the fields semantically. They check the schema version, mode, status, plan availability, crate order, per-crate outcome, phase results, totals, skipped crates and error text. They also check that the summary is emitted exactly once. This matches the check's preference for small semantic assertions. **Redaction.** The snapshotted values are fixed fixture values (for example `0.1.0`, `registry unknown`, `beta@0.1.0`). They are deterministic, not run-dependent. The check's redaction guidance targets nondeterministic fields. I found no timestamps, hashes or secrets in the new snapshots. The version strings in snapshots are stable fixture data, so their presence does not create staleness or brittleness in this case. **Limits of this assessment.** I did not run the test suite. I based the verdict on the diff inventory, the test assertions and the snapshot changes. The PR's reported `make test` result (2165 passed, 29 skipped) is contributor-reported and I did not verify it.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check passes. No explicit failure condition is introduced. Evidence, from the head ref `refs/coderabbit/pre-merge-check/head`: - **Pure domain ledger.** `lading/commands/publish_outcomes.py` holds the per-crate ledger, phase results, and outcome precedence. Its imports are `collections.abc`, `dataclasses`, `enum`, `typing`, and the existing domain error `PublishPreflightError`. `WorkspaceCrate` is imported only under `TYPE_CHECKING`. It has no filesystem, logging, metrics, environment, or serialisation code. `derive_outcome` and the ledger are testable without infrastructure, and the helper factories in `tests/unit/publish/publish_outcome_report_helpers.py` build crates and plans without filesystem access. - **Adapter effects isolated in the reporter.** `lading/commands/publish_outcome_report.py` owns logging, `metrics.increment_counter`, JSON serialisation, and atomic file writes (`write_atomically`). These effects sit in `PublishOutcomeFinalizer`, which is the reporting adapter. Its `emit` method suppresses reporting failures so they cannot replace the publish result. - **Translation without policy.** `lading/commands/cargo_registry_output.py` owns Cargo status-line parsing and ANSI stripping. It is display-only and does not change Cargo argv or outcomes. The path resolution for `--summary-json` lives in `publish.py`, which acts as the orchestrator. - **Injectable dependencies.** The pipeline receives the ledger through `_DispatchRequest`. Tests use the existing `PublishOptions.command_runner` seam through the scripted `cargo_runner` fake. Injection is preserved, and the ledger is run-owned rather than global. - **Command honesty.** `PublishLedger.abort` converts in-progress phases to failed and records a detail. `PublishOutcomeFinalizer.emit` is idempotent through `_emitted`. Both claims match their code. The ledger rejects crates outside the plan. Non-blocking observations that do not match a failure condition: - `lading/commands/publish_index_check.py`, which holds downgrade and dependency-placement policy, now imports the display helper `registry_label` from `publish_outcomes`. Consider keeping presentation formatting out of the policy module. - `PublishLedger` does not enforce phase transitions. `complete_phase` can be called without `begin_phase`, and it can overwrite a prior result. The docstrings do not claim that it does, so this is not a dishonest claim. If transition guarantees become relevant, add explicit transition checks. - `_format_cargo_failure_message` hard-codes `registry unknown` for every Cargo failure, even where Cargo output may identify a registry. This is display text only, and the PR states that behaviour in its notes.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The PR adds operational reporting for `lading publish` and meets the Observability criteria on the evidence inspected. **Logging at decision points and failure boundaries** - `lading/commands/publish_…",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

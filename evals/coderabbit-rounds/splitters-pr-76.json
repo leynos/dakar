@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/splitters",
+  "pr": 76,
+  "url": "https://github.com/leynos/splitters/pull/76",
+  "title": "Disable the Cranelift development default",
+  "round": {
+    "number": 1,
+    "base": "65cd422a5f7b794f33b46bb0dbfcb89e3a09cdd0",
+    "head": "ed3c2baed3d41b01b756afb7de7d78e4402fafd7",
+    "coderabbitRecordedBase": "65cd422a5f7b794f33b46bb0dbfcb89e3a09cdd0",
+    "changedFiles": 3,
+    "shortstat": "3 files changed, 21 insertions(+), 14 deletions(-)",
+    "fileKinds": {
+      "config": 1,
+      "docs": 1,
+      "rust": 1
+    },
+    "sizeTier": "small",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-76-base",
+      "head": "refs/tags/dakar-eval/pr-76-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5904168603,
+      "url": "https://github.com/leynos/splitters/pull/76#pullrequestreview-5904168603",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-14T11:44:24Z",
+      "commit": "ed3c2baed3d41b01b756afb7de7d78e4402fafd7"
+    },
+    "findings": [
+      {
+        "id": 4573366898,
+        "url": "https://github.com/leynos/splitters/pull/76#discussion_r4573366898",
+        "reviewId": 5904168603,
+        "path": "tests/build_standard_backend.rs",
+        "startLine": null,
+        "line": 58,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Check the manifest profile as well"
+      }
+    ],
+    "summaryComment": {
+      "id": 6876727284,
+      "url": "https://github.com/leynos/splitters/pull/76#issuecomment-6876727284",
+      "roundStartedAt": "2026-11-14T11:40:37Z",
+      "nextRoundStartedAt": "2026-11-14T12:45:43Z",
+      "supersededAt": "2026-11-14T11:51:07Z",
+      "revisionEditedAt": "2026-11-14T11:44:28Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Disable the Cranelift development default\" matches the main change: the development-profile Cranelift selection is commented out and LLVM becomes the default backend. It omits the roadmap or issue reference the requirements may call for, but the title requirements only mention such references where a roadmap task or GitHub issue is referenced in the description or execplan. Neither applies here, so the title meets the requirements.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states that Cranelift is disabled estate-wide in the development profile, that LLVM is the default backend, and that the unstable key, component and opt-in route remain. It also gives a review date and a validation gate. It relates directly to the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

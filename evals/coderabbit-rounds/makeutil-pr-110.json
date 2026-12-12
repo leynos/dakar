@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/makeutil",
+  "pr": 110,
+  "url": "https://github.com/leynos/makeutil/pull/110",
+  "title": "Adopt latest documentation style guide and rename ADRs and RFCs",
+  "round": {
+    "number": 1,
+    "base": "7bc6e299d138fb901b67d593589b07d602dd030d",
+    "head": "c2b470e023dc7bdeda3f4ac946454794f760a63c",
+    "coderabbitRecordedBase": "7bc6e299d138fb901b67d593589b07d602dd030d",
+    "changedFiles": 15,
+    "shortstat": "15 files changed, 270 insertions(+), 98 deletions(-)",
+    "fileKinds": {
+      "docs": 15
+    },
+    "sizeTier": "medium",
+    "toolchain": "docs",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-110-base",
+      "head": "refs/tags/dakar-eval/pr-110-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5886718271,
+      "url": "https://github.com/leynos/makeutil/pull/110#pullrequestreview-5886718271",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-13T05:43:04Z",
+      "commit": "c2b470e023dc7bdeda3f4ac946454794f760a63c"
+    },
+    "findings": [
+      {
+        "id": 4560075957,
+        "url": "https://github.com/leynos/makeutil/pull/110#discussion_r4560075957",
+        "reviewId": 5886718271,
+        "path": "docs/documentation-style-guide.md",
+        "startLine": null,
+        "line": 740,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Import `add` in the doctest"
+      }
+    ],
+    "summaryComment": {
+      "id": 6844908919,
+      "url": "https://github.com/leynos/makeutil/pull/110#issuecomment-6844908919",
+      "roundStartedAt": "2026-11-13T05:39:10Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": null,
+      "revisionEditedAt": "2026-11-13T05:43:07Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title names the two main changes: adopting the latest documentation style guide and renaming the ADRs and RFCs. The changeset imports the style guide and renames four ADR files. The title does not mention a roadmap item or an issue number, and neither is referenced in the PR description, so no such reference is required. The title does not mention RFC renames because the diff renames only ADR files, so 'RFCs' is slightly overstated, but the title is still largely on topic.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states that the PR adopts the latest documentation style guide and lists the import source, the four ADR renames, and the updated references. It matches the changeset and gives useful context.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. The check covers new functionality and behavioural changes. The reviewed range changes 15 files, all under `docs/`. Four ADR files are pure renames (R100, no content change). The other 11 files are Markdown edits to links, paths and the imported style guide. The range contains no source code, test, or build configuration changes. The PR description mentions updates to code comments and tests, but the diff inventory shows no such files. Without behavioural change, no test is required. Verify that the link updates resolve if a documentation link check exists. That is outside this check's scope.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable. It applies only when new or changed user-facing functionality or behaviour is introduced. The changed-file inventory (`git diff --name-status` on the review range) lists only documentation files: four ADR renames under `docs/adrs/` and modifications to `docs/contents.md`, `docs/design.md`, `docs/developers-guide.md`, `docs/documentation-style-guide.md`, several execplans, `docs/repository-layout.md`, `docs/terms-of-reference.md`, `docs/users-guide.md`, and two migration guides. No source code, CLI behaviour, or configuration changes appear in the range. The only change to `docs/users-guide.md` is a one-line link update (`adrs/0003-bare-expansion-lines.md` to `adrs/adr-0003-bare-expansion-lines.md`). This updates a reference and adds no functionality. The style guide import and the ADR renames are also documentation-only, so no breaking change or migration-guide signpost is required by this check. Verdict: PASS. Reviewers should note that the rename of ADR filenames is a documentation-path change. The check does not cover link integrity, so that concern lies outside this check.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check is applicable, but the pull request introduces none of the conditions it covers. The diff touches only `docs/` and changes no code. - **No new or changed internal APIs, architecture, or tooling.** Changed files are limited to `docs/`. The changes are the imported style guide (`docs/documentation-style-guide.md`) and path or link updates in `contents.md`, `design.md`, `developers-guide.md`, `repository-layout.md`, `terms-of-reference.md`, `users-guide.md`, two migration guides, and the `bare-export-directives` and `adr-0001` execplans. - **ADR renames are content-neutral.** Git reports all four ADR renames as `R100` (100% similarity, 0 content lines changed). The ADRs were not edited retroactively. - **Design documents.** `docs/design.md` changed only in ADR link targets. No architecture or system design changed, so no design-document update is required. - **Execplans.** The `adr-0001` execplan diff contains only link-path changes and line reflow. The `bare-export-directives` execplan has a one-line path change. Both are pre-existing historical documents, and these edits are permitted clarifying updates. - **Roadmap.** No roadmap file exists in `docs/`, so there are no items to check off. - **Decisions.** The PR adopts an external shared style guide and renames files to its scheme. It does not record a new architectural or design decision for this codebase, so no new ADR is triggered. - **Locales.** The changes apply to a single-language documentation set. No other locale is affected. The developers' guide is changed only for path references. The PR does not add or change any internal API, tooling, or build requirement that would need documenting there.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable. It applies to code modules, and this pull request changes no code module. The changed-file inventory for `refs/coderabbit/pre-merge-check/base..head` lists only Markdown files: - Four ADR renames (R100): `docs/adrs/0001-…`, `0002-…`, `0003-…` and `adr-004-…` become `docs/adrs/adr-000N-….md`. - Modified documents: `docs/contents.md`, `design.md`, `developers-guide.md`, `documentation-style-guide.md`, `repository-layout.md`, `terms-of-reference.md`, `users-guide.md`, `v0-1-1-migration-guide.md`, `v0-1-2-migration-guide.md` and two execplans. No source file, script, or test file appears in the diff. The description mentions code comments and tests, but the diff does not change them. No module is added or modified, so the module-level docstring requirement has no subject here.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "Summary: The check is not applicable. The pull request changes documentation only, so it introduces no behaviour that needs unit or behavioural tests. Evidence: - The changed-file inventory (`git diff --name-status` over the review range) lists 15 paths. All are under `docs/`: four ADR renames (R100) and eleven modified Markdown files. - A filter for paths outside `docs/` returned no files. No source code, test code, or build configuration changed. - A diff excluding `docs/` returned no hunks. - A literal search for the old ADR filenames found no remaining references outside `docs/`. The remaining references are in the renamed Markdown files, which were updated. Observation (outside this check's criteria): The PR description says code comments and tests were updated. The diff contains no such changes. The search found no stale references in code, so this does not affect the testing criterion. It does not change this verdict.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The Testing (Property / Proof) check does not apply to this pull request. Evidence: - The diff range `refs/coderabbit/pre-merge-check/base..head` changes 11 files, all under `docs/`. These are four ADR renames (R100, content unchanged) and modified Markdown files: `contents.md`, `design.md`, `developers-guide.md`, `documentation-style-guide.md`, two execplans, `repository-layout.md`, `terms-of-reference.md`, `users-guide.md`, and two migration guides. - A check for non-documentation paths returned no files. - A search of non-`docs/` diff lines returned no added or removed lines. The check applies only when a change introduces an invariant over a range of inputs, states, orderings, or transitions. Link and filename updates do not introduce such an invariant. The change adds no executable logic, so no property test, bounded model check, or proof is warranted. Note for the author: the PR description says that code comments and tests were updated. The committed diff contains no changes outside `docs/`. This does not affect this check. It is relevant to the separate review of link and reference completeness.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The changed-file inventory for refs/coderabbit/pre-merge-check/base..head contains only Markdown files under docs/. Four ADR files are renamed with 100% similarity (R100), so their content is unchanged. The other files are documentation edits to links and paths, plus the imported style guide. No Rust or TypeScript source changed, so no compile-time behaviour is introduced or altered. No text-based, structured or UI-adjacent program output changed, so no snapshot test is triggered. The PR description mentions code comments and tests being updated for renamed references, but the diff contains no non-docs files, so that claim does not affect this check. Under the check's own scope, no failure condition applies.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check does not apply to this pull request. The changed-file inventory from `git diff --name-status` for the reviewed range shows only documentation changes. Four ADR files are renamed with 100% similarity (`docs/adrs/0001-…` to `adr-0001-…`, `0002-…`, `0003-…`, and `adr-004-…` to `adr-0004-…`). Eleven Markdown files under `docs/` are modified, including `docs/documentation-style-guide.md`. No source code, tests, or runtime modules change. The check governs code units: queries, commands, dependency injection, fallibility, and responsibility boundaries. None of these exist in the changed material, so no architectural failure condition is introduced. The PR description mentions updates to \"code comments and tests\". The reviewed diff does not contain such changes, so the claim does not change the result.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. The reviewed range (refs/coderabbit/pre-merge-check/base to head) changes only Markdown documentation. The changed-file inventory contains four ADR renames (docs/adrs/*) and modifications to docs/contents.md, docs/design.md, docs/developers-guide.md, docs/documentation-style-guide.md, docs/execplans/*, docs/repository-layout.md, docs/terms-of-reference.md, docs/users-guide.md and the two migration guides. No source code, domain model, adapter, repository, command or persistence file changes. The PR therefore introduces no change that could affect the segregation of domain logic from adapter or infrastructure concerns. The check contains no documentation-specific failure condition.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check does not apply to this pull request. PR `#110` (leynos/makeutil, author leynos) changes only documentation. The changed-file inventory shows 11 modified files under `docs/` and 4 ADR renames, all under `docs/adrs/`. No file outside `docs/` changes, so no runtime code, service, or operational behaviour changes. The changes import the documentation style guide and update ADR filenames and links. No logging, metrics, tracing, or alerts are added or altered, so no observability gap exists.",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

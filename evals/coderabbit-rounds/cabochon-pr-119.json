@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/cabochon",
+  "pr": 119,
+  "url": "https://github.com/leynos/cabochon/pull/119",
+  "title": "Adopt the estate YAML lint baseline (yaml-lint-baseline)",
+  "round": {
+    "number": 1,
+    "base": "af18e3e9936c4c23f0f1819d2c17060a0369e4e0",
+    "head": "e7d538a357f9dfa254fa71036af57a420dbac6ff",
+    "coderabbitRecordedBase": "af18e3e9936c4c23f0f1819d2c17060a0369e4e0",
+    "changedFiles": 8,
+    "shortstat": "8 files changed, 85 insertions(+), 3 deletions(-)",
+    "fileKinds": {
+      "config": 6,
+      "docs": 1,
+      "other": 1
+    },
+    "sizeTier": "medium",
+    "toolchain": "docs",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-119-base",
+      "head": "refs/tags/dakar-eval/pr-119-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6093948397,
+      "url": "https://github.com/leynos/cabochon/pull/119#pullrequestreview-6093948397",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-27T22:27:01Z",
+      "commit": "e7d538a357f9dfa254fa71036af57a420dbac6ff"
+    },
+    "findings": [],
+    "summaryComment": {
+      "id": 7229290940,
+      "url": "https://github.com/leynos/cabochon/pull/119#issuecomment-7229290940",
+      "roundStartedAt": "2026-11-27T22:23:40Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": null,
+      "revisionEditedAt": "2026-11-27T22:27:07Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The PR adds new behaviour to the build gate and adds no test that guards it. Changed behaviour (verified in the diff against refs/coderabbit/pre-merge-check/base): - `Makefile` line 132: `lint` now depends on `yamllint` and `actionlint`. Both run before the existing Clippy and Whitaker steps. - `Makefile` lines 193–206: the new `yamllint` target sets `SHELL := bash` and `.SHELLFLAGS := -eo pipefail -c`. It selects files with `git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --`. This is repository-local logic. It is not standard yamllint behaviour. Its failure propagation depends on this wiring. - `Makefile` lines 205–206: the new `actionlint` target. - `.github/workflows/ci.yml`: a new install step before `make lint`. No test covers this: - The diff touches no file under `tests/`. The PR description says that no test pins the Makefile wiring, and that the failure paths were checked by hand on `leynos/nixie#90`. Manual checks on another repository are not repository tests. - The repository already has a suitable pattern. `tests/makefile_contract.rs` runs Make with `--dry-run` and probe commands, and it checks that failures propagate. For example, `whitaker_failure_propagates_through_lint` (lines 125–141) and `all_orders_its_gates_even_with_parallel_make` (lines 215–265) exercise `lint`. The PR adds no case for the new prerequisites, the new `yamllint` recipe, or `actionlint`. - The existing `whitaker_failure_propagates_through_lint` test was not updated. Make runs prerequisites before the recipe. If `yamllint` or `actionlint` fails or is absent, `make lint` stops before Clippy runs. The test then fails for a reason unrelated to Whitaker. The test therefore no longer isolates the behaviour it names. This follows from Make's prerequisite semantics. I did not run it. The custom check exempts tests of third-party tool correctness. It does not exempt local wiring. The `yamllint` target, the `lint` prerequisites and the pipefail-based failure path are local logic that builds on the tools. The check therefore applies to them. The estate ruling cited in the PR description (\"no tests that pin config, workflow or doc text\") does not override this check. The docs, YAML configuration and workflow text are not the concern here. The concern is the new Make behaviour, which the existing repository test style already covers. Config-only items, such as the copied `.yamllint-estate.yml`, the whitespace fixes and the `.github/dependabot.yml` change, do not need tests under this check.",
+        "explanationSource": "details",
+        "resolution": "Add substantive tests in `tests/makefile_contract.rs`, following its existing `make(&amp;[\"--dry-run\", ...])` and probe pattern. The tests should show that a regression would fail them: 1. `lint` lists `yamllint` and `actionlint` as prerequisites. Use a dry-run with probe commands, and assert that the prerequisite recipes run before `lint-clippy`. 2. A failing `YAMLLINT` probe makes `make yamllint` exit non-zero. Use `YAMLLINT=false`, and also check the `make lint` failure path. 3. A failing `git ls-files` in the `yamllint` pipeline fails the target. Pipefail must be active. Test this with a controlled probe, for example by running the recipe under a PATH where `git` fails. 4. A failing `ACTIONLINT` probe makes `make actionlint` and `make lint` exit non-zero. 5. Update `whitaker_failure_propagates_through_lint` to pass `YAMLLINT=true` and `ACTIONLINT=true`. Then the test isolates the Whitaker failure again, and the assertion does not pass for an unrelated prerequisite failure. Assert on the probe output and exit status, not on the Makefile text. Then record the test run in the PR description."
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The PR changes command-line behaviour. `make lint` now depends on `yamllint` and `actionlint`. The `yamllint` recipe runs `git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --` under bash with pipefail (Makefile, lines 192-198 in the head ref). CI also gains a new install step (`.github/workflows/ci.yml`). The diff adds no automated test for this behaviour. The changed files are `.github/actionlint.yaml`, `.github/dependabot.yml`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.yamllint-estate.yml`, `.yamllint.yml`, `Makefile` and `docs/developers-guide.md`. None of them is a test file. The author states that no test pins the Makefile wiring or workflow text. The author verified the failure paths by hand on `leynos/nixie#90`. A manual check does not meet the check's requirement for end-to-end tests where command-line behaviour changes. The repository already has a pattern for this. `tests/makefile_contract.rs` drives `make` with probe executables (for example `WHITAKER=probe-whitaker` and `MDLINT=false`) and asserts exit status. The estate ruling against tests that pin config or workflow text does not cover behavioural tests of exit status. The new `yamllint` and `actionlint` gates are a candidate for the same approach. No such test exists in the reviewed range. Scope limits: the verdict rests on the reviewed diff and the head tree. I did not run the tests or the linters. The author reports that `yamllint --strict` and `actionlint` pass locally, and I did not re-verify that.",
+        "explanationSource": "details",
+        "resolution": "Add behavioural tests that drive the new targets through `make`, following the probe pattern in `tests/makefile_contract.rs`. Cover at least these cases: ~~~ 1. Run `make --silent yamllint YAMLLINT=false` and assert a non-zero exit status. 2. Run `make --silent yamllint YAMLLINT=true` and assert a zero exit status. 3. Run `make --silent actionlint ACTIONLINT=false` and assert a non-zero exit status. 4. Run `make --dry-run lint` and assert that the output lists the `yamllint` and `actionlint` recipes before the Whitaker and Clippy steps. 5. Where feasible, assert that a failing `git ls-files` fails `make yamllint` under pipefail. ~~~ Keep the tests behavioural. Do not assert on the exact text of the Makefile, the workflow, or the documentation."
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Adopt the estate YAML lint baseline (yaml-lint-baseline)\" matches the main change: it adds the estate yamllint and actionlint configuration, the Make targets that prerequisite make lint, and CI installation of the pinned tools. The title names the baseline the PR adopts, which is the central purpose in the objectives. It does not reference a roadmap item or issue number, and the requirements only call for those when the PR description or execplan references them. The PR description does reference DF12-101 as part of the rollout, but that is a tracking label rather than a roadmap item number, so the title is not required to include it. No execplan is present in the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose and scope of the change. It lists the copied yamllint and actionlint configuration, the new yamllint and actionlint Make targets wired into make lint, the CI installation of pinned tools, the whitespace fixes in existing YAML, and the developer guide section. It also gives verification evidence, which matches the objectives and the file summaries.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. It adds contributor tooling only: YAML lint configuration (`.yamllint-estate.yml`, `.yamllint.yml`, `.github/actionlint.yaml`), `yamllint` and `actionlint` Make targets, a CI install step, whitespace-only YAML fixes, and a YAML lint section in `docs/developers-guide.md`. Evidence from the reviewed range (`refs/coderabbit/pre-merge-check/base..head`) shows these changes. The Makefile diff adds targets that run only during development and CI, and it does not change any end-user behaviour of the cabochon tool. `docs/users-guide.md` exists but this PR does not change it, and that is correct because no end-user functionality changed. The README has no lint or YAML content to update. The developer-facing documentation for the new targets is present in `docs/developers-guide.md`. Verdict: no new or changed user-facing functionality, so no `docs/users-guide.md` update is required.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check applies, because the pull request adds tooling and build requirements: the `yamllint` and `actionlint` Make targets, their prerequisite role in `make lint`, pinned tool installation in CI, and the `YAMLLINT` and `ACTIONLINT` overrides. `docs/developers-guide.md` documents this tooling in a new \"YAML lint\" section (diff at lines 405 to 427). The section covers: - `make lint` depending on `make yamllint` and `make actionlint`. - The `yamllint --strict` scope over tracked `.yml` and `.yaml` files. - The configuration inheritance from `.yamllint.yml` to `.yamllint-estate.yml`, and the repository-root requirement. - The `actionlint` checks, the runner labels in `.github/actionlint.yaml`, and the conditional ShellCheck coverage. - The pinned local versions (yamllint 1.38.0, actionlint 1.7.12, shellcheck 0.11.0). - The CI installation through `leynos/shared-actions` `install-yaml-lint`. - The `YAMLLINT` and `ACTIONLINT` command overrides. I checked these statements against the Makefile diff. The target names, the `lint` prerequisites, the `git ls-files` pattern, the bash pipefail setting, and the variable names match. The `ci.yml` diff adds the `install-yaml-lint` step before `make lint`, as the guide describes. The change does not alter architecture, internal APIs or design boundaries, so no design document or ADR update is required. The diff adds no new execplan. I found no roadmap check-off that this change completes; the description cites \"DF12-101\" only as a rollout reference. The repository has no translated documentation that needs syncing. Verdict: the new tooling and build requirements are documented in the required file, so no failure condition applies.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. The changed-file inventory for the reviewed range contains no source modules. The files are: - `.github/actionlint.yaml` (added) - `.github/dependabot.yml` (modified) - `.github/workflows/ci.yml` (modified) - `.github/workflows/release.yml` (modified) - `.yamllint-estate.yml` (added) - `.yamllint.yml` (added) - `Makefile` (modified) - `docs/developers-guide.md` (modified) These are YAML configuration files, a Makefile, workflow files and a Markdown guide. None is a programming-language module that needs a module-level docstring. The check therefore has no module to assess, and it does not fail on the documentation of this change. Note: the check covers modules only. The new `.yamllint-estate.yml` and `.yamllint.yml` carry comments, but these are configuration comments and fall outside the check's scope.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The changed-file inventory (`git diff --name-status` over the review range) lists eight files: `.github/actionlint.yaml`, `.github/dependabot.yml`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.yamllint-estate.yml`, `.yamllint.yml`, `Makefile` and `docs/developers-guide.md`. None of them is source code. The changes are linter configuration, a CI workflow step, Make targets, whitespace-only fixes in existing YAML, and documentation. The change does not introduce an invariant over a range of inputs, states, orderings or transitions. The Make targets run `yamllint --strict` and `actionlint` over files. Those tools are external, and their checks are configuration. The change adds no lemma or proof assumption. The custom check therefore does not require a property test, a bounded model checker or a proof. The author reports that no tests pin the Makefile wiring, workflow text or documentation. That report is consistent with the diff, but this check does not require such tests. No failure condition in the check applies.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The Testing (Compile-time / UI) check is not applicable to this pull request. Evidence: - The changed-file inventory (git diff --name-status against the review base) contains only YAML configuration (.github/actionlint.yaml, .github/dependabot.yml, .github/workflows/ci.yml, .github/workflows/release.yml, .yamllint-estate.yml, .yamllint.yml), a Makefile, and docs/developers-guide.md. - A filter for .rs, .ts, .tsx and .js files returned no matches. The pull request therefore introduces no Rust or TypeScript compile-time behaviour, so the trybuild requirement does not apply. - The change adds lint configuration and Make/CI wiring. It does not add program output, structured runtime output, or UI output that a snapshot test would encode. The snapshot recommendation applies only \"where appropriate\", and it is not appropriate for this configuration-only change. No explicit failure condition of the custom check is met.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check does not apply to this pull request. The changed-file inventory (refs/coderabbit/pre-merge-check/base..head) lists only configuration, build and documentation files: `.github/actionlint.yaml` (added), `.github/dependabot.yml`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.yamllint-estate.yml` (added), `.yamllint.yml` (added), `Makefile`, and `docs/developers-guide.md`. No Rust source, types, functions, modules, services or tests change. The substantive code change is limited to the Makefile and CI wiring: - `lint` now depends on the new `yamllint` and `actionlint` targets. - `yamllint` runs `git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --` under bash with pipefail. - `actionlint` runs `$(ACTIONLINT)`. - `ci.yml` adds a step that installs the pinned `install-yaml-lint` shared action. These are build and CI declarations. They contain no query/command split, no state mutation in a read path, and no dependency or responsibility boundary for this check to assess. The tool and command overrides (`YAMLLINT ?=`, `ACTIONLINT ?=`) are make variables, not hard-coded runtime clients in application code. The check's criteria address application unit design. Nothing in this diff falls within them, so no failure condition applies.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. The changed-file inventory for the reviewed range contains no application or domain source files. The changed files are: - `.github/actionlint.yaml` (added) - `.github/dependabot.yml` (modified) - `.github/workflows/ci.yml` (modified) - `.github/workflows/release.yml` (modified) - `.yamllint-estate.yml` (added) - `.yamllint.yml` (added) - `Makefile` (modified) - `docs/developers-guide.md` (modified) These files configure YAML linting, CI workflows, Make targets and developer documentation. None of them defines or changes domain logic, adapters, repositories, commands or error types. No domain boundary can be made more or less explicit by this change, so no failure condition in the check applies.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check applies to changes that introduce or alter operational behaviour, such as production runtime paths, services, queues, or retries. This pull request does not change such behaviour. The committed range (`refs/coderabbit/pre-merge-check/base` to `head`) changes eight files: `.github/actionlint.yaml` (added), `.github/dependabot.yml`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.yamllint-estate.yml` (added), `.yamllint.yml` (added), `Makefile`, and `docs/developers-guide.md`. The only runtime-adjacent edits are CI and developer tooling: - `ci.yml` adds a pinned `leynos/shared-actions/.github/actions/install-yaml-lint` step before the existing `make lint` step. - `Makefile` makes `lint` depend on new `yamllint` and `actionlint` targets. The `yamllint` target runs `git ls-files` piped to `yamllint --strict` under bash with pipefail. These changes affect local and CI lint runs. They do not touch production code, service throughput, latency, error rates, retries, caches, or alerts. Lint failures surface as non-zero exit codes in CI, which already provides the failure signal for that pipeline. The check's requirements for logs, metrics, traces and alerts therefore do not apply. I did not inspect the remaining hunks in detail. The file list and the `ci.yml` and `Makefile` patches are sufficient to establish that no production operational behaviour changes.",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

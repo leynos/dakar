@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/digitalpuddle",
+  "pr": 84,
+  "url": "https://github.com/leynos/digitalpuddle/pull/84",
+  "title": "Clear bun audit advisories with overrides and a time-bound braces exception",
+  "round": {
+    "number": 1,
+    "base": "0f683f97ac25fdc3e487131c6fc21c419fcce714",
+    "head": "83713b08bd9fc0a4d4c74ab0a6ddf28bbb37d9d0",
+    "coderabbitRecordedBase": "0f683f97ac25fdc3e487131c6fc21c419fcce714",
+    "changedFiles": 9,
+    "shortstat": "9 files changed, 581 insertions(+), 58 deletions(-)",
+    "fileKinds": {
+      "config": 3,
+      "docs": 2,
+      "javascript": 3,
+      "other": 1
+    },
+    "sizeTier": "medium",
+    "toolchain": "javascript",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-84-base",
+      "head": "refs/tags/dakar-eval/pr-84-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5466543966,
+      "url": "https://github.com/leynos/digitalpuddle/pull/84#pullrequestreview-5466543966",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-10-09T06:30:02Z",
+      "commit": "83713b08bd9fc0a4d4c74ab0a6ddf28bbb37d9d0"
+    },
+    "findings": [
+      {
+        "id": 4227297583,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297583",
+        "reviewId": 5466543966,
+        "path": "docs/dependency-policy-exception-braces-nested-patterns.md",
+        "startLine": 49,
+        "line": 50,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "State the first failing date correctly"
+      },
+      {
+        "id": 4227297592,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297592",
+        "reviewId": 5466543966,
+        "path": "scripts/run-audit.mjs",
+        "startLine": 71,
+        "line": 73,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject impossible expiry dates"
+      },
+      {
+        "id": 4227297598,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297598",
+        "reviewId": 5466543966,
+        "path": "scripts/run-audit.mjs",
+        "startLine": 143,
+        "line": 145,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Check every ledger entry for expiry"
+      },
+      {
+        "id": 4227297604,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297604",
+        "reviewId": 5466543966,
+        "path": "security/audit-exceptions.json",
+        "startLine": null,
+        "line": 7,
+        "severity": "major",
+        "category": "Security & Privacy",
+        "effort": "Quick win",
+        "title": "Correct the development-only exposure claim"
+      },
+      {
+        "id": 4227297612,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297612",
+        "reviewId": 5466543966,
+        "path": "security/audit-utils.js",
+        "startLine": 135,
+        "line": 141,
+        "severity": "major",
+        "category": "Security & Privacy",
+        "effort": "Quick win",
+        "title": "Reject malformed advisory entries instead of dropping them"
+      },
+      {
+        "id": 4227297617,
+        "url": "https://github.com/leynos/digitalpuddle/pull/84#discussion_r4227297617",
+        "reviewId": 5466543966,
+        "path": "tests/run-audit.test.mjs",
+        "startLine": null,
+        "line": 10,
+        "severity": "major",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Use the required Node test runner"
+      }
+    ],
+    "summaryComment": {
+      "id": 6075590972,
+      "url": "https://github.com/leynos/digitalpuddle/pull/84#issuecomment-6075590972",
+      "roundStartedAt": "2026-10-09T06:24:09Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": null,
+      "revisionEditedAt": "2026-10-09T09:05:12Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "Fail the testing check. The added tests are non-vacuous for four `evaluateAudit` cases, but they do not guard all new audit functionality. `tests/run-audit.test.mjs:12` imports only `evaluateAudit`; it never tests `main` or the four exported helpers in `security/audit-utils.js:83-219`. Therefore the tests would still pass if advisory collection, JSON parsing, subprocess error handling, or CLI wiring were removed or bypassed. The tests also omit ledger validation paths such as duplicate IDs, package scoping, missing or invalid expiry dates, the inclusive expiry boundary, and invalid reference dates in `scripts/run-audit.mjs:21-86, 132-163`.",
+        "explanationSource": "details",
+        "resolution": "Add deterministic behavioural tests for `collectAdvisories`, `partitionAdvisoriesById`, `reportUnexpectedAdvisories`, and `runAuditJson`, including nested and top-level Bun JSON, URL GHSA extraction, empty and invalid output, spawn errors, and non-normal exits. Add tests for duplicate and package-scoped ledger entries, missing or invalid expiry dates, the exact date-only expiry boundary, and invalid reference dates. Add an integration test for `main` or the audit CLI that proves a representative Bun audit payload flows through collection and evaluation, while mocking only the external process boundary.\n<hr>"
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The added tests cover four `evaluateAudit` cases, but they do not test the externally observable audit command. The pull request adds `package.json` script `audit` and CI invokes `bun run audit` (`package.json:60`, `.github/workflows/ci.yml:65-66`), while `main()` calls `runAuditJson()` and `collectAdvisories()` (`scripts/run-audit.mjs:173-176`). The tests import `evaluateAudit` directly (`tests/run-audit.test.mjs:10-24`), so they bypass `bun audit --json`, JSON parsing, advisory collection, process exit handling, and the package script. They also omit the added utility error paths and invariants, including spawn errors, signal termination, invalid JSON, URL-derived GHSA IDs, empty or malformed advisory groups, and the exact expiry boundary. This is a unit-level test seam for a changed CLI and CI workflow, not a behavioural test of the functional boundary.",
+        "explanationSource": "details",
+        "resolution": "Add behavioural tests that invoke `bun run audit` or `scripts/run-audit.mjs` through a controlled fake `bun` executable. Verify exit codes and output for a covered advisory, an uncovered advisory, an expired exception, empty audit output, invalid JSON, and a failing or signalled audit process. Add focused unit tests for `collectAdvisories`, `partitionAdvisoriesById`, and the utility error paths. Test the expiry date boundary and invalid reference dates. Keep the tests in the configured `bun test` suite.\n<hr>"
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "failed",
+        "explanation": "Refactor the new audit units before merge. `evaluateAudit` is presented and tested as a query, but it performs console output through `console.error` at `scripts/run-audit.mjs:148` and `reportUnexpectedAdvisories` at `scripts/run-audit.mjs:151`; it also calls `reportAllowedAdvisories`, which writes with `console.info` at `scripts/run-audit.mjs:91`. This hides presentation side-effects inside the decision function and entangles policy with reporting. The test must capture these effects at `tests/run-audit.test.mjs:21-27`, which confirms that the side-effects are part of the unit contract. The command boundary also hard-codes process execution in exported `runAuditJson` at `security/audit-utils.js:12,94-103`, while `main` reaches it directly at `scripts/run-audit.mjs:173-176`, so the environmental operation is not injectable at the boundary.",
+        "explanationSource": "details",
+        "resolution": "Make `evaluateAudit` a side-effect-free decision query. Return a structured result containing the exit code and diagnostic data, and move all `console` writes to `main` or a CLI adapter. Require an explicit clock dependency, or pass the reference time from the command boundary, instead of defaulting to `new Date()` in `evaluateAudit`. Inject a narrow audit-process dependency into the command boundary, such as a `runAudit` function that returns `{json, status}`; keep the concrete `spawnSync('bun', ...)` adapter in a separate CLI module. Test the query result without console spies, and test the command adapter's reporting and process invocation separately.\n<hr>"
+      },
+      {
+        "name": "Docstring Coverage",
+        "status": "warning",
+        "explanation": "Docstring coverage is 75.00% which is insufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff. Analyzed 16 functions across 3 files. (5 skipped: 5 unsupported.)\n<hr>",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "warning",
+        "explanation": "Add a property test for the introduced audit invariants. `partitionAdvisoriesById` accepts arbitrary advisory arrays and allowed-ID iterables, and `evaluateAudit` applies the covered, uncovered, expired, and status rules across arbitrary list sizes and orderings (`security/audit-utils.js:164-178`; `scripts/run-audit.mjs:132-165`). The new tests cover only four fixed examples (`tests/run-audit.test.mjs:31-54`). They do not check partition conservation or permutation stability, mixed arrays beyond one example, duplicate advisories, or the inclusive date-only expiry boundary. The repository already uses `fast-check` for such invariants, so a small parameterized table is not sufficient for this range-based contract.",
+        "explanationSource": "details",
+        "resolution": "Add a `fast-check` property test in `tests/run-audit.test.mjs`. Generate advisory arrays and allowed IDs, then assert that every input advisory appears in exactly one partition, the partition sizes sum to the input size, and reordering inputs only reorders the corresponding outputs. Generate reference dates around an expiry boundary and assert that covered advisories pass before and during the inclusive date-only expiry day, while uncovered or expired advisories return exit code `1`. Keep the existing examples for the named ledger and empty-audit status contract.\n<hr>"
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "warning",
+        "explanation": "Add focused snapshot coverage for the audit runner’s stable text output. This JavaScript change has no Rust or TypeScript compile-time behaviour, so trybuild is not required. However, `security/audit-utils.js:208-218` formats unexpected-advisory diagnostics, and `scripts/run-audit.mjs:143-161` emits expiry and success messages. `tests/run-audit.test.mjs:37-48` checks only an exit code and the substring `expired`; it does not lock the diagnostic format or test unexpected-advisory output. The repository already uses normalised snapshots for CLI output in `tests/startup-output.test.ts:255-284`.",
+        "explanationSource": "details",
+        "resolution": "Add focused snapshot tests for representative expiry, unexpected-advisory, and covered-advisory output. Capture only stable fields such as advisory IDs, package names, titles, headings, and the fixed ledger expiry date. Keep semantic assertions for exit codes. Redact any future dynamic values before snapshotting.\n<hr>"
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "Accept the title: it clearly identifies the main change, which adds Bun audit overrides and a time-bound `braces` exception. No roadmap item or issue reference is required by the provided context.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "Accept the description: it directly explains the dependency overrides, audit exception, validation, documentation, tests, and CI changes.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "PASS: The pull request changes internal dependency-audit and CI behaviour, not DigitalPuddle’s user-facing API, CLI, or simulator behaviour. The new `audit` script, exception ledger, and `bun run audi…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The developer's guide documents the new audit tooling and workflow. It identifies `bun run audit`, its `scripts/run-audit.mjs` wrapper, the `security/audit-exceptions.json` coverage rule, expiry behav…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Pass the module-level documentation check. Each new code module has a top-level docstring: `scripts/run-audit.mjs` states the audit purpose and failure rule (lines 1–6); `security/audit-utils.js` expl…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "Pass the Domain Architecture check. Keep the audit runner and helpers in `scripts/` and `security/`; they use Node process, filesystem, path, JSON, and Bun CLI concerns without entering the applicatio…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "Pass. The pull request changes the CI dependency-audit gate, not production request, service, queue, storage or network behaviour. The gate logs meaningful outcomes: unexpected advisories include the …",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

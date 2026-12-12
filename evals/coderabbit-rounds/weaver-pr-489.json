@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/weaver",
+  "pr": 489,
+  "url": "https://github.com/leynos/weaver/pull/489",
+  "title": "Confine graph-slice source paths to the workspace (#118)",
+  "round": {
+    "number": 1,
+    "base": "ff4486ab7bd521a3333c9abdae0105033905aa03",
+    "head": "47bb1b002cd59660066740b51e19f97dcb1ad5fa",
+    "coderabbitRecordedBase": "ff4486ab7bd521a3333c9abdae0105033905aa03",
+    "changedFiles": 26,
+    "shortstat": "26 files changed, 1036 insertions(+), 109 deletions(-)",
+    "fileKinds": {
+      "config": 2,
+      "docs": 3,
+      "other": 1,
+      "rust": 20
+    },
+    "sizeTier": "large",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-489-base",
+      "head": "refs/tags/dakar-eval/pr-489-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6206814310,
+      "url": "https://github.com/leynos/weaver/pull/489#pullrequestreview-6206814310",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-12-05T23:27:52Z",
+      "commit": "47bb1b002cd59660066740b51e19f97dcb1ad5fa"
+    },
+    "findings": [
+      {
+        "id": 4813959945,
+        "url": "https://github.com/leynos/weaver/pull/489#discussion_r4813959945",
+        "reviewId": 6206814310,
+        "path": "crates/weaverd/src/dispatch/observe/coverage_tests.rs",
+        "startLine": null,
+        "line": 6,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Gate the imports used only by the Unix-only symlink test"
+      },
+      {
+        "id": 4813959948,
+        "url": "https://github.com/leynos/weaver/pull/489#discussion_r4813959948",
+        "reviewId": 6206814310,
+        "path": "crates/weaverd/src/dispatch/observe/graph_slice.rs",
+        "startLine": 84,
+        "line": 85,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Add an end-to-end escape and redaction test"
+      }
+    ],
+    "summaryComment": {
+      "id": 7425333649,
+      "url": "https://github.com/leynos/weaver/pull/489#issuecomment-7425333649",
+      "roundStartedAt": "2026-12-05T23:12:23Z",
+      "nextRoundStartedAt": "2026-12-06T09:43:29Z",
+      "supersededAt": "2026-12-06T06:47:40Z",
+      "revisionEditedAt": "2026-12-05T23:27:56Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The new tests cover most of the changed behaviour well, but they do not cover the capability-scoped read, which is a headline security guarantee of this PR. **Strong tests (verified in the diff):** - `direct_outside_path_returns_invalid_arguments` and `symlink_escaping_workspace_returns_invalid_arguments` (`graph_slice_boundary_tests.rs`) assert the boundary message, the filename, and the absence of both absolute spellings. If the `starts_with` check were removed, `strip_prefix` would fail with a different internal error and the tests would fail. - `replaced_workspace_root_is_rejected` and `root_replaced_between_resolution_and_read_is_rejected` (`argument_tests.rs`) fail if `verify_binding` is removed from `resolve_file_path` or `read_slice_source`. Removing the read-time check makes the second test read the original content and return `Ok`. - `graph_slice_and_get_card_agree_on_symbol_id_for_a_symlink` (`coverage_tests.rs`) compares symbol IDs across two handlers. It fails if identity moves to the canonical path. - `retained_capability_reads_the_original_directory_after_replacement` and the `ensure_same_directory` tests (`workspace.rs`) exercise the boundary type directly. **Gap that lets a plausible incorrect implementation pass:** - `read_slice_source` (`graph_slice/source.rs` lines 110–127) reads through `workspace.dir()`. The source docs and the PR description say this stops a directory swapped for a symlink after validation from redirecting the read outside the workspace (`source.rs` lines 11–13). - No test performs that swap. I searched the `weaverd` source, the e2e tests and the guides for `swap`, `subdirector`, `ancestor`, `intermediate` and similar terms. The only hits are the two root-replacement tests and prose. - The root-replacement tests do not isolate the capability read. `verify_binding` rejects a replaced root before the read, so both tests pass even if `read_slice_source` reads through the ambient path, for example `std::fs::read_to_string(workspace.root().join(&amp;source.relative_path))`, after the binding check. - Under that mutant, every new test still passes. The mutant is the most plausible way to lose the escape protection. **Weaker test (minor):** `symlink_inside_workspace_reads_the_target` (`argument_tests.rs`) asserts only `status == 0`. It does not check that the target content was read. **Other untested additions (minor):** the `DomainRouter` constructor now rejects a root that cannot be opened as a directory (`router/mod.rs`). `router/tests.rs` covers only the relative-path case. The `verify_binding` FIFO case is documented but not tested. **Prior failure:** the standing FAIL has no retained details, so the verdict stands on the evidence above. This is not a PASS.",
+        "explanationSource": "details",
+        "resolution": "~~~ Add a Unix-only regression test in `crates/weaverd/src/dispatch/observe/argument_tests.rs` (or `graph_slice_boundary_tests.rs`). The test must: 1. Create `ws/sub/slice.rs` inside a workspace, and a sibling `outside/slice.rs` containing distinct content. 2. Open the workspace with `open_workspace` and call `resolve_file_path` for `ws/sub/slice.rs`. 3. Replace `ws/sub` with a symlink to the outside directory. Leave the workspace root unchanged, so `verify_binding` still passes. 4. Call `read_slice_source` and assert that it returns an invalid-arguments error. Assert that the outside content is never returned. Run the test against a mutant that reads through `std::fs` with the absolute path. The test must fail for that mutant. Also change `symlink_inside_workspace_reads_the_target` to assert on the extracted symbol or source content, not only `status == 0`. ~~~"
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The PR changes externally observable `observe graph-slice` behaviour, but adds no end-to-end test for it. What the PR changes: - `resolve_file_path` now rejects `file://` URIs whose canonical target lies outside the workspace (`crates/weaverd/src/dispatch/observe/graph_slice/source.rs`). Errors now name only the basename. - `read_slice_source` now reads through a retained `cap_std` capability, and rechecks the root binding (same file). - `DomainRouter` now opens a `WorkspaceBoundary` and passes it to `graph-slice` (`crates/weaverd/src/dispatch/router/mod.rs`). Unit and dispatch-level coverage is substantive: - `crates/weaverd/src/dispatch/observe/graph_slice_boundary_tests.rs` (new, wired through `graph_slice_tests.rs`) covers a direct outside path and a workspace-local symlink escape. It checks the boundary message, the filename, and absolute-path redaction. - `argument_tests.rs` covers root replacement after acquisition, replacement between resolution and read, an in-workspace symlink success case, read-failure redaction, and canonicalisation failure. - `workspace.rs` tests retained-capability reads after replacement and the identity check. - `router/tests.rs` covers the relative-root rejection. These handler-level tests call `handle` and `dispatch_payload` directly. They do not drive the daemon socket or the `weaver` CLI. E2E gap: - The `crates/weaver-e2e` changes are harness rewiring only. `TestDaemon::start` became `start_in`, and the graph-slice and get-card suites now serve from the fixture directory (`crates/weaver-e2e/tests/test_support/mod.rs`, `graph_slice_snapshots.rs`, `get_card_snapshots.rs`). - No file under `crates/weaver-e2e/tests` added a test that sends an outside-workspace or escaping-symlink `--uri` through the daemon. The existing `graph_slice_refusal_*` snapshots cover only position and symbol refusals, not boundary refusals. - The check requires e2e tests where a change affects command-line behaviour. The new refusal and the new redaction are command-line-visible, so that requirement applies here. The PR description and objectives report passing `make test`. That report does not replace a test that exercises the new boundary through the daemon and CLI. I did not run the tests, because the build toolchain is not available in this sandbox. Previous failure: its details are unavailable, so I assessed the check afresh. The e2e gap above is the basis for this FAIL.",
+        "explanationSource": "details",
+        "resolution": "Add a daemon-level end-to-end test in `crates/weaver-e2e/tests` (for example in `graph_slice_snapshots.rs`, using `TestDaemon::start_in` with a temporary workspace root). Cover at least these cases: 1. A `file://` URI to a file outside the workspace. Assert the refusal contains `path resolves outside workspace boundary` and the filename, and that it omits the absolute directory. 2. A workspace-local symlink that points outside the workspace. Assert the same rejection and redaction. 3. A workspace-local symlink to an in-workspace file. Assert success, so the valid alias path stays covered. Use the existing `run_graph_slice` and snapshot helpers. Add or update the `.snap` files as the repository convention requires."
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "warning",
+        "explanation": "Part of the check passes. The PR changes the user-facing `observe graph-slice` behaviour, and `docs/users-guide.md` documents it. The graph-slice `--uri` argument now must resolve to a file inside the daemon's workspace root. Symlinks and `..` are canonicalised before the boundary check. Error messages name only the final path component (diff at `docs/users-guide.md` lines 935-943, matching `resolve_file_path` in `crates/weaverd/src/dispatch/observe/graph_slice/source.rs`). The check also requires that breaking changes, or new functionality, are signposted in an n+1 migration document. The repository is at version `0.1.0` (`Cargo.toml`, line 27). The n+1 guide is `docs/weaver-v0-2-0-migration-guide.md`, which is linked from `docs/contents.md`. The PR does not change that guide (it is absent from the PR's changed-file list). The guide has no mention of `graph-slice`, `uri` or `workspace` (search of the head revision returned no matches). The PR changes accepted inputs. Before this PR, any `file://` URI was accepted. Now a URI that resolves outside the workspace, including through a symlink, is rejected with an `InvalidArguments` error. Existing clients that pass such URIs will fail after upgrading. This is a breaking change for those clients, and it is not signposted in the n+1 migration guide. The previous FAIL's details are unavailable. This verdict rests on the migration-guide gap, not on the users' guide content.",
+        "explanationSource": "details",
+        "resolution": "Add a section to `docs/weaver-v0-2-0-migration-guide.md`, and link it from the \"Impact at a glance\" table. Use this structure: 1. State that `observe graph-slice --uri` now requires a file inside the daemon's workspace root. 2. Show a before/after example, including a symlink that points outside the workspace. 3. State that the rejection returns `InvalidArguments`, and that error messages name only the final path component. 4. Give the remedy: pass a URI that resolves inside the workspace root, or run the daemon from the target workspace. Then re-run the check."
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "Most of the Developer documentation criterion is met. The PR changes `docs/developers-guide.md`, `docs/users-guide.md` and `docs/jacquard-card-first-symbol-graph-design.md`. - **Internal API and boundary (met):** Developers guide §18.1 documents the new `handle(..., workspace)` signature. §18.5 documents `WorkspaceBoundary`, the retained directory capability, `DomainRouter` retaining it, `resolve_file_path(uri, workspace)`, the per-request binding recheck, and the read-boundary behaviour. §19 documents `TestDaemon::start_in` and the explicit workspace root. The base revision had no such text. - **Graph-slice design document (met):** The jacquard design document (+18 lines, around line 865) describes the boundary, the start-up capability, the binding checks and the symbol-identity rule. - **Execplans and roadmap (not applicable):** The PR adds no execplan. Issue #118 has no roadmap item to tick. - **Locales (not applicable):** No non-English documentation exists in `docs/`. The gap is the architecture design document. `docs/weaver-design.md` §2.1.12 (\"Workspace identity and daemon tenancy\", line 1001) states that \"the current implementation still captures one startup directory and retains it as the request handler's workspace root.\" The PR changes that architecture. It adds a start-up `WorkspaceBoundary` capability (`crates/weaverd/src/dispatch/workspace.rs`, +193 lines). It makes `DomainRouter` store that boundary instead of a path, rechecks the root binding on every request and before each read, and reads sources through `cap_std`. `weaver-design.md` does not appear in the changed-file list, and `grep` finds no mention of `WorkspaceBoundary` or the directory capability in it. The change to system design therefore lacks a record in the relevant design document. Decisions about this boundary also have no ADR or addendum. ADR 0008 already names capability-oriented access, so an addendum or §2.1.12 update would record the implementation. Two smaller points do not decide the verdict. `same-file` is added as a dependency, and `read_to_string_beneath` is a new helper, but neither is documented. The developers guide §26.1 wording (\"`workspace_root: PathBuf` is passed into `DomainRouter::new`\") remains accurate, because `DomainRouter::new` still takes a `PathBuf` and opens it as a boundary.",
+        "explanationSource": "details",
+        "resolution": "Update `docs/weaver-design.md` §2.1.12 to describe the implemented boundary. State that the daemon acquires a `WorkspaceBoundary` (a canonical root plus a `cap_std` directory capability) at start-up, that each request rechecks the stored root binding, and that graph-slice reads go through the retained capability. Replace the sentence \"The current implementation still captures one startup directory and retains it as the request handler's workspace root\" with the implemented behaviour, and keep the RFC 0002 migration link. Also record the decision in ADR 0008 as a logged addendum, not a retroactive edit, and link it from §2.1.12. Optionally add a short note on `same-file` and `read_to_string_beneath` to the developers guide. ~~~text In docs/weaver-design.md, rewrite the paragraph in section 2.1.12 that begins \"The current implementation still captures one startup directory\". Describe the WorkspaceBoundary in crates/weaverd/src/dispatch/workspace.rs: a canonical root and a cap_std directory capability acquired at start-up. Describe the per-request binding recheck and the capability-scoped graph-slice read. Keep the RFC 0002 link. Add a dated addendum to docs/adrs/adr-0008-workspace-scoped-daemon-tenancy.md that records this boundary decision, and link it from section 2.1.12. ~~~"
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "warning",
+        "explanation": "The check asks for a property test when a change introduces an invariant over a range of inputs. This PR introduces such an invariant. **The new invariant.** `resolve_file_path` in `crates/weaverd/src/dispatch/observe/graph_slice/source.rs` canonicalises the target and rejects it unless `canonical_path.starts_with(canonical_root)`. `read_slice_source` then reads only through the retained `cap_std` capability. The intended property is: for any `file://` URI, any symlink chain, and any `..` sequence, a source that is read lies inside the workspace root. The inputs are unbounded, so a fixed table cannot establish this. **The tests added.** The PR adds example-based tests only, and none uses `proptest`: - `graph_slice_boundary_tests.rs`: `direct_outside_path_returns_invalid_arguments` and `symlink_escaping_workspace_returns_invalid_arguments` (`#[rstest]` cases). - `argument_tests.rs`: `symlink_inside_workspace_reads_the_target`, `read_failure_redacts_the_absolute_path`, `replaced_workspace_root_is_rejected`, `root_replaced_between_resolution_and_read_is_rejected`. - `coverage_tests.rs`: `graph_slice_and_get_card_agree_on_symbol_id_for_a_symlink`. - `workspace.rs`: `retained_capability_reads_the_original_directory_after_replacement`, `identity_check_binds_only_the_named_directory`. These cases cover a few named escape shapes. They do not cover combinations of `..`, chained symlinks, or nested in-workspace links. The diff contains no `proptest`, `quickcheck` or other property-test code. The diff does not change `graph_slice_properties.rs`, which is in both base and head and tests different invariants (line counts and budget partitioning). **Repository precedent.** `crates/weaverd/src/dispatch/observe/graph_slice_properties.rs` (lines 1–12) states that fixed-example tests cannot establish invariants of this kind, and it uses `proptest` for them. `proptest` is already a `weaverd` dev-dependency (`crates/weaverd/Cargo.toml:57`). The PR follows neither the precedent nor the check's recommendation. **Causality.** The invariant and its example tests all come from this PR's changes. The failure is therefore caused by the PR, not by pre-existing code. **Scope of this FAIL.** The check does not require a Verus or Kani proof. The PR's own documentation makes a containment claim, and a property test is the proportionate recommendation. **Previous failure.** The standing FAIL has no recorded details. This assessment reaches the same outcome independently, so the previous failure is not disposed of as addressed or refuted.",
+        "explanationSource": "details",
+        "resolution": "Add a `proptest` property test for the workspace containment invariant. Place it beside `resolve_file_path` or in a `*_properties.rs` module that follows `graph_slice_properties.rs`. Use this scope: ~~~ Add a proptest that generates relative path components, including \"..\", nested directories and symlinks created inside and outside a temporary workspace. For every generated URI, assert that resolve_file_path either returns Err, or returns a ResolvedSource whose canonical relative path is contained in the workspace root. Assert that read_slice_source reads only content that lies inside the workspace. Keep the existing example tests as named regression cases. ~~~ Then cite the new test and its run in the PR description."
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Confine graph-slice source paths to the workspace (`#118`)\" names the main change: graph-slice source paths are now confined to the daemon's workspace root. It also references issue `#118`, which the PR description closes. The title is specific and matches the changeset and objectives. The title check requirements do not state a specific prefix or casing rule that the title violates.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose: canonicalising observe graph-slice source paths, confining them to the workspace root, and redacting absolute paths in errors. It also lists concrete changes, including the workspace_root threading, the cap_std capability read, the e2e TestDaemon change, the new regression test, and the documentation updates. These match the raw summary, so the description is clearly related to the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "[`#118`] The only directly linked issue is open, so its coding requirements apply. The summary shows each requirement implemented:\n1. Canonicalisation and boundary validation: `resolve_file_path` in `crates/weaverd/src/dispatch/observe/graph_slice/source.rs` canonicalises the URI-derived target and the workspace root, then checks `starts_with`. A target outside the root returns `unable to access '&lt;filename&gt;': path resolves outside workspace boundary`. The unit regression test plants an in-workspace symlink to a sibling directory and asserts rejection. The `WorkspaceBoundary` in `crates/weaverd/src/dispatch/workspace.rs` supplies the root.\n2. Read path: `read_slice_source` reads through a `cap_std` directory capability using the relative path, and it rechecks the binding before opening. This addresses the root-replacement concern in the PR discussion.\n3. Redaction: canonicalisation and read failures name only the basename. The tests in `graph_slice_boundary_tests.rs` and `argument_tests.rs` check that neither the raw nor the canonical absolute temporary path appears in client-facing messages.\nThe `read_slice_source` invalid-arguments message is covered by the same basename rule. The residual in-workspace replacement race is documented. It can select another in-workspace file, but it does not escape the workspace, so it does not violate `#118` as written.\nI did not run the test suite. This verdict rests on the summary and the reported test names. The reported gate results are not independently verified.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "The changes trace to `#118` or support its implementation:\n- `workspace.rs` (`WorkspaceBoundary`) and the `DomainRouter` changes in `router/mod.rs` provide the retained workspace capability that the boundary check needs. The router change also passes the boundary root to `apply-patch` and `refactor`, which mirrors the `act` handlers, as the PR description states.\n- `same-file` in `Cargo.toml` and `crates/weaverd/Cargo.toml` supports the file-identity check in `WorkspaceBoundary`.\n- `filesystem.rs` (`read_to_string_beneath`) supplies the capability-relative read.\n- The e2e `TestDaemon::start_in`, `get_card_snapshots.rs` and `graph_slice_snapshots.rs` changes let the graph-slice snapshot suite serve from its fixture directory. They are test support for the new workspace-root parameter.\n- The `router/tests.rs` and `tests_helpers.rs` changes adapt test fixtures to the explicit workspace root.\n- The coverage and tracing test refactors (`coverage_tests.rs`, `graph_slice_tracing_*`, `graph_slice_span_tests.rs`) update existing tests to the new `dispatch_payload` signature. They also add symbol-ID alias coverage, which relates to the URI-based identity requirement in the PR.\n- The documentation updates describe the boundary rule and the error behaviour.\nNo change was found that is unrelated to `#118`. The excluded `Cargo.lock` change was not inspected. It is the lockfile update for `same-file`, and no requirement depends on its contents.\nLanguage-server hover hardening is not in this PR. Under the stated model it is tracked separately as `#490`.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Every Rust module that this pull request adds or modifies carries a `//!` module docstring at the top of the file. I checked the committed head revision (refs/coderabbit/pre-merge-check/head) against the base for all 33 changed files. New modules: - `crates/weaverd/src/dispatch/workspace.rs` states its purpose: a retained directory capability for the dispatch workspace boundary. It explains why the root is captured at start-up and how the binding is rechecked on each request. - `crates/weaverd/src/dispatch/observe/graph_slice_boundary_tests.rs` states that it covers workspace-boundary escapes for `observe graph-slice`. It explains what each scenario asserts and what the client-facing error must show. Modified modules with substantial docstrings: - `graph_slice/source.rs` grew from 6 to 15 doc lines. It now explains the resolution and read flow, the boundary check, the retained capability and the error-redaction rule. - `graph_slice_tracing_tests.rs` keeps an equivalent purpose statement (its wording was shortened, not removed). - `dispatch/mod.rs`, `router/mod.rs`, `graph_slice.rs`, `test_support/mod.rs` and `graph_slice_test_support.rs` keep their existing multi-line docs. Brief docstrings: several test modules have one-line docstrings that state their purpose but say little about their function or relationships. These are `argument_tests.rs`, `coverage_tests.rs`, `graph_slice_tests.rs`, `router/tests.rs`, `receive_request_tests.rs` and `filesystem.rs`. Each still states a clear purpose, so the check's requirement is met. Expanding them is optional and non-blocking. Their relationship to `graph_slice` is implied by the file name and the module path, not stated. The check is applied to the modules this pull request introduces or changes. No module in that set lacks a docstring.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The custom check applies to compile-time behaviour (trybuild or equivalent) and to text-based or UI-adjacent output (snapshot tests recommended where appropriate). The check has no explicit failure condition for an absent snapshot test. Evidence: - The committed range (refs/coderabbit/pre-merge-check/base to head) lists 11 touched paths for this PR. Its 'Cargo.lock' and 'Cargo.toml' changes add `same-file`. Two new files, `graph_slice_boundary_tests.rs` and `workspace.rs`, are added. No `.snap` file and no trybuild, `compile_fail` or proc-macro file is changed. - A grep of the added lines in the diff for trybuild, compile_fail, proc-macro, macro_rules, insta, assert_snapshot and expect_test returned no matches. The PR therefore introduces no new compile-time behaviour that would require a trybuild test. - The changed text output is the client-facing `observe graph-slice` error text. The PR description and summary state that errors name only the final path component. The new `graph_slice_boundary_tests.rs` and `argument_tests.rs` changes check that the message names the offending filename and does not contain the outside directory or absolute alias path. These are explicit semantic assertions, which suit this redaction contract. Snapshot tests are not mandatory for this case under the check text. - The e2e snapshot harness (`get_card_snapshots.rs`, `graph_slice_snapshots.rs`, `test_support/mod.rs`) is modified to pass an explicit workspace root. Its snapshot assertions remain in place. No snapshot content is altered, and no new unredacted output is introduced. Note: the redaction assertions are not generic. They check for the absence of absolute paths, which fits the check's emphasis on redacting sensitive output.",
+        "explanationSource": "details",
+        "resolution": "None required. Optional follow-up: consider adding a focused insta snapshot for the redacted `observe graph-slice` boundary error text, with the filename redacted, if the team wants snapshot coverage for this client-facing message. This is a recommendation under the check, not a failure condition."
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "Summary: The change makes fallibility and dependencies more visible, so the Unit Architecture check passes. No non-blocking refactor is required before merge. Evidence from the reviewed range (refs/coderabbit/pre-merge-check/base..head): - Dependency injection. `graph_slice::handle` now takes an explicit `workspace: &amp;WorkspaceBoundary` parameter (crates/weaverd/src/dispatch/observe/graph_slice.rs, signature diff). `DomainRouter` stores the opened boundary and passes it to the graph-slice handler. `route_observe` changed from an associated function to `&amp;self`, so the dependency is visible in the receiver (crates/weaverd/src/dispatch/router/mod.rs). - Explicit fallibility. `WorkspaceBoundary::open` returns `io::Result`. `verify_binding` is documented as fallible. `resolve_file_path` and `read_slice_source` return `Result&lt;_, DispatchError&gt;`. Each I/O step maps to a named error variant (crates/weaverd/src/dispatch/workspace.rs; crates/weaverd/src/dispatch/observe/graph_slice/source.rs). - Small, purpose-shaped interface. `WorkspaceBoundary` is a narrow type with `root()`, `dir()` and `verify_binding()`. It is not a service bag. `read_to_string_beneath` is a one-line helper with a clear contract (crates/weaverd/src/dispatch/filesystem.rs). - Separation of concerns. The read path only reads. The new `verify_binding` opens a directory and compares identities; it does not write. No network calls, clocks, or global mutable state were introduced in the graph-slice path. - Tests. Boundary, symlink, root-replacement and identity-check tests are in the diff (graph_slice_boundary_tests.rs; workspace.rs tests). The e2e `TestDaemon::start_in` takes an explicit root (crates/weaver-e2e/tests/test_support/mod.rs). Observations that do not meet a FAIL condition: - `resolve_file_path` has a \"resolve\" name, but it now performs filesystem I/O (canonicalize, binding check). The I/O is visible in the signature and doc comment, so the fallibility is not hidden. - `WorkspaceBoundary::open` and `verify_binding` call `cap_std::ambient_authority()` directly. This access is isolated inside one small type, which the check permits. - The binding is verified twice per request, once in `resolve_file_path` and once in `read_slice_source`. This is redundant but explicit. - No test asserts that the graph-slice query path performs no writes. The check asks for such tests, so a follow-up test would strengthen the evidence. It does not block merge.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check passes. The filesystem and boundary logic added by this PR stays in the weaverd transport/dispatch layer, and the domain crate is not changed. Evidence: - The changed-file inventory has no files under `crates/weaver-cards`. The graph-slice domain code (request parsing, budget, response) is unchanged. - The new filesystem concerns sit in `crates/weaverd/src/dispatch/`: `workspace.rs` (`WorkspaceBoundary`, using `cap_std` and `same_file`), `observe/graph_slice/source.rs` (URI-to-path resolution, canonicalisation, and capability-scoped reads), and `router/mod.rs` (constructs the boundary once and injects it into the handler). This is the adapter layer that receives client URIs. It is not the domain model. - `same-file` is added only to the workspace table and to `crates/weaverd/Cargo.toml`. No domain crate gains a filesystem or path dependency. - `graph_slice::handle` takes the boundary as an injected parameter (`&amp;WorkspaceBoundary`). The handler translates the client-supplied `file://` URI into a validated source and passes plain data onward. The `ResolvedSource.path` used for symbol identity is the same `PathBuf` type that already reached `build_response` before this PR. - Client-facing error shapes (`DispatchError::invalid_arguments`, `display_filename`) are produced in the adapter. They do not enter the domain crate. Residual observation, not a failure: the workspace-containment rule is written in the dispatch handler rather than in a named domain or policy type. That placement fits the daemon-edge role, because the rule depends on the daemon's start-up directory. The rule is not yet a reusable domain concept. Keep the rule in the dispatch layer, and do not move `std::fs` or `cap_std` calls into `weaver-cards`.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "Summary: The Observability check applies, because the PR changes operational behaviour. It adds a workspace-boundary rejection path and a stale-binding internal error to `observe graph-slice`. The exi…",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/mriya",
+  "pr": 219,
+  "url": "https://github.com/leynos/mriya/pull/219",
+  "title": "Check build tools before compiling and record exclusions",
+  "round": {
+    "number": 1,
+    "base": "0323270e46fcfefa0c0aa45c7aa5241ef1cc01a3",
+    "head": "8acad26d253293d2c769d51cff5827592e3a80b3",
+    "coderabbitRecordedBase": "0323270e46fcfefa0c0aa45c7aa5241ef1cc01a3",
+    "changedFiles": 26,
+    "shortstat": "26 files changed, 2304 insertions(+), 78 deletions(-)",
+    "fileKinds": {
+      "config": 6,
+      "docs": 4,
+      "other": 3,
+      "python": 3,
+      "rust": 7,
+      "shell": 3
+    },
+    "sizeTier": "large",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-219-base",
+      "head": "refs/tags/dakar-eval/pr-219-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5819517289,
+      "url": "https://github.com/leynos/mriya/pull/219#pullrequestreview-5819517289",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-08T20:23:38Z",
+      "commit": "8acad26d253293d2c769d51cff5827592e3a80b3"
+    },
+    "findings": [
+      {
+        "id": 4507667192,
+        "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667192",
+        "reviewId": 5819517289,
+        "path": "scripts/check-build-tools.sh",
+        "startLine": null,
+        "line": 70,
+        "severity": "minor",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Remove the early-exit `grep -q` pipeline from `check_toolchain`"
+      },
+      {
+        "id": 4507667197,
+        "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667197",
+        "reviewId": 5819517289,
+        "path": "tests/build_standard_support/build_tools_cases.rs",
+        "startLine": 88,
+        "line": 95,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Gate the Linux-only script cases, or make them host-independent"
+      },
+      {
+        "id": 4507667199,
+        "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667199",
+        "reviewId": 5819517289,
+        "path": "tests/build_standard_support/build_tools_scripts.rs",
+        "startLine": 11,
+        "line": 12,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Derive the pins from the pin files instead of repeating them"
+      },
+      {
+        "id": 4507667201,
+        "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667201",
+        "reviewId": 5819517289,
+        "path": "tests/workflow_contracts/release_flags_test.py",
+        "startLine": null,
+        "line": 30,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Tighten the flag checks to avoid false failures and bypasses"
+      },
+      {
+        "id": 4507667205,
+        "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667205",
+        "reviewId": 5819517289,
+        "path": "tests/workflow_contracts/suite_lane_install_test.py",
+        "startLine": null,
+        "line": 54,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Low value",
+        "title": "Add assertion messages to the bare `assert` statements"
+      },
+      {
+        "id": 4507667210,
+        "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667210",
+        "reviewId": 5819517289,
+        "path": "tests/workflow_contracts/suite_lane_rules.py",
+        "startLine": null,
+        "line": 21,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Import `Mapping` from `collections.abc`"
+      },
+      {
+        "id": 4507667214,
+        "url": "https://github.com/leynos/mriya/pull/219#discussion_r4507667214",
+        "reviewId": 5819517289,
+        "path": "tests/workflow_contracts/suite_lane_rules.py",
+        "startLine": 220,
+        "line": 228,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Low value",
+        "title": "Replace the `isinstance()` chain in `_raw_labels` with structural pattern matching"
+      }
+    ],
+    "summaryComment": {
+      "id": 6710769573,
+      "url": "https://github.com/leynos/mriya/pull/219#issuecomment-6710769573",
+      "roundStartedAt": "2026-11-08T20:12:21Z",
+      "nextRoundStartedAt": "2026-11-09T10:00:31Z",
+      "supersededAt": "2026-11-09T01:58:31Z",
+      "revisionEditedAt": "2026-11-08T20:23:46Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "Add tests for two unguarded behaviours. `Makefile:65-71` prepends the installer prefix to `PATH`, but the route tests leave that prefix empty and put the only fake linker on the original `PATH` (`tests/build_standard_support/build_tools_scripts.rs:44-65`). Removing the prepend would not fail those tests. The new scripts also skip Linux linker checks and installation on other platforms (`scripts/check-build-tools.sh:85-91`, `scripts/install-build-tools.sh:40-45`). The script tests use the host's `uname`; the Darwin case only changes a Make dry-run variable (`tests/build_standard_support/process.rs:60-76`). It does not exercise either script's non-Linux branch.",
+        "explanationSource": "details",
+        "resolution": "Add a Make route test with a pinned linker in the prefix and a different linker earlier on the inherited `PATH`. Assert that the route selects the pinned linker. Add deterministic non-Linux script tests that verify both scripts skip linker operations while still checking or installing the pinned toolchain."
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "Add an end-to-end test for the new installer’s download path. `scripts/install-build-tools.sh:50-64` downloads and verifies a published archive, but `tests/build_standard_support/installer.rs:68-99,108-115` substitutes a local archive and checksum. The CI jobs install `mold` before the new installer, so they can skip that download (`.github/workflows/ci.yml:20-31`). The tests do not verify that the published archive and committed checksum work together.",
+        "explanationSource": "details",
+        "resolution": "Run the installer on a clean Linux runner without the pinned linker. Download the published archive with the committed checksum, then verify that the installed linker passes the preflight."
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "failed",
+        "explanation": "The changes hide fallible reads in two places. - `scripts/install-build-tools.sh:69-83` discards the exit status of `pinned_components` through process substitution. If the component file cannot be read or parsed, the installer can still run `rustup` and report success without the required components. - `tests/build_standard_support/sandbox.rs:47-58,75-81,210-218` converts filesystem errors into absence. The negative side-effect tests at `build_tools_cases.rs:124-138,222-228` can therefore treat an inaccessible log or artefact as proof that no action occurred.",
+        "explanationSource": "details",
+        "resolution": "Propagate component-reading failures before running `rustup`, and add a failure-path test. Return filesystem errors from sandbox queries, treating only a genuine missing file as absent, and test permission or I/O failures at the query boundary."
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "warning",
+        "explanation": "The user guide omits setup details for the new build tools, and the next-version migration document is missing. `docs/users-guide.md:269-277` does not say that the preflight requires the exact pinned `mold` version or that bare Cargo needs the install prefix on `PATH`. The new checks enforce the pin (`scripts/check-build-tools.sh:15-32`); Make adds the prefix only to its own recipes (`Makefile:65-71`). The PR also adds installer and preflight commands and changes existing Make routes (`Makefile:81-99`), but provides no migration document for the next minor version, 0.2.0; the current version is 0.1.0 (`Cargo.toml:3`).",
+        "explanationSource": "details",
+        "resolution": "Update the user guide to explain the exact linker pin and how to add the installation prefix to `PATH` for bare Cargo. Add a 0.2.0 migration document that signposts the new commands and preflight requirements."
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "The PR changes the original text of an accepted ADR instead of recording all changes in an addendum. In `docs/adr-001-rust-build-standard.md:37-40`, `:50-52` and `:64-66`, it rewrites the Cranelift option, decision outcome and consequences. The dated addendum at `:80-93` does not preserve the original text.",
+        "explanationSource": "details",
+        "resolution": "Restore the original accepted ADR text. Record the new Cranelift evidence, approval status and reassessment conditions in the dated addendum."
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "warning",
+        "explanation": "Add a property test for suite-goal reachability. The new `goals_reaching_suite` computes a transitive closure over prerequisites and sub-Make calls (`tests/workflow_contracts/suite_lane_rules.py:129-181`). The workflow check uses that result to select jobs (`tests/workflow_contracts/suite_lane_rules.py:275-287,380-412`). The existing test covers one short prerequisite chain (`tests/workflow_contracts/suite_lane_install_test.py:22-33,52-54`), not the many possible graphs.",
+        "explanationSource": "details",
+        "resolution": "Use Hypothesis to generate Make dependency graphs with chains, branches, cycles, disconnected goals and sub-Make calls. Compare the derived goals with an independent graph-reachability oracle."
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Check build tools before compiling and record exclusions\" matches the main change: development Make routes now run a build-tools preflight before compiling, and the release exclusion is recorded. The title is specific and describes the core objective in the PR objectives. No title requirements (execplan, roadmap item, or issue reference) were configured that apply to this PR, so the title passes.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description is closely related to the changeset. It explains the preflight added to Make routes, the installer and checker scripts, the CI and coverage workflow changes, the release workflow's explicit -D warnings setting, the documentation and Cranelift exception, and the validation evidence. It is detailed and on-topic.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Docstring Coverage",
+        "status": "passed",
+        "explanation": "Docstring coverage is 90.24% which is sufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff with cyclomatic complexity of at least 2. Documentation-only edits and deletions within surviving functions are included; unchanged diff context and fully deleted functions are excluded. Analyzed 82 functions across 13 files. (12 skipped: 12 unsupported.)",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The new modules document their purpose and relationships. For example, `tests/build_standard_support/build_tools_routes.rs:1-4` describes the Make routing contract, and `tests/workflow_contracts/suite_lane_install_test.py:1-8` describes its relationship to the rules module. The new shell scripts also have purpose comments.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The PR changes build tooling and test helpers, not Rust or TypeScript compile-time behaviour that requires a trybuild test. The preflight tests assert specific diagnostic fragments and failure states (`tests/build_standard_support/build_tools_cases.rs:84-110`). Add focused snapshots for the multi-variant preflight diagnostics, with versions and paths redacted, while retaining those semantic assertions.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The change does not alter domain code or domain command boundaries. The diff changes build tooling, workflows, documentation, and build contract tests. The Makefile changes add build-tool prerequisites; the Rust changes add test support.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The changes affect build tooling and CI, not production runtime behaviour. The preflight reports missing or mismatched tools and gives installation instructions (`scripts/check-build-tools.sh:17–34, 63–74`). The installer reports download, checksum, unpacking and toolchain failures (`scripts/install-build-tools.sh:28–36, 53–64, 74–84`).",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

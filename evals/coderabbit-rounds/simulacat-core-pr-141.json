@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/simulacat-core",
+  "pr": 141,
+  "url": "https://github.com/leynos/simulacat-core/pull/141",
+  "title": "Migrate zod from 3 to 4",
+  "round": {
+    "number": 1,
+    "base": "c2e5ddcb8092c327003f92916fe8e4a7befd5037",
+    "head": "7268b12500d95a30dcd6d3b31317a9301445938e",
+    "coderabbitRecordedBase": "c2e5ddcb8092c327003f92916fe8e4a7befd5037",
+    "changedFiles": 17,
+    "shortstat": "17 files changed, 30 insertions(+), 40 deletions(-)",
+    "fileKinds": {
+      "config": 1,
+      "javascript": 1,
+      "other": 1,
+      "typescript": 14
+    },
+    "sizeTier": "medium",
+    "toolchain": "typescript",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-141-base",
+      "head": "refs/tags/dakar-eval/pr-141-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6027627111,
+      "url": "https://github.com/leynos/simulacat-core/pull/141#pullrequestreview-6027627111",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-23T18:57:43Z",
+      "commit": "7268b12500d95a30dcd6d3b31317a9301445938e"
+    },
+    "findings": [
+      {
+        "id": 4670513264,
+        "url": "https://github.com/leynos/simulacat-core/pull/141#discussion_r4670513264",
+        "reviewId": 6027627111,
+        "path": "src/store/entities/installation.ts",
+        "startLine": 34,
+        "line": 35,
+        "severity": "minor",
+        "category": "Data Integrity & Integration",
+        "effort": "Quick win",
+        "title": "Preserve minute-precision UTC timestamps"
+      }
+    ],
+    "summaryComment": {
+      "id": 7110765173,
+      "url": "https://github.com/leynos/simulacat-core/pull/141#issuecomment-7110765173",
+      "roundStartedAt": "2026-11-23T18:52:03Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": "2026-11-23T19:15:57Z",
+      "revisionEditedAt": "2026-11-23T18:57:46Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Migrate zod from 3 to 4\" names the main change: the zod dependency moves from 3.25 to 4.x and the schema code is updated to match. The title is specific and matches the changeset. The title check's requirements (roadmap item number, issue number, execplan prefix) do not apply because the PR does not reference a roadmap item or a GitHub issue, and it contains no new execplan.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose (migrating zod from 3.25 to 4.6.7 to clear GHSA-mrhx-c7xc-m3w5). It lists the code changes (recursive JSON schema generics, .prefault({}), .loose(), 'custom' issue code) and the validator changes (url, email, datetime). It also gives verification results. It is directly related to the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

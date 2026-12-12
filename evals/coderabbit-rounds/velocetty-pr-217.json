@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/velocetty",
+  "pr": 217,
+  "url": "https://github.com/leynos/velocetty/pull/217",
+  "title": "Refresh the generated spelling configuration",
+  "round": {
+    "number": 1,
+    "base": "9941caa3cf874ba0af00ba862cf7d03ca4a88cd2",
+    "head": "3f2cd1aeb8b6e4c604f05c026a71e2e3d3c9e74d",
+    "coderabbitRecordedBase": "9941caa3cf874ba0af00ba862cf7d03ca4a88cd2",
+    "changedFiles": 22,
+    "shortstat": "22 files changed, 724 insertions(+), 173 deletions(-)",
+    "fileKinds": {
+      "config": 2,
+      "docs": 3,
+      "javascript": 1,
+      "other": 1,
+      "typescript": 15
+    },
+    "sizeTier": "large",
+    "toolchain": "typescript",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-217-base",
+      "head": "refs/tags/dakar-eval/pr-217-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5601968522,
+      "url": "https://github.com/leynos/velocetty/pull/217#pullrequestreview-5601968522",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-10-21T15:17:47Z",
+      "commit": "3f2cd1aeb8b6e4c604f05c026a71e2e3d3c9e74d"
+    },
+    "findings": [
+      {
+        "id": 4338568162,
+        "url": "https://github.com/leynos/velocetty/pull/217#discussion_r4338568162",
+        "reviewId": 5601968522,
+        "path": "lib/components/term.tsx",
+        "startLine": 543,
+        "line": 547,
+        "severity": "minor",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Guard `contains` with the wrapper document’s `Node` constructor"
+      },
+      {
+        "id": 4338568175,
+        "url": "https://github.com/leynos/velocetty/pull/217#discussion_r4338568175",
+        "reviewId": 5601968522,
+        "path": "lib/components/term.tsx",
+        "startLine": 549,
+        "line": 560,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Fall back to text when the file-list read fails"
+      },
+      {
+        "id": 4338568194,
+        "url": "https://github.com/leynos/velocetty/pull/217#discussion_r4338568194",
+        "reviewId": 5601968522,
+        "path": "lib/components/term.tsx",
+        "startLine": null,
+        "line": 565,
+        "severity": "minor",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Handle rejections from the fire-and-forget `clipboard.writeText` calls"
+      },
+      {
+        "id": 4338568204,
+        "url": "https://github.com/leynos/velocetty/pull/217#discussion_r4338568204",
+        "reviewId": 5601968522,
+        "path": "lib/utils/paste.ts",
+        "startLine": 21,
+        "line": 22,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Replace POSIX-only quoting on `win32`"
+      }
+    ],
+    "summaryComment": {
+      "id": 6297797767,
+      "url": "https://github.com/leynos/velocetty/pull/217#issuecomment-6297797767",
+      "roundStartedAt": "2026-10-21T15:09:36Z",
+      "nextRoundStartedAt": "2026-10-21T15:49:54Z",
+      "supersededAt": "2026-10-21T15:44:27Z",
+      "revisionEditedAt": "2026-10-21T15:17:52Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The tests substantively cover URI-list parsing, shell quoting, IPC schemas, and the main paste routes. They do not guard all changed behaviour. No test imports `app/clipboard.ts` or verifies that its three handlers call the correct Electron clipboard APIs, so the handlers could be no-ops and the new tests would still pass. `Term.onMouseUp` also changed the `copyOnSelect` branch at `lib/components/term.tsx:570-572`, but `test/unit/term-quick-edit.test.ts:47-59` only exercises the quick-edit right-click branch with `copyOnSelect: false`; that branch could retain the old renderer clipboard call without failing the tests.",
+        "explanationSource": "details",
+        "resolution": "Add focused handler tests that mock `ipcMain.handle` and Electron `clipboard`, invoke each registered handler, and assert file-path reads, text reads, and text writes with the correct argument and result. Add a `copyOnSelect` test with `quickEdit: false` and a selection, and assert that `clipboard.writeText` is invoked through transport with the selected text. Add an application-startup test, or equivalent registration test, that verifies `registerClipboardIpcHandlers()` runs before renderer windows can load."
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "failed",
+        "explanation": "Add module-level documentation to `app/index.ts` and `bin/snapshot-libs.js`. The reviewed modules have no top-level docstring. The pull request changes both modules by registering clipboard IPC handlers and removing the obsolete `plist` snapshot import. The new clipboard, paste, transport, shared-type, harness, and test modules do include module documentation.",
+        "explanationSource": "details",
+        "resolution": "Add a top-level docstring to `app/index.ts` that explains its main-process entry-point role, startup utility, window lifecycle, and clipboard-handler relationship. Add a top-level docstring to `bin/snapshot-libs.js` that explains its dependency-snapshot purpose and its relationship to the renderer build."
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The PR adds useful unit coverage for URI parsing, shell quoting, schema validation, and terminal routing. However, the changed clipboard workflow crosses the renderer, Electron IPC transport, and main-process handlers, and it changes terminal UI behaviour. The tests in `test/unit/term-paste.test.ts` and `test/unit/term-quick-edit.test.ts` invoke `Term` methods with mocked transport and manually assigned terminal fields. They do not exercise `app/clipboard.ts`, the real `electron-ipc-transport`, or the renderer-to-main path. No end-to-end clipboard test was added. This does not meet the requirement for behavioural tests at the functional boundary and end-to-end coverage for UI and IPC workflows.",
+        "explanationSource": "details",
+        "resolution": "Add an integration or end-to-end test that launches the Electron app and verifies terminal paste and quick-edit copy through the real renderer-to-main IPC path. Cover both file-list fallback to text and text write behaviour. Add focused main-process handler tests that register `clipboard.readFilePaths`, `clipboard.readText`, and `clipboard.writeText` with mocked Electron primitives, including rejected clipboard reads and writes. Keep the existing unit edge-case tests."
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "warning",
+        "explanation": "Fail the check because the pull request changes user-facing terminal clipboard behaviour, but neither the base nor head contains `docs/users-guide.md`. The changed `lib/components/term.tsx` routes paste, quick-edit paste, and copy-on-select through new clipboard IPC commands, and `lib/utils/paste.ts` adds platform-specific file-list handling. The only documentation change is a technical Electron ADR, not an end-user guide. No migration document signposts this behaviour change.",
+        "explanationSource": "details",
+        "resolution": "Add `docs/users-guide.md` and document terminal paste, quick-edit paste, copy-on-select, copied-file path handling, supported platforms, and fallback behaviour. Add the required n+1 migration note for the Electron clipboard change, then link the guide from the README if it is the primary entry point."
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "Fail the developer documentation check. The pull request adds the internal clipboard IPC API (`clipboard.readFilePaths`, `clipboard.readText`, and `clipboard.writeText`), the main-process registration boundary, and clipboard parsing abstractions. `docs/developers-guide.md` is unchanged and documents only generic transport rules, not these APIs or their registration and usage. The pull request also edits accepted ADR 004 directly. The custom check requires accepted ADR changes to use a logged addendum.",
+        "explanationSource": "details",
+        "resolution": "Add a focused clipboard IPC section to `docs/developers-guide.md` that names the shared commands, `app/clipboard.ts`, `app/index.ts`, the `lib/transport` seam, response schemas, and the URI-list parser. Restore ADR 004's accepted text and record this implementation in a dated addendum. Keep `lib/TRANSPORT_MIGRATION_MAP.md` aligned with the final ownership."
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "warning",
+        "explanation": "The pull request introduces broad input invariants but adds only fixed examples. `quoteShellPaths` claims shell-safe output for every path (`lib/utils/paste.ts:21-22`), while `test/unit/paste.test.ts:17-28` checks only spaces, one embedded quote, and an empty list. `parseUriList` also transforms arbitrary URI-list lines (`app/utils/clipboard-paths.ts:42-48`), but its tests use five fixed inputs (`test/unit/clipboard-paths.test.ts:41-67`). No `fast-check` or other property-testing support exists in the changed test setup. These ranges include meaningful combinations of shell metacharacters, whitespace, quoting, URI escapes, line endings, comments, malformed entries, and multiple entries that a small example table cannot fully audit.",
+        "explanationSource": "details",
+        "resolution": "Add a substantive TypeScript property-test suite, preferably with `fast-check`. Generate arrays of paths containing shell metacharacters, whitespace, newlines, backslashes, and embedded single quotes, then verify that a POSIX shell parser recovers the exact array from `quoteShellPaths` output. Generate URI-list entries with encoded path characters, mixed line endings, comments, malformed lines, and non-file schemes, then verify that `parseUriList` preserves valid file paths in order and skips invalid entries. Keep the existing example tests for named edge cases."
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "warning",
+        "explanation": "Add a TypeScript compile-time test for the new IPC contracts. The PR changes `IpcCommands`, `IpcMainWithCommands`, and renderer transport return/argument types in `shared/src/types/common.ts` and `shared/src/types/transport.ts`. The added tests only exercise runtime Zod schemas and behaviour. No `tsd`, `expect-type`, `@ts-expect-error` fixture, or equivalent compile-time test covers valid and invalid clipboard command names, arguments, and return types. The repository typecheck verifies compilation, but it is not a focused compile-time test. The UI-adjacent tests use explicit semantic assertions for stable behaviour, so snapshots are not required for these cases.",
+        "explanationSource": "details",
+        "resolution": "Add a TypeScript type-test fixture and run it in the test workflow. Assert that `clipboard.readFilePaths` and `clipboard.readText` return `Promise&lt;string[]&gt;` and `Promise&lt;string&gt;`, that `clipboard.writeText` accepts only a string, and that invalid channels, arguments, and assignments fail with `@ts-expect-error` or the chosen type-test tool. Keep the existing focused runtime and UI assertions."
+      },
+      {
+        "name": "Observability",
+        "status": "warning",
+        "explanation": "The pull request introduces renderer-to-main IPC and asynchronous clipboard operations without the required tracing or metrics. `term.tsx` invokes `clipboard.readFilePaths`, `clipboard.readText`, and `clipboard.writeText` across IPC, but the repository has no span for these operations and no bounded clipboard success, failure, or latency metrics. Read failures reach a generic warning at lines 557-559 and 575-579, but both `clipboard.writeText` calls at lines 565 and 571 are discarded with `void`, so write failures are unobserved.",
+        "explanationSource": "details",
+        "resolution": "Add bounded clipboard operation metrics for read-file-list, read-text, and write-text outcomes and latency. Add spans for the renderer-to-main IPC operations with stable operation names and no clipboard payloads or file paths. Attach a rejection handler to both write calls and log a stable operation name plus a safe error category at the failure boundary. Keep logs free of selected text and clipboard contents."
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title matches the primary objective of refreshing the generated spelling configuration. No roadmap or issue reference is required because the description does not reference one.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description clearly explains the spelling refresh, Electron clipboard migration, implementation scope, tests, and validation results. It omits explicit ready-to-merge status, remaining work, related PRs, maintainer edit confirmation, and a Hyper website PR reference for the API changes.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Docstring Coverage",
+        "status": "passed",
+        "explanation": "Docstring coverage is 100.00% which is sufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff. Analyzed 2 functions across 14 files. (2 skipped: 2 unsupported.)",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "Preserve the separation introduced by this change. `readClipboardFilePaths` receives an explicit `ClipboardPort`, exposes asynchronous clipboard failures, and keeps URI parsing separate and pure. `processClipboard` receives an injected reader and only formats paths. Main-process IPC handlers isolate Electron clipboard access, while `Term` uses the typed transport seam for reads and writes. The tests cover parsing, formatting, IPC schemas, and terminal routing. No explicit Unit Architecture failure is introduced.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "Pass the Domain Architecture check. The change places Electron clipboard access in the main-process adapter (`app/clipboard.ts`) and translates clipboard payloads in the injected `ClipboardPort` boundary (`app/utils/clipboard-paths.ts`). The renderer uses typed IPC through `transport`, while `lib/utils/paste.ts` remains transport-free and accepts an injected reader. No domain model or domain service gains dependencies on Electron, filesystem APIs, IPC details, or serialization formats.",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/shared-actions",
+  "pr": 743,
+  "url": "https://github.com/leynos/shared-actions/pull/743",
+  "title": "ci: install makeutil from its release and drop the source build",
+  "round": {
+    "number": 1,
+    "base": "1cb622e81a58c0085e5eb7752806c0375739c50a",
+    "head": "a56dbb46e879aeedc1b9a02258aea54be5a763eb",
+    "coderabbitRecordedBase": "1cb622e81a58c0085e5eb7752806c0375739c50a",
+    "changedFiles": 7,
+    "shortstat": "7 files changed, 24 insertions(+), 170 deletions(-)",
+    "fileKinds": {
+      "config": 3,
+      "docs": 1,
+      "python": 3
+    },
+    "sizeTier": "medium",
+    "toolchain": "python",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-743-base",
+      "head": "refs/tags/dakar-eval/pr-743-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6199441100,
+      "url": "https://github.com/leynos/shared-actions/pull/743#pullrequestreview-6199441100",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-12-05T01:33:53Z",
+      "commit": "a56dbb46e879aeedc1b9a02258aea54be5a763eb"
+    },
+    "findings": [],
+    "summaryComment": {
+      "id": 7429343371,
+      "url": "https://github.com/leynos/shared-actions/pull/743#issuecomment-7429343371",
+      "roundStartedAt": "2026-12-05T01:30:50Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": null,
+      "revisionEditedAt": "2026-12-05T01:33:59Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The PR adds a new platform-dependent behaviour in `_makeutil_report()` (`workflow_scripts/tests/makefile_contract_support.py`, lines 141-150). When `makeutil` is absent and `sys.platform != \"linux\"`, the helper now calls `pytest.skip(...)`. On Linux it still calls `_fail(...)`. The PR diff contains no test for this branch. I searched `workflow_scripts/tests/` for `_makeutil_report`, `sys.platform`, `pytest.skip` and `makeutil`. No test patches `sys.platform` or `shutil.which` to exercise the skip path, and no test asserts the Linux failure path for `_makeutil_report()`. The changed tests do not cover this behaviour: - `test_full_suite_workflows_install_the_released_makefile_parser` checks only the workflow YAML (the `install-makeutil` step and its `version: '0.1.2'` input). It does not check the Python skip or fail logic. - `test_makeutil_target_reports_a_missing_parser_executable` covers the Makefile `makeutil` target, not `_makeutil_report()`. The test suite is vacuous for this change. If the new `if sys.platform != \"linux\": pytest.skip(...)` guard were removed, every test would still pass on the Linux CI runners, because `makeutil` is present there. The guard also decides whether contract tests skip or fail on macOS and Windows, so it is the core behavioural change of the PR. The custom check requires that changed behaviour be guarded by tests that would fail for plausible incorrect implementations. This requirement is not met. The workflow-configuration assertions are repository-local logic, so they are acceptable. The gap is the untested Python skip/fail branch.",
+        "explanationSource": "details",
+        "resolution": "Add unit tests for `_makeutil_report()` in `workflow_scripts/tests/` that isolate the platform decision. Use `monkeypatch` to force `shutil.which(\"makeutil\")` to return `None`, and to set `sys.platform` to a non-Linux value (for example `\"darwin\"` or `\"win32\"`). Assert that the test is skipped. Add a companion test that sets `sys.platform` to `\"linux\"` with the same missing executable, and assert that the helper fails with `Makefile contract tests require makeutil on PATH`. Both tests must fail if the platform guard is removed or inverted. ~~~text In workflow_scripts/tests/, add tests for makefile_contract_support._makeutil_report(): 1. Monkeypatch shutil.which to return None and sys.platform to \"darwin\". Assert pytest.skip is raised with the platform-independent reason. 2. Monkeypatch shutil.which to return None and sys.platform to \"linux\". Assert the helper fails with \"Makefile contract tests require makeutil on PATH\". Confirm that each test would fail if the sys.platform guard were removed or inverted. ~~~"
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The PR changes behaviour in test support code without adding a test for it. In `workflow_scripts/tests/makefile_contract_support.py`, `_makeutil_report()` now has a new branch (lines 144-150). When `shutil.which(\"makeutil\")` returns `None` and `sys.platform != \"linux\"`, it calls `pytest.skip(...)`. On Linux it still calls `_fail(...)`. This is a platform-dependent error path and skip decision, which the check requires to be verified by unit tests. The diff (`workflow_scripts/tests/test_makefile_toolchain_contract.py` and `makefile_contract_support.py`) adds no test for either path. The only existing missing-parser test, `test_makeutil_target_reports_a_missing_parser_executable`, drives the Makefile `makeutil` target through `_make_command`. It does not exercise `_makeutil_report()`. A search for `_makeutil_report` in `workflow_scripts/tests` returns only its definition and its use in `_sole_recipe_rule`. No test patches `sys.platform` or `shutil.which` to reach the new skip branch. The other test changes are mostly deletions of pinned-revision and toolchain checks. These are legitimate, but they do not cover the new behaviour. The replacement contract test in `test_full_suite_workflows_install_the_released_makefile_parser` checks the `install-makeutil` reference and `version: '0.1.2'` for the two Linux jobs. That is a static YAML contract, and it is adequate for the workflow change. The PR author is `leynos` (verified). The PR author's reported test run (5,429 passed, 178 skipped) does not show that the new skip and fail branches are exercised.",
+        "explanationSource": "details",
+        "resolution": "Add unit tests for `_makeutil_report()` in `workflow_scripts/tests/`. Cover at least these cases: - With `shutil.which` patched to return `None` and `sys.platform` patched to a non-Linux value, the test asserts that `pytest.skip` is raised with the platform reason. - With `shutil.which` patched to return `None` and `sys.platform` patched to `\"linux\"`, the test asserts that the missing-`makeutil` failure is raised. Use `monkeypatch` for both patches. Ensure the module imports `sys` and `shutil` in a way that the patches take effect. Do not add the tests as a mock-only check of the internal helper. Keep the existing Makefile target test. Re-run `make test` on Linux and confirm that the new cases pass."
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "The developer guide part of the check is met. `docs/developers-guide.md` now documents the released Makeutil 0.1.2 install, states that Makeutil is never built from source, names the `install-makeutil` action for Linux, and records that macOS and Windows skip the parser-backed contract tests (diff at hunk `@@ -306,19 +306,13 @@`). The design-record part of the check is not met. `docs/adrs/adr-0007-python-linting-architecture.md` is `Status: Accepted` (line 3). Its Consequences section (lines 52-54) still says the contract suite \"depends on a pinned Makeutil parser, so local developers and each isolated CI full-suite job install the documented Rust toolchain and revision before running pytest.\" This PR removes that source-build install from both CI workflows and deletes `install-makeutil-from-source`. The ADR is therefore now factually wrong, and the PR adds no logged addendum. The check requires accepted ADRs to be updated by addenda, not left stale. The PR also changes a decision with test-coverage impact: the macOS and Windows legs now skip the parser-backed Makefile contract tests. The check requires decisions of this scope to be recorded in the design document or an ADR. Nothing in the PR records that decision outside the developer guide and the PR description. Related stale tooling text, which supports the finding but is not separately required by the check: - `Makefile` lines 43-44 still define `MAKEUTIL_REVISION` and `MAKEUTIL_TOOLCHAIN`. No other Makefile reference uses them. The PR does not touch the Makefile. - `Makefile` line 117 still tells users to \"install the pinned parser documented in docs/developers-guide.md\". The guide now describes a release archive, not a pinned parser. Causality: the PR changes the Makeutil install mechanism and platform coverage. The stale ADR text describes exactly that mechanism, so the PR introduces the inconsistency.",
+        "explanationSource": "details",
+        "resolution": "Add a logged addendum to `docs/adrs/adr-0007-python-linting-architecture.md`. The addendum must state that the Linux coverage jobs now install Makeutil 0.1.2 with `./.github/actions/install-makeutil`, and that macOS and Windows skip the parser-backed Makefile contract tests. Do not rewrite the accepted Consequences text in place. Record the decision to drop the CI source build, and to skip contract tests on macOS and Windows, in the same addendum. Link it to `docs/developers-guide.md`. Also update the stale Makeutil text in the `Makefile`: - Remove the unused `MAKEUTIL_REVISION` and `MAKEUTIL_TOOLCHAIN` variables, or document why they remain. - Change the `makeutil` target error at line 117 so it points to the release install in `docs/developers-guide.md`, not to a \"pinned parser\". ~~~text Add a dated addendum to docs/adrs/adr-0007-python-linting-architecture.md. State that Makeutil 0.1.2 installs from the release through the install-makeutil action on Linux. State that macOS and Windows skip parser-backed contract tests. Link to docs/developers-guide.md. Leave the original Consequences text unchanged. Remove the unused MAKEUTIL_REVISION and MAKEUTIL_TOOLCHAIN variables from the Makefile. Update the makeutil target error message to cite the release install instead of a pinned parser. ~~~"
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title states that the change installs makeutil from its released artefact and removes the source build, which matches the changeset: the Linux coverage jobs now use the install-makeutil action at 0.1.2 and the install-makeutil-from-source action is deleted. The title does not reference a roadmap item or issue number, and none is required by the configured title requirements because the PR description cites only a DF12-124 ticket, not a roadmap or GitHub issue. The title follows a conventional commit style and is clear and specific.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description is closely related to the changeset. It explains that the Linux coverage jobs now install makeutil 0.1.2 through the install-makeutil action, that the macOS and Windows legs skip parser-backed contract tests when makeutil is absent, and that install-makeutil-from-source, the MAKEUTIL_REVISION and MAKEUTIL_TOOLCHAIN settings, and the developers' guide bootstrap section were removed. It also lists the verification commands run.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check applies to new or changed user-facing functionality. This PR changes CI and contributor-facing test behaviour, not user-facing functionality. Evidence: - The changed files are `.github/actions/install-makeutil-from-source/action.yml` (deleted), `.github/workflows/ci.yml`, `.github/workflows/coverage-main.yml`, `docs/developers-guide.md`, and three test files under `tests/` and `workflow_scripts/tests/`. `docs/users-guide.md` is not changed. - The deleted composite action was internal CI plumbing. No reference to `install-makeutil-from-source` exists in `docs/users-guide.md` or the migration guides. The only remaining hits for `MAKEUTIL_REVISION` and `MAKEUTIL_TOOLCHAIN` are `Makefile:43-44`, which this PR does not change. Nothing in the user's guide therefore becomes stale. - The consumer-facing `install-makeutil` action is not changed by this PR. `docs/users-guide.md` lines 1072-1138 already document its inputs, outputs, verification, cache behaviour and reported outcomes. The migration guide `docs/migrating-to-verified-prebuilt-tools.md` (lines 234-240) already signposts it. - The macOS and Windows skip of parser-backed contract tests is a maintainer test-scope change. It is documented in `docs/developers-guide.md` lines 308-316, which is the correct audience for it. Limitations: I did not check remote consumers of `install-makeutil-from-source` outside this repository. Even if one existed, the base tree documents no such usage, so no new user-facing guidance is required under the check's wording.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check applies to Python modules changed by this pull request. The diff changes three Python modules, and each one already has a module-level docstring at the top of the file: - `workflow_scripts/tests/makefile_contract_support.py` (lines 1-15): states that it holds facts and inspectors shared by the Makefile toolchain contract suites. It explains that the helpers read the Makefile through Makeutil and return parsed YAML. It also explains why validation uses `raise` rather than `assert`. - `workflow_scripts/tests/test_makefile_toolchain_contract.py` (lines 1-8): states that `make test` runs these contract suites, which read the Makefile through Makeutil. It explains that the tests hold the workflows that provision the parser, and the recipes that invoke the checker, to their declared versions and paths. This sets out the module's relationship to the workflows and Makefile. - `tests/workflows/test_ci_step_platforms.py` (lines 1-13): states the contract that `ci.yml` platform-specific steps run on the required runners. It names the related `TestStepConditionsAvoidRunnerLabels` rule and explains what the module prevents. The PR only removes or edits content below these docstrings. It does not add a new module without a docstring. The other changed files are YAML, Markdown, and one deleted composite action, so the check does not apply to them. Each docstring still states the purpose and relationships of its module, so the check passes. The PR author is leynos, from the provider-reported primary record. This is not used as a criterion here.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. It recommends property tests, bounded model checks or proofs only when a change introduces an invariant over a range of inputs, states, orderings or transitions. The diff (checked against refs/coderabbit/pre-merge-check/base and head) has seven changed files: one composite action deleted, CI workflow wiring changed, a developers' guide update, and test-support edits. The only new logic is in `workflow_scripts/tests/makefile_contract_support.py`, `_makeutil_report()`. When `shutil.which(\"makeutil\")` returns `None`, the function now calls `pytest.skip(...)` if `sys.platform != \"linux\"`, and otherwise fails as before. This is a single two-way platform branch. It is not an invariant over a range of inputs. A small, direct test set covers it, so a property-based test or a proof is not warranted. The other changes replace pinned-string assertions with a check that the Linux jobs use `./.github/actions/install-makeutil` with `version: '0.1.2'`. These are fixed-value contract checks in a parameterized or table form that the reader can audit. The removed `_assert_makeutil_installation` and `_MAKEUTIL_INSTALL_TOKENS` also removed fixed-value checks, not invariants over inputs. No new lemma, proof assumption or state transition appears in the diff that would call for Verus, LemmaScript, Kani or CrossHair.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request, so it passes. Evidence: - The changed-file inventory (refs/coderabbit/pre-merge-check/base..head) contains seven files: one deleted composite action (`.github/actions/install-makeutil-from-source/action.yml`), three workflow YAML files, one documentation file and three Python test or support files. No Rust or TypeScript source or test files changed, so the compile-time (trybuild or equivalent) requirement does not apply. - The Python changes in `workflow_scripts/tests/makefile_contract_support.py` and `workflow_scripts/tests/test_makefile_toolchain_contract.py` are assertions about workflow structure and environment pins. They do not add or change text, structured or UI-adjacent output that a snapshot test would cover. The only new runtime branch is a `pytest.skip` when `makeutil` is absent on non-Linux platforms, which is a control-flow change rather than an output change. - The check recommends snapshot tests only \"where appropriate\" for text or UI output. It does not define a failure condition for the absence of snapshots here, so no explicit failure condition is met. The pull request's own test changes (replacing the pin checks with a check that the Linux jobs pass `version: '0.1.2'`) remain assertion-based and fall outside the scope of this check.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The check applies to application units. This PR changes CI workflow YAML, a composite action (deleted), developer documentation and test support code. It adds no production command, query or service unit. Evidence from the reviewed range (refs/coderabbit/pre-merge-check/base..head): - Seven files changed: one deletion, five modifications, plus the Python test helpers. - `workflow_scripts/tests/makefile_contract_support.py`: `_makeutil_report()` still calls `shutil.which(\"makeutil\")`, as before. The only new branch is `if sys.platform != \"linux\"`, which calls `pytest.skip(...)` with an explicit reason. On Linux, a missing `makeutil` still fails through `_fail(...)`. The fallibility stays visible and is handled at the test boundary. - The removed helpers (`_makeutil_action`, `_assert_makeutil_installation`, and the source-install constants) were test-only. Their removal reduces the number of concerns in the support module. - `test_makefile_toolchain_contract.py`: the test now asserts the explicit `version: '0.1.2'` input on the two Linux jobs. This is a contract check at the workflow seam, which matches the check's expectation for seam-level verification. Counter-evidence considered: the platform-conditioned skip reads ambient platform state inside a test helper. This is a minor coupling, but it is explicit, documented in the skip message, and follows the existing `shutil.which` environment access pattern. It does not hide fallible work, mix persistence or transport concerns, or make a production unit responsible for more concerns. No failure condition in the custom check is met.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. PR `#743` (leynos/shared-actions, head `makeutil-prebuilt`, author leynos) changes CI and build configuration only. The reviewed range touches seven files: deletes `.github/actions/install-makeutil-from-source/action.yml`; edits `.github/workflows/ci.yml` and `coverage-main.yml` to install makeutil 0.1.2 through `./.github/actions/install-makeutil`; updates `docs/developers-guide.md`; and changes test support under `workflow_scripts/tests/` and `tests/workflows/`. I inspected the `makefile_contract_support.py` diff. It alters the makeutil version constant, the action reference, a platform skip on non-Linux when `makeutil` is absent, and removes source-install helpers. These are test and workflow-contract helpers. None of them adds or changes a domain model, command, repository, or business policy. The check therefore has no domain code to assess, and no concern matches its failure conditions.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check is not applicable to this pull request, so it passes. Evidence: - The changed-file inventory (`git diff --name-status`) covers one deleted composite action, three CI and workflow YAML files, a developers' guide page, and three Python test or test-support files. - The changes replace a source build of the `makeutil` CI tool with a prebuilt release install. They also adjust test-harness contract checks. None of them alters a production service, its runtime logic, its request paths, or its alerting. - The only new runtime branch is in `workflow_scripts/tests/makefile_contract_support.py`. `_makeutil_report` now calls `pytest.skip(...)` when `makeutil` is absent on a non-Linux platform. The skip message states the reason (\"makeutil publishes Linux binaries only; the Makefile contract is platform-independent and runs on the Linux legs\"). On Linux, the missing tool still fails hard through `_fail`. This gives maintainers a diagnosable signal for the platform-specific skip, so no observability gap appears in it. - The check's requirements for logs, metrics, tracing and alerts target operational behaviour in production. This CI and test-harness change introduces no new operational failure mode that needs such signals. Primary PR identity: provider GitHub, leynos/shared-actions PR `#743`, target `main`, source `makeutil-prebuilt`, author `leynos` (verified).",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

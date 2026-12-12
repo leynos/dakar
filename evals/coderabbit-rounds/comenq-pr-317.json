@@ -1,0 +1,340 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/comenq",
+  "pr": 317,
+  "url": "https://github.com/leynos/comenq/pull/317",
+  "title": "Add non-destructive end-to-end workflow coverage (#167)",
+  "round": {
+    "number": 1,
+    "base": "8d288775d03f9cbc408bb0f7ecbfb2b460891294",
+    "head": "02ae91b0750c6a50e79b7e1958c4f6493311138a",
+    "coderabbitRecordedBase": "3b099ee98035d82f8d5a0701a8577e1d9c0a4627",
+    "changedFiles": 60,
+    "shortstat": "60 files changed, 10186 insertions(+), 12 deletions(-)",
+    "fileKinds": {
+      "config": 8,
+      "docs": 4,
+      "other": 2,
+      "python": 4,
+      "rust": 42
+    },
+    "sizeTier": "large",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-317-base",
+      "head": "refs/tags/dakar-eval/pr-317-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6209730059,
+      "url": "https://github.com/leynos/comenq/pull/317#pullrequestreview-6209730059",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-12-06T09:16:51Z",
+      "commit": "02ae91b0750c6a50e79b7e1958c4f6493311138a"
+    },
+    "findings": [
+      {
+        "id": 4816071454,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071454",
+        "reviewId": 6209730059,
+        "path": ".github/workflows/workflow-smoke.yml",
+        "startLine": null,
+        "line": 77,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "The default manual dispatch fails before any scenario starts"
+      },
+      {
+        "id": 4816071461,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071461",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/config.rs",
+        "startLine": 67,
+        "line": 68,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Accept an empty optional pull request environment value"
+      },
+      {
+        "id": 4816071467,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071467",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/config.rs",
+        "startLine": null,
+        "line": 285,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject run budgets below the setup margin"
+      },
+      {
+        "id": 4816071471,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071471",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/run.rs",
+        "startLine": null,
+        "line": 201,
+        "severity": "minor",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Bound the final observation before it delays cancellation"
+      },
+      {
+        "id": 4816071472,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071472",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/run/correlation.rs",
+        "startLine": null,
+        "line": 268,
+        "severity": "major",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Preserve the correlation deadline during fallback discovery"
+      },
+      {
+        "id": 4816071475,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071475",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/run/poll.rs",
+        "startLine": 33,
+        "line": 35,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Bound observations by the active queue deadline"
+      },
+      {
+        "id": 4816071478,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071478",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/run/poll.rs",
+        "startLine": null,
+        "line": 44,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Clear the fallback queue timer when a job acquires a runner"
+      },
+      {
+        "id": 4816071482,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071482",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/run/poll.rs",
+        "startLine": null,
+        "line": 132,
+        "severity": "minor",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Bound each cancellation lookup by the remaining deadline"
+      },
+      {
+        "id": 4816071484,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071484",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/run/tests.rs",
+        "startLine": null,
+        "line": 96,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Give the unrelated run a different identifier"
+      },
+      {
+        "id": 4816071486,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071486",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/runners/declaration.rs",
+        "startLine": null,
+        "line": 82,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Runner declarations can come from uncommitted workflow edits"
+      },
+      {
+        "id": 4816071488,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071488",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/scenarios/delayed_comment.rs",
+        "startLine": 113,
+        "line": 114,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Unknown comment-mode dispatches have no documented cleanup owner"
+      },
+      {
+        "id": 4816071489,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071489",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/scenarios/delayed_comment/verify.rs",
+        "startLine": null,
+        "line": 134,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Recheck an empty listing before completing comment cleanup"
+      },
+      {
+        "id": 4816071491,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071491",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/scenarios/delayed_comment/verify.rs",
+        "startLine": null,
+        "line": 141,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Report token comments that cleanup cannot safely delete"
+      },
+      {
+        "id": 4816071494,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071494",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/scenarios/revision/tests.rs",
+        "startLine": null,
+        "line": 40,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Disable commit signing for the fixture commit"
+      },
+      {
+        "id": 4816071496,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071496",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/scenarios/revision/tests.rs",
+        "startLine": null,
+        "line": 51,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "The revision fixture inherits the developer's Git object format"
+      },
+      {
+        "id": 4816071501,
+        "url": "https://github.com/leynos/comenq/pull/317#discussion_r4816071501",
+        "reviewId": 6209730059,
+        "path": "tools/workflow-smoke/src/scenarios/support/property_tests.rs",
+        "startLine": 14,
+        "line": 15,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Generate waits relative to the requested duration"
+      }
+    ],
+    "summaryComment": {
+      "id": 7452027249,
+      "url": "https://github.com/leynos/comenq/pull/317#issuecomment-7452027249",
+      "roundStartedAt": "2026-12-06T09:02:32Z",
+      "nextRoundStartedAt": "2026-12-06T09:37:30Z",
+      "supersededAt": "2026-12-06T09:33:45Z",
+      "revisionEditedAt": "2026-12-06T09:16:57Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "Most new behaviour in PR `#317` has substantive tests. The gap is in the queue-budget logic of the run poller. **What is well tested** - Shell guards in the workflows run through `tests/workflow_contracts/workflow_guard_behavior_test.py` with a recording `sleep` stub. These tests would fail if a guard were removed. - `run/poll_tests.rs` covers status transitions, queue expiry, whole-run expiry, per-job runner waits and the unqueued-run fault. - Property tests cover `QueueWaits` and rate-limit precedence. - Adapter tests use wiremock and include a stalled-response test (`github/client/tests.rs:100`). **The gap** - `tools/workflow-smoke/src/run/poll.rs:33-36` wraps each observation in `tokio::time::timeout_at(deadline, observe(api, run_id))`. `deadline` is `start + budget.run_timeout`, not the queue deadline. - If a run is observed as `queued` and a later `get_run` or `list_jobs` call stalls, the queue budget is not enforced. The stall is reported as `RunTimeout(Observation::unknown(run_id))` only when the whole-run budget expires. - The branch at `poll.rs:35` (`Err(_) =&gt; ... RunTimeout(Observation::unknown(...))`) has no test. A search of `tools/workflow-smoke` finds no test that stalls an observation (no `pending`-style fake, no `timeout_at` fixture) in `poll_tests.rs` or any other test file. - The PR objectives record an assessment request to bound observations by the earliest active deadline and to add a regression test. The final head (`02ae91b0750c6a50e79b7e1958c4f6493311138a`) still bounds by the run deadline, and no such regression test exists. - Each existing `poll_loop` test returns immediately from the mocks. Replacing the observation deadline with the queue deadline, or removing the `timeout_at` wrapper, would leave every current `poll_tests.rs` assertion passing. The plausible incorrect implementation therefore passes the suite. **Prior failure** The earlier FAIL has no recorded details. The queue-budget gap is still present at the current head, so the prior concern is not shown to be resolved. **Scope** Static workflow-shape tests (`workflow_smoke_contract_test.py`, `release_dry_run_contract_test.py`) rely on string and shape checks. The repository's convention accepts that style, and the behavioural tests cover the guard logic, so I do not count it as a failure.",
+        "explanationSource": "details",
+        "resolution": "~~~ Add a regression test to tools/workflow-smoke/src/run/poll_tests.rs. Use start_paused = true. Mock get_run to return a queued run. Mock list_jobs to return a queued job, then stall with std::future::pending on the next call. Use budget(20, 60). Assert that poll_loop returns PollOutcome::QueueTimeout at the 20-second queue budget, not RunTimeout at 60 seconds. Then change poll.rs so each observation is bounded by the earliest active deadline: the queue deadline while the run is queued or a job is waiting for a runner, and the whole-run deadline otherwise. Confirm the new test fails against the current code before the fix. Add a second test that stalls get_run on the first call. Assert RunTimeout only when no queue deadline applies, so the branch at poll.rs:35 is covered. ~~~"
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "failed",
+        "explanation": "**Summary:** The harness is mostly well separated. Verification is read-only, the scenario dependencies are explicit, and the clock, token and workflow source are passed in as values. Three changed-code points still fail the Unit Architecture criteria. Each makes a side effect, a dependency or a failure less visible. **1. A read-named method cancels a run (command hidden behind a read API).** - `OwnedRun::poll()` in `tools/workflow-smoke/src/run.rs:181-189` is named as a poll. Its body calls `poll_with`, and `poll_with` at lines 214-216 calls `self.cancel()` for every outcome except `Completed`. - `cancel()` (lines 221-225) calls `cancel_run`, which sends a GitHub cancel request. This is an external write. - Both scenarios call this method: `delayed_comment.rs:117` and `release_dry_run.rs:106`. - The check says query paths must not mutate externally visible state. It also says command responsibilities must be visible in names. The cancellation is documented in the doc comment only. The name does not show it. **2. Process signal source is hard-coded and chosen by `cfg`.** - `run.rs:184-187` and `correlation.rs:48-51` select `tokio::signal::ctrl_c()` under `#[cfg(not(test))]` and a `pending()` future under `#[cfg(test)]`. - The public `poll()` and `dispatch()` entry points therefore do not accept the shutdown source. Tests run a different branch from production. - The check requires dependencies to be injectable at the boundary where they are used. The private `poll_with` seam shows the intended pattern, but the public entry points do not use it. **3. The GitHub adapter combines several reasons to change.** - `OctocrabGitHub` in `tools/workflow-smoke/src/github/client.rs:46-54` holds the HTTP client, the owner and repository, timeouts, retry limits and a clock function pointer. - Lines 168-202 (`send`) implement the retry policy, including the wait limit, the attempt cap and the sleep. - Lines 205-241 (`exchange`) implement transport and deadlines. - Lines 244-246 (`retry_wait`) read the clock. - `paged` and `paged_array` (lines 117-166) implement pagination, and the trait impl maps endpoints. - The check names retry strategy and transport as separate reasons for change. Pure helpers in `request.rs` reduce the problem, but the stateful policy stays in this one type. **4. A stalled read is reported as a run timeout.** - In `tools/workflow-smoke/src/run/poll.rs:33-35`, a timeout on `observe` returns `RunTimeout(Observation::unknown(run_id))`. - The fallible read becomes a domain outcome with a placeholder observation. The timeout source is lost. - The linked objectives report the same queue-budget defect. This is a fallibility-visibility issue as well as a behaviour issue. **Passing evidence (for context):** - `verify.rs` keeps read-only verification (`verify_completed_run`) apart from named deletion operations. - `Config::from_cli` is pure, and `Config::load` is the environment edge. - `GitRevision` sits behind the `RevisionSource` trait. - Clock and token enter through `ScenarioDeps`. **Prior failure:** The earlier FAIL has no usable details. This verdict rests on the current code. It does not depend on the prior failure.",
+        "explanationSource": "details",
+        "resolution": "Apply these changes before merge. 1. In `tools/workflow-smoke/src/run.rs`, separate observation from cancellation. Make `poll()` return the `PollOutcome` without cancelling. Move the cancel call into the scenario orchestrators, `delayed_comment.rs` and `release_dry_run.rs`, as an explicit named step. Alternatively, rename the method to a name that states the cancel side effect, such as `poll_and_cancel_unless_completed()`. Add a test that proves a non-completed poll cancels once, and a test that proves a read-only observation does not cancel. 2. Inject the shutdown future at the public boundary. Add a `shutdown` parameter to `OwnedRun::poll` and to `run::dispatch`, or pass a shutdown provider through `ScenarioDeps`. Pass `tokio::signal::ctrl_c()` at the composition root in `scenarios/mod.rs`. Remove the `#[cfg(test)]` and `#[cfg(not(test))]` switches from `run.rs` and `correlation.rs`. Tests then use the same code path with `pending()` injected. 3. Split `OctocrabGitHub` in `tools/workflow-smoke/src/github/client.rs`. Move the retry policy (`send`, `retry_wait`, the attempt and wait constants) into a small type that takes the clock and the wait limits as explicit values. Move pagination (`paged`, `paged_array`) into its own unit. Keep the adapter responsible only for endpoint mapping. 4. In `tools/workflow-smoke/src/run/poll.rs:33-35`, return an explicit error for an observation timeout. Map it to a timeout error variant in `RunError`, not to `RunTimeout` with `Observation::unknown`. Bound each observation by the earliest active deadline, which is the queue deadline or the run deadline, so a stalled call is attributed correctly. Add a regression test for a stalled observation after a queued result.&lt;/resolution&gt; &lt;parameter name=\"humanReviewRequired\"&gt;false"
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "**Summary:** The PR adds substantial operator documentation, but it does not document the internal architecture of the new `tools/workflow-smoke` harness in `docs/developers-guide.md`. The check requires new internal APIs, architectural boundaries and abstractions to be clearly documented there, so this is a gap. **Documentation that is present (PR head):** - `docs/developers-guide.md` lines 498–640 add a \"Live workflow smoke tests\" section. It covers the opt-in prerequisites, the `make smoke-workflows` target, the options and environment table, workflow inputs, scenario checks, token permissions, runner availability and exit codes. - `docs/adrs/adr-0002-workflow-rehearsal-and-smoke-harness.md` is a new accepted ADR. It records the local delayed-comment job, the release dry-run policy and the opt-in harness decision. - `docs/comenq-design.md` (around lines 1210–1225) records the release veto outputs and the local delayed-comment job boundary. - `CONTRIBUTING.md` adds a \"Workflow testing\" section. The `Makefile` documents `smoke-workflows`. `dylint.toml` documents the `workflow_smoke` exclusion in its comments. **Gap:** - The PR adds new internal abstractions in `tools/workflow-smoke`. The PR summary declares a `GitHubApi` trait in `src/github.rs`, with an octocrab adapter in `src/github/client.rs`. It also declares a `WorkflowSource` trait in `src/runners.rs`, a `RevisionSource` trait in `src/scenarios/revision.rs`, `ScenarioDeps` injection in `src/scenarios/mod.rs`, and injected clock and token seams. Test-only mock servers and `mockAll`-style fixtures also form part of the test boundary. - A search of the head revision for `GitHubApi`, `WorkflowSource`, `RevisionSource` and `ScenarioDeps` found no matches in `docs/developers-guide.md`. ADR-0002 also contains none of these names. - The developers' guide \"Architecture\" section (lines 1–30) describes only the `comenq-lib`, `comenq-transport`, `comenq-domain`, `comenq` and `comenqd` boundaries. It does not mention the `tools/workflow-smoke` crate, its module layout, or its ports and adapters. - The \"Testing support\" section (lines 270–296) does not describe how smoke-harness tests inject fakes. A developer who extends the harness must learn the port traits and test seams from source alone. - Minor: the `.codescene/code-health-rules.json` change, which sets Code Duplication weight to 0.0 for `**/tests.rs` and `**/*_tests.rs`, is documented only inside the JSON file. The \"CodeScene coverage and the CV-005 contract\" section does not mention it. **Checks that do not apply or pass:** - Roadmap: `docs/roadmap.md` contains no item for issue #167 or the smoke harness, so no roadmap item needs checking off. - Execplans: the PR adds no new execplan. - Locales: the docs are English only, so locale sync does not apply. **Verdict:** The check's wording requires internal APIs and abstractions to be documented in the developers' guide. The harness introduces such boundaries and the guide does not describe them. The operator-facing documentation is thorough, but it does not satisfy this requirement.",
+        "explanationSource": "details",
+        "resolution": "Add developer-facing documentation for the `tools/workflow-smoke` internals to `docs/developers-guide.md`: 1. In the \"Architecture\" section, add a short paragraph that names the `tools/workflow-smoke` workspace member. State that it is a non-publishable binary and that it is not part of the daemon or client design. 2. Under \"Live workflow smoke tests\", add a \"Harness structure\" subsection. Describe these boundaries and their owning modules: - `GitHubApi` (`src/github.rs`): the port for all GitHub calls, with `OctocrabGitHub` (`src/github/client.rs`) as the production adapter. - `WorkflowSource` (`src/runners.rs`) and `RevisionSource` (`src/scenarios/revision.rs`): the filesystem and Git seams for runner checks and revision binding. - `ScenarioDeps` (`src/scenarios/mod.rs`): the injected dependencies for each scenario, including the clock and token. - The mock-server and mock-`GitHubApi` test seams, and where tests inject them. 3. Add a sentence to the same section that tells maintainers to extend the `GitHubApi` port and its mocks, rather than calling Octocrab directly from scenarios. 4. Cross-reference the new subsection from `docs/adrs/adr-0002-workflow-rehearsal-and-smoke-harness.md` or from the design document, so the boundary is traceable from the decision record. 5. Optionally, add one line to the CodeScene coverage section stating that `.codescene/code-health-rules.json` relaxes Code Duplication for unit-test modules, with the reason. ~~~text Read docs/developers-guide.md and tools/workflow-smoke/src/{github.rs,runners.rs,scenarios/mod.rs,scenarios/revision.rs}. Add a \"Harness structure\" subsection under \"Live workflow smoke tests\" that names each trait port (GitHubApi, WorkflowSource, RevisionSource), its production adapter, the ScenarioDeps injection point, and the test mock seams. Use short, imperative sentences in en-GB-oxendict. Cross-reference the subsection from ADR-0002. ~~~"
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Add non-destructive end-to-end workflow coverage (`#167`)\" matches the main change: an opt-in, non-destructive end-to-end smoke harness for repository-owned workflows, linked to issue `#167`. It follows the issue-number reference convention. The title is fully related to the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose (non-destructive end-to-end workflow coverage), lists the hardened workflows, the new tools/workflow-smoke harness, the make target, the ADR and documentation changes, validation commands, and limitations. It is closely related to the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "[`#167`] The coding requirements are the workflow-level smoke coverage for the delayed-comment path and the release dry-run path. The change set covers them. (1) Safe delayed-comment dispatch: `delayed-pr-comment.yml` gains `dry_run` and `correlation_id` inputs, a 340-minute delay cap, a 350-minute job timeout, and input use only through `env:`. The harness scenario `delayed_comment.rs` dispatches it with a correlation token. (2) Release dry-run path: `release-dry-run.yml` is dispatchable with a correlation token and has a policy job that asserts the three reusable-workflow outputs. `release.yml` vetoes publishing and artefact upload on the caller's `dry-run` input. The `release_dry_run.rs` scenario checks these outcomes. (3) Runner selection and completion: `runners.rs` and `runners/declaration.rs` compare observed runner assignments with declared labels. The scenarios poll runs to completion. (4) Wait duration, token permissions, artefact side effects and runner availability: the config enforces budgets. `workflow-smoke.yml` uses least-privilege permissions. `release_baseline.rs` checks release and asset side effects. Runner exhaustion maps to exit status 3. Automated tests cover these behaviours (146 harness tests and 239 workflow-contract tests, as reported). Residual concern: the assessment comment identified that `poll.rs` bounds observations by the whole-run deadline rather than the queue deadline. The current change summary still describes `poll_loop` as applying the run timeout to API observations. That defect is a robustness point in wait handling, not a separately stated requirement of `#167`. The assessor did not run the tests in this review. The live dispatch is deferred to `#319` and is not a coding requirement of this PR.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "All changed areas support the `#167` objective of non-destructive workflow smoke coverage. These areas are: the two workflow files and `release.yml` (dispatch, inputs and dry-run vetoes); the `tools/workflow-smoke` crate and its tests; the `Cargo.toml` workspace member; the `Makefile` `smoke-workflows` target; the static contract tests under `tests/workflow_contracts`; the `dylint.toml` exclusion for the harness; ADR-0002 and the related design, developer and contributor documentation. The `.codescene/code-health-rules.json` change lowers duplication weighting for test files. It supports the test-heavy harness and is a minor tooling change, not a product change. The ignored `Cargo.lock` file was excluded from review. No change was found that is unrelated to `#167`. Follow-up `#318` (the pre-existing `github.ref_name` interpolation) is not implemented in this pull request, so it is not an out-of-scope change.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check is applicable, but the PR does not change user-facing comenq functionality, so `docs/users-guide.md` need not change. Evidence: - The diff has 60 changed files. None is under `crates/`, and `docs/users-guide.md`, `README.md` and the `docs/migration-*.md` files are unchanged (diff name-status against `refs/coderabbit/pre-merge-check/base` and `head`). The `comenq` and `comenqd` runtime behaviour, CLI and daemon configuration are therefore unchanged. - The changes are CI and maintainer tooling: GitHub Actions workflows (`delayed-pr-comment.yml`, `release-dry-run.yml`, `release.yml`, `workflow-smoke.yml`), a new `tools/workflow-smoke` package that is not published, Make and CodeScene and Dylint configuration, and contract tests under `tests/workflow_contracts/`. The audience is maintainers who dispatch or review these workflows, not end users of comenq. - The new maintainer-facing behaviour is documented in the appropriate places: `CONTRIBUTING.md` (Workflow testing section), `docs/developers-guide.md` (live smoke harness, prerequisites, options, exit codes), `docs/comenq-design.md`, and `docs/adrs/adr-0002-workflow-rehearsal-and-smoke-harness.md`. - The `delayed-pr-comment.yml` change adds optional `dry_run` and `correlation_id` inputs with defaults `false` and `''`. Existing inputs are retained, as the contract test `test_the_original_inputs_stay_compatible` describes. This is additive, not a breaking change, so no migration document is required. Residual note: if `delayed-pr-comment.yml` or the release workflows are treated as user-facing for some consumers, the reviewer should confirm that the developers' guide coverage is sufficient. Under the check text, the users' guide applies to end-user functionality, and this PR does not alter that functionality.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Every Rust and Python module added or changed in PR `#317` (head `refs/coderabbit/pre-merge-check/head`) opens with a module-level docstring. I checked the first lines of all 66 changed `.rs` and `.py` files: - Rust modules use `//!` inner doc comments. Examples: `tools/workflow-smoke/src/run/poll.rs` (\"Polling, queue-wait tracking, and cancellation confirmation.\"), `tools/workflow-smoke/src/run/correlation.rs` (\"Dispatch correlation: proving which run this harness owns.\"), and `tools/workflow-smoke/src/main.rs`, which describes the harness and its live-run requirements. - Python contract and behaviour test modules under `tests/workflow_contracts/` open with triple-quoted module docstrings. Examples: `workflow_guard_behavior_test.py` (\"Behavioural tests for the shell guards in the repository workflows...\") and `release_dry_run_contract_test.py`. Several parent modules also state their relationship to other components. For example, `scenarios/mod.rs` describes orchestration of the scenarios, and `runners/declaration.rs` describes how it follows local reusable-workflow callees. Some test-module docstrings are one line, such as `github/client/clock_tests.rs` (\"The adapter clock seam.\") and `scenarios/revision/tests.rs` (\"Revision-source seam tests.\"). These still state each module's purpose. The check does not demand more detail, so they do not fail it. Expanding them would improve clarity but is not required. No changed module lacks a docstring. Scope: the check covers the modules this PR introduces or changes, so unchanged modules elsewhere in the repository were not assessed.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The PR meets the Testing (Unit and Behavioural) check. Evidence from the reviewed range (refs/coderabbit/pre-merge-check/base..head): - Unit tests cover meaningful local behaviour, edge cases, error paths and invariants. About 203 added test functions sit under `tools/workflow-smoke`, including `config/tests.rs`, `github/client/rate_limit_tests.rs`, `run/correlation_tests.rs`, `run/poll_tests.rs`, `scenarios/release_dry_run/side_effect_tests.rs` and `scenarios/delayed_comment/timeout_tests.rs`. Property tests cover queue-wait timers, wait tolerance and rate-limit precedence. The summaries report error-path coverage for missing opt-in, invalid delay or PR values, rate-limit exhaustion, ambiguous correlation and unknown dispatch outcomes. - Behavioural tests exercise the workflow boundary. `tests/workflow_contracts/workflow_guard_behavior_test.py` extracts named `run:` blocks from the workflows and executes them with a recording `sleep` stub. These tests check the delayed-comment input refusals, the 340-minute cap and the release dry-run policy values. This goes beyond testing internal helpers alone. - Contract tests in `delayed_comment_contract_test.py`, `release_dry_run_contract_test.py` and `workflow_smoke_contract_test.py` check the externally visible workflow shape, permissions and input handling. - The end-to-end boundary is covered by an opt-in live harness. `make smoke-workflows` (Makefile line 100) and the manual-only `workflow-smoke.yml` exercise real dispatch, polling, runner verification and side-effect checks. The PR states that no live dispatch has run yet and points to follow-up `#319`. This gap is disclosed and does not invalidate the test layers above. `make test-workflow-contracts` is wired into the Makefile (line 92). No explicit failure condition in the check is met. Some live-path behaviour remains unverified in CI, and the PR documents that limit.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "Summary: the PR already includes proptest-based property tests for several invariants it introduces, so this advisory check passes. The check states no explicit failure condition. It recommends property tests where an invariant covers many inputs, and it does not require them everywhere. Evidence (committed range refs/coderabbit/pre-merge-check/base..head): - tools/workflow-smoke/Cargo.toml:27 declares `proptest` as a dev dependency. - tools/workflow-smoke/src/config/tests.rs:182-183 has a `proptest!` block with 32 cases for the configuration budget and delay rules. - tools/workflow-smoke/src/github/client/retry_property_tests.rs:24-25 has a 32-case `proptest!` block for rate-limit retry precedence. - tools/workflow-smoke/src/run/queue_property_tests.rs:24-25 has a 32-case `proptest!` block for `QueueWaits` (`exhausted` and `remaining`). It is wired in at tools/workflow-smoke/src/run.rs:264. - tools/workflow-smoke/src/scenarios/support/property_tests.rs:9-10 has a 32-case `proptest!` block for `wait_within_tolerance`. Gaps (advisory only, not a FAIL condition): some invariants that take many inputs are covered only by example-based tests. These include pagination completeness (`is_last_page` and `ensure_complete` in tools/workflow-smoke/src/github/client/request.rs), reset-delay parsing (`parse_reset_delay`), and discovery ambiguity in tools/workflow-smoke/src/run/correlation.rs. Each would benefit from a proptest, but the check does not require one for them. The tables in the existing example-based tests are small and readable. Recommendation: add a proptest for `is_last_page` and `ensure_complete` over generated `collected`, `total` and `page_len` values. This would check that a listing is accepted exactly when its advertised total matches the collected count.",
+        "explanationSource": "details",
+        "resolution": "None required for this verdict. Optional follow-up: add a property test for pagination completeness in tools/workflow-smoke/src/github/client/request.rs, using the existing `proptest!` pattern with `ProptestConfig::with_cases(32)`."
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "**Summary:** The check passes. The PR adds no compile-time behaviour that needs a trybuild test, and the snapshot guidance is a recommendation, not a failure condition. **Compile-time (trybuild) criterion: not applicable.** - The changed-file inventory (`git diff --name-status` on `refs/coderabbit/pre-merge-check/base` to `head`) adds a Rust harness under `tools/workflow-smoke`, plus workflow YAML, Python contract tests, docs and Make targets. - No proc-macro crate, `macro_rules!` definition, or compile-fail/UI test appears in the diff. The only `derive` attributes are ordinary `Debug`, `Clone`, `Deserialize`, `Parser` and `Error` derives. - `tools/workflow-smoke/Cargo.toml` (head) has no `trybuild`, `ui_test` or `compiletest` dev-dependency. The lockfile and manifest diffs show none added. **Snapshot criterion: recommended, not required, and not failed.** - The Markdown report in `tools/workflow-smoke/src/report.rs` is text-based output. Its tests in `src/report/tests.rs` use substring assertions (`renders_every_section`, `omits_a_run_link_when_the_url_is_unknown`), not snapshots. - No `insta`, `assert_snapshot`, golden fixture or `include_str!` expectation appears in `tools/workflow-smoke` (checked on head with `git grep`). - The check says snapshot tests \"should be recommended where appropriate\". It sets no explicit FAIL condition for their absence, so this does not fail the check. **Recommendation (not a failure):** For the Markdown report and step-summary output, add focused snapshot tests. Redact run IDs, tokens, timestamps and URLs before snapshotting, so that the snapshots stay stable and free of secrets.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "**Summary:** The Domain Architecture check passes. The new `tools/workflow-smoke` harness separates its run, polling, runner and scenario logic from GitHub transport concerns, and it injects the remaining infrastructure dependencies. **Evidence:** - **Adapter boundary.** `GitHubApi` is a trait in `tools/workflow-smoke/src/github.rs` (line 176). The only `impl GitHubApi` is `OctocrabGitHub` in `github/client.rs` (line 250). HTTP, `octocrab`, rate-limit retries, pagination and JSON parsing stay in `github/client.rs` and `github/client/request.rs`. - **No transport leakage in domain modules.** A search of `run.rs`, `run/`, `scenarios/`, `runners.rs`, `report.rs` and `release_baseline.rs` found no `octocrab`, `http::`, `StatusCode` or `reqwest` references. The only `GitHubError::Http` construction sits in test code (`scenarios/delayed_comment/tests.rs`, line 248). - **Injected dependencies.** `ScenarioDeps` (`scenarios/mod.rs`, lines 43–56) passes in the API, the `WorkflowSource`, the correlation token, the dispatch time and the settle duration. `FsWorkflowSource` (lines 58–65) is the only filesystem reader, and it is constructed at the composition edge in `scenarios::run`. Polling functions take `now: Instant` as a parameter (`run/poll.rs`), so the domain does not read the clock itself. - **Environment handling at the edge.** Environment variables and CLI arguments are read only in `config.rs`, which returns a typed `Config`. Scenario code reads typed fields such as `repo`, `pr_number`, `delay_minutes` and `queue_timeout`. - **Command honesty.** `RunError` variants and their messages state the ownership limits: an unverified run \"was left in place and not cancelled\", and an ambiguous match is \"none was cancelled\". Cancellation happens only for a verified owned run. **Residual observations (advisory, not failure conditions):** - `RunError::Api(#[from] GitHubError)` (`run/error.rs`, line 12) passes the adapter's error shape into the run-domain error without translation. `GitHubError::Http` carries a raw `status: u16`. No domain branch matches on that status; it is only formatted into report text. Translate transport failures into domain outcomes, for example `RunError::ApiUnavailable { operation }`, before the scenario layer consumes them. - The `GitHubApi` trait mirrors GitHub endpoints (`list_runs`, `list_jobs`, `list_artifacts`, `list_releases`, `list_issue_comments`), and its DTOs carry GitHub field names (`display_title`, `head_sha`, `runner_group_name`). For a harness that verifies GitHub Actions itself, this is a defensible domain model. If the harness grows, define domain-shaped queries such as \"owned run for token\" or \"visible release additions\" and keep the endpoint shape inside the adapter. - `scenarios` take the whole `Config` (`release_dry_run::run(config, deps)`), and `scenarios/support.rs` builds workflow file paths from `config.workflow_dir`. Pass the required typed inputs instead, and keep path construction behind `WorkflowSource`. **Conclusion:** The change introduces an explicit adapter seam, injects its infrastructure dependencies, and keeps HTTP status codes and client types out of the orchestration logic. No explicit failure condition is met.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check applies to changes that alter production operational behaviour. This PR adds an opt-in, manually dispatched CI smoke harness (`tools/workflow-smoke`), workflow-level changes to…",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

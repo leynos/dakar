@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/ortho-config",
+  "pr": 664,
+  "url": "https://github.com/leynos/ortho-config/pull/664",
+  "title": "Diagnose and bound nested Cargo deadline failures (#644)",
+  "round": {
+    "number": 1,
+    "base": "ddba3578fae04227e426ea3a61aa2b24aa043232",
+    "head": "501ab83134eaba0f9e97e1daeaa29c793a819c53",
+    "coderabbitRecordedBase": "ddba3578fae04227e426ea3a61aa2b24aa043232",
+    "changedFiles": 27,
+    "shortstat": "27 files changed, 2286 insertions(+), 349 deletions(-)",
+    "fileKinds": {
+      "config": 4,
+      "docs": 1,
+      "other": 1,
+      "python": 1,
+      "rust": 20
+    },
+    "sizeTier": "large",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-664-base",
+      "head": "refs/tags/dakar-eval/pr-664-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5822546956,
+      "url": "https://github.com/leynos/ortho-config/pull/664#pullrequestreview-5822546956",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-09T07:00:57Z",
+      "commit": "501ab83134eaba0f9e97e1daeaa29c793a819c53"
+    },
+    "findings": [
+      {
+        "id": 4510164149,
+        "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164149",
+        "reviewId": 5822546956,
+        "path": ".config/nextest.toml",
+        "startLine": 149,
+        "line": 155,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Heavy lift",
+        "title": "Size the allowance for the complete boundary test"
+      },
+      {
+        "id": 4510164159,
+        "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164159",
+        "reviewId": 5822546956,
+        "path": "ortho_config/tests/documentation_examples/identifier_artefact_cargo_messages.rs",
+        "startLine": 83,
+        "line": 89,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Stop parsing after the first error, and report that error from `finish`"
+      },
+      {
+        "id": 4510164165,
+        "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164165",
+        "reviewId": 5822546956,
+        "path": "ortho_config/tests/documentation_examples/identifier_artefact_lease.rs",
+        "startLine": 57,
+        "line": 58,
+        "severity": "trivial",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Bound the lease wait"
+      },
+      {
+        "id": 4510164172,
+        "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164172",
+        "reviewId": 5822546956,
+        "path": "ortho_config/tests/documentation_examples/process_runner_capture.rs",
+        "startLine": 55,
+        "line": 59,
+        "severity": "trivial",
+        "category": "Performance & Scalability",
+        "effort": "Low value",
+        "title": "Replace the per-byte tail copy with a bounded copy"
+      },
+      {
+        "id": 4510164189,
+        "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164189",
+        "reviewId": 5822546956,
+        "path": "ortho_l10n/tests/boundary/fixture_cargo/descendant_lock.rs",
+        "startLine": 68,
+        "line": 71,
+        "severity": "minor",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Correct the inverted result in the `lock_is_held` documentation"
+      },
+      {
+        "id": 4510164193,
+        "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164193",
+        "reviewId": 5822546956,
+        "path": "ortho_l10n/tests/boundary/fixture_cargo/probe_support.rs",
+        "startLine": 99,
+        "line": 101,
+        "severity": "trivial",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Stop `wait_for_ready_in` from waiting blindly when the probe has already exited"
+      },
+      {
+        "id": 4510164197,
+        "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164197",
+        "reviewId": 5822546956,
+        "path": "ortho_l10n/tests/boundary/fixture_cargo/process.rs",
+        "startLine": 125,
+        "line": 129,
+        "severity": "trivial",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Kill the process tree on every early exit from `supervise`"
+      },
+      {
+        "id": 4510164203,
+        "url": "https://github.com/leynos/ortho-config/pull/664#discussion_r4510164203",
+        "reviewId": 5822546956,
+        "path": "ortho_l10n/tests/boundary/fixture_cargo/process.rs",
+        "startLine": 170,
+        "line": 176,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Remove the lint-appeasement read on unsupported platforms"
+      }
+    ],
+    "summaryComment": {
+      "id": 6728282075,
+      "url": "https://github.com/leynos/ortho-config/pull/664#issuecomment-6728282075",
+      "roundStartedAt": "2026-11-09T06:50:54Z",
+      "nextRoundStartedAt": "2026-11-09T23:07:59Z",
+      "supersededAt": "2026-11-09T16:03:39Z",
+      "revisionEditedAt": "2026-11-09T07:01:03Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "Add tests for three unguarded changes. - `process.rs:99-106` adds in-process serialization. The new probe tests call `supervise` directly (`deadline_probe_tests.rs:236-246,289-300`), bypassing the mutex. Removing the mutex would not fail those tests. - `readers.rs:52-62` retains a bounded diagnostic tail. The boundary timeout probe writes only short markers (`deadline_probe_tests.rs:89-98,195-209`). A head-only capture would also pass. - `identifier_artefact_e2e.rs:179-184` checks only a successful reuse case. Replacing `reused_dependencies()` with `true` (`identifier_artefact_cargo_messages.rs:43-47`) would leave that regression passing.",
+        "explanationSource": "details",
+        "resolution": "Add a concurrent `run_with_deadline` regression that proves the second child waits before spawn and receives its full deadline. Add a boundary timeout test with output longer than 64 KiB on both streams that checks the retained ends and bound. Add positive and negative Cargo-message cases that prove dependency rebuilds and missing reuse are rejected."
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "Add coverage for the new dependency-reuse invariant. `identifier_artefact_cargo_messages.rs:43-46,104-118` adds freshness counting, fixture ownership checks and a missing-`fresh` error. The end-to-end test at `identifier_artefact_e2e.rs:165-184` checks only a successful reuse case. It does not verify that the check rejects a rebuilt dependency, no fresh units or no rebuilt fixture, or that a missing `fresh` field fails.",
+        "explanationSource": "details",
+        "resolution": "Add unit tests for the new Cargo message counting and `reused_dependencies` decision. Cover successful reuse, each rejecting case and the missing-`fresh` error."
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "failed",
+        "explanation": "The PR makes two architectural boundaries less visible. - `locate_fixture` is a discovery query, but it creates the shared target and writes `CACHEDIR.TAG` before acquiring the lease (`identifier_artefact_e2e_support.rs:137-186`). The previous `fixture_cargo` API described target allocation as part of its work. The new query exposes that mutation as discovery, and the lease test calls it while another process holds the lease (`identifier_artefact_lease_tests.rs:86-91`). - `build_fixture` now invokes telemetry that reads an ambient environment variable, opens a file and reads the wall clock (`identifier_artefact_e2e_support.rs:260-309`). `unix_millis` also converts a clock error to zero, hiding fallibility behind a read API. This couples the build command to an implicit telemetry dependency.",
+        "explanationSource": "details",
+        "resolution": "Keep fixture discovery read-only. Move target creation and tag writing into an explicit setup command, and write the tag after acquiring the lease. Add a test that verifies discovery does not write. Inject the optional telemetry sink and clock at the fixture boundary, and report clock errors explicitly. Test the telemetry contract through those dependencies."
+      },
+      {
+        "name": "Title check",
+        "status": "warning",
+        "explanation": "The title \"Diagnose and bound nested Cargo deadline failures\" matches the main change: the boundary and identifier runners now capture diagnostic tails, bound reader collection, terminate process trees at the deadline, and serialize nested Cargo invocations. The title does not reference a roadmap item or an execplan, and the description links issue `#644`. The title requirements do not require a roadmap number or issue number in this case, since the PR fixes issue `#644` but the title does not cite it. That gap is a stated requirement of the title check only when the issue is referenced by number, and the requirements say the title must reference the issue by number where an existing GitHub issue is referenced by the PR description. The PR description does reference issue `#644` with \"Closes `#644`\", so the title should include (`#644`).",
+        "explanationSource": "details",
+        "resolution": "Add the issue number to the title, for example: \"Diagnose and bound nested Cargo deadline failures (`#644`)\"."
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "The documentation ownership decision is out of date. ADR-0014 says each stream retains at most 1 MiB and that one scenario deadline covers discovery and lock wait (lines 239–250). The PR adds a separate 64 KiB tail per stream and starts the identifier fixture deadline after its new cross-process lease (process_runner_capture.rs:25–30, 41–58; identifier_artefact_e2e_support.rs:89–98). The developer’s guide describes the changes, but the accepted ADR has no addendum.",
+        "explanationSource": "details",
+        "resolution": "Add a logged addendum to ADR-0014. Record the fixed target, whole-test lease, deadline scope and separate diagnostic tail. Preserve the accepted decision’s historical text."
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "warning",
+        "explanation": "Add property coverage for the new input-dependent invariants. - `process_runner_capture.rs:49–59` and `fixture_cargo/readers.rs:52–63` retain a bounded tail across chunks. The added property in `process_runner_capture_property_tests.rs:9–28` generates at most 2,047 bytes, so it never exercises the new 65,536-byte eviction boundary. The timeout regression checks one fixed output shape. - `identifier_artefact_cargo_messages.rs:104–119` adds freshness and package counts across arbitrary Cargo records. `identifier_artefact_e2e.rs:170–184` checks one real build, but does not cover the many record sequences and chunk boundaries that determine those counts.",
+        "explanationSource": "details",
+        "resolution": "Extend the capture property test to generate streams below, at, and above the tail limit with varied chunk boundaries. Add equivalent property coverage for the boundary runner’s tail. Add a property test that generates Cargo artefact records and chunkings, then checks the counts and dependency-reuse result against an independent model."
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description explains the problem, the changes, review findings, evidence, and the linked issue. It is directly related to the changeset, including the boundary runner, identifier-artefact lease, dylint exclusions, and documentation changes.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "The only directly linked issue, `#644`, has state closed and is marked as historical context only. Under the assessment rules, its acceptance criteria do not apply to this pull request. No active directly linked target remains, so no linked-issue coding requirements apply. The issue text asks for an investigation, a minimal fix proposal, and a regression check. The pull request describes these as reported results. The pull request does not need to satisfy them to pass this check. This assessment relies on the supplied PR description and summary. No source inspection was performed for this check.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "All described changes relate to the nested Cargo deadline theme of `#644` and the objectives in the PR summary. The groups are: (1) the boundary runner's head and tail stream capture, the readers, and the timeout diagnostics; (2) the process-tree kill, the bounded collection, and the process-wide serialization; (3) the 440 s per-child deadline, the 960 s allowance, and their contract checks in nextest.toml, package_set, environment.rs, and the workflow contract test; (4) the identifier-artefact fixed target, the cross-process lease, the Cargo freshness assertion, and the telemetry; (5) the test probes and regressions for these paths; (6) the dependency features in Cargo.toml files, the dylint.toml exclusion, and the developers' guide that documents them. The dylint exclusion and the process-wrap features support the process-tree and descendant-lock tests. The telemetry and tail tests support the diagnostic evidence that the PR reports. The change set is larger than the 'smallest fix' that `#644` requested. However, the added scope is connected to the same failure class, and the PR description explains why each part is needed. No unrelated change was identified from the summary. Cargo.lock is excluded by ignored_files, and this assessment does not depend on its contents.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Docstring Coverage",
+        "status": "passed",
+        "explanation": "Docstring coverage is 95.31% which is sufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff with cyclomatic complexity of at least 2. Documentation-only edits and deletions within surviving functions are included; unchanged diff context and fully deleted functions are excluded. Analyzed 64 functions across 21 files. (5 skipped: 5 unsupported.)",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The PR changes test infrastructure, not user-facing functionality. The Cargo dependency changes are dev-dependencies, and the runner modules belong to integration tests. The developer guide documents the test changes. No user-guide or migration update is required.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The new modules document their purpose and relationships. For example, `fixture_cargo/process.rs:1-23` explains process supervision and its relationship to `readers`, and `identifier_artefact_lease_tests.rs:1-20` explains the lease regression. The changed Python module also has a module docstring at `tests/workflow_contracts/boundary_packaging_test.py:1-32`.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The changes affect test infrastructure, not compile-time behaviour that requires trybuild. The new diagnostic tests assert head, tail and truncation behaviour (`process_runner_tail_tests.rs:15–99`). Add focused snapshots for the missing, untruncated and truncated diagnostic variants in `process_runner_diagnostics.rs:67–96`. Use synthetic stream data and exclude variable process metadata.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The changes do not introduce a domain architecture violation. The diff changes test harnesses, configuration and documentation, not production domain code. The process and Cargo dependencies remain under dev-dependencies (ortho_config/Cargo.toml:56-80; ortho_l10n/Cargo.toml:23-47).",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The check does not apply to production behaviour. The diff changes test fixtures, test configuration, documentation and development dependencies. Both `process-wrap` changes are under `dev-dependencies` (`ortho_config/Cargo.toml:56-78` and `ortho_l10n/Cargo.toml:23-43`).",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

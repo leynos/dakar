@@ -16,9 +16,14 @@ ignore = [
   '(?m)^  labeling_instructions:$',
   '(?m)^  labeling:$',
   '(?m)^    labeling_instructions:$',
+  # The published title of a cited article, quoted verbatim.
+  'LLM-based evaluation, critique, preference modeling, and feedback',
   # Inline code spans are masked; the shared dictionary does not mask them yet.
   '`[^`\n]+`',
 ]
 
 [files]
-exclude = []
+exclude = [
+  # Verbatim third-party CodeRabbit review data in American English.
+  "evals/coderabbit-rounds/*.json",
+]

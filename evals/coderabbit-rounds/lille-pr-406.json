@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/lille",
+  "pr": 406,
+  "url": "https://github.com/leynos/lille/pull/406",
+  "title": "Split main coverage: hosted measurement, Ubicloud baseline and cache warm-up",
+  "round": {
+    "number": 1,
+    "base": "dffc2638d19ec14d27fc3771a48ea901492f1552",
+    "head": "b8449931ecd9fe239c757793fa495394c363dcc3",
+    "coderabbitRecordedBase": "dffc2638d19ec14d27fc3771a48ea901492f1552",
+    "changedFiles": 12,
+    "shortstat": "12 files changed, 298 insertions(+), 56 deletions(-)",
+    "fileKinds": {
+      "config": 3,
+      "docs": 1,
+      "other": 1,
+      "rust": 7
+    },
+    "sizeTier": "medium",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-406-base",
+      "head": "refs/tags/dakar-eval/pr-406-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5815554325,
+      "url": "https://github.com/leynos/lille/pull/406#pullrequestreview-5815554325",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-07T23:27:01Z",
+      "commit": "b8449931ecd9fe239c757793fa495394c363dcc3"
+    },
+    "findings": [
+      {
+        "id": 4504149107,
+        "url": "https://github.com/leynos/lille/pull/406#discussion_r4504149107",
+        "reviewId": 5815554325,
+        "path": ".github/workflows/coverage-main.yml",
+        "startLine": 243,
+        "line": 245,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Low value",
+        "title": "Pin `actions/checkout` to a commit hash in `coverage-warmup`"
+      },
+      {
+        "id": 4504149112,
+        "url": "https://github.com/leynos/lille/pull/406#discussion_r4504149112",
+        "reviewId": 5815554325,
+        "path": "docs/developers-guide.md",
+        "startLine": 512,
+        "line": 515,
+        "severity": "minor",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Correct the `build-test` runner statement"
+      },
+      {
+        "id": 4504149126,
+        "url": "https://github.com/leynos/lille/pull/406#discussion_r4504149126",
+        "reviewId": 5815554325,
+        "path": "tests/contracts/coverage_split.rs",
+        "startLine": 61,
+        "line": 77,
+        "severity": "trivial",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Extend the warm-up test to cover `RUSTFLAGS` and `doctests`"
+      }
+    ],
+    "summaryComment": {
+      "id": 6714384697,
+      "url": "https://github.com/leynos/lille/pull/406#issuecomment-6714384697",
+      "roundStartedAt": "2026-11-07T23:20:29Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": "2026-11-08T01:06:33Z",
+      "revisionEditedAt": "2026-11-07T23:27:05Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The new coverage split lacks tests for critical behaviour. `tests/contracts/coverage_split.rs:38–58` checks artefact names but not the `needs: coverage-upload` dependency in `.github/workflows/coverage-main.yml:216–217`. Removing that dependency can start publication before the artefact exists or after a failed upload. The workflow model does not read `needs` (`tests/support/workflow_loader.rs:234–255`). The warm-up test also omits the `RUSTFLAGS` and `BUILD_PROFILE` equality needed for matching compiler-cache entries (`coverage_split.rs:64–76`).",
+        "explanationSource": "details",
+        "resolution": "Add tests that reject a missing or bypassed upload dependency and verify that warm-up remains independent. Compare the warm-up and pull-request lane compile settings, including `RUSTFLAGS` and `BUILD_PROFILE`, and test that mismatches fail."
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The new coverage handover and baseline persistence have no end-to-end test. The tests in `tests/contracts/coverage_split.rs:38-58` compare workflow inputs but do not run the actions or verify that a pull request restores the published baseline. The workflow change in `.github/workflows/coverage-main.yml:108-120,216-226` introduces that cross-job integration.",
+        "explanationSource": "details",
+        "resolution": "Add an end-to-end test that exercises the artefact handover, baseline publication and subsequent ratchet restore. Check that a failed coverage job does not advance the baseline."
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "The coverage split is documented, but other parts of the developer’s guide now contradict it. The cache table still assigns baseline saves to `generate-coverage` (docs/developers-guide.md:645), although the new publisher owns them (.github/workflows/coverage-main.yml:212–226). The guide also gives a 120-minute timeout for coverage-main jobs (line 1073), but `coverage-baseline` has 15 minutes. The guide omits the new `coverage_split` contract and still lists thirteen modules (lines 880–901).",
+        "explanationSource": "details",
+        "resolution": "Update the cache ownership and timeout sections to match the three jobs. Add `coverage_split` to the workflow contract list and update the module count. Update the resource-sampling description to distinguish the two sampled jobs from `coverage-warmup`."
+      },
+      {
+        "name": "Observability",
+        "status": "warning",
+        "explanation": "The new `coverage-warmup` job compiles on Ubicloud without resource-use metrics. The previous Ubicloud coverage job sampled peak memory and disk use; those samples now come from the hosted job instead. The contract also excludes `coverage-warmup` from resource sampling (`tests/contracts/compiler_cache.rs:208`). This leaves the new job's disk and memory consumption unmeasured (`.github/workflows/coverage-main.yml:232-299`).",
+        "explanationSource": "details",
+        "resolution": "Add bounded memory and disk-use metrics to `coverage-warmup`. Update the resource-sampling contract to cover the job."
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Split main coverage: hosted measurement, Ubicloud baseline and cache warm-up\" matches the main change. The PR splits the main coverage workflow into three jobs: hosted coverage measurement and artefact hand-off, a Ubicloud baseline job, and an independent Ubicloud cache warm-up job. The title does not reference a roadmap item or an issue number, and the requirements do not require one unless the PR description or execplan references it. The PR description references DF12-116, which is a tracking item rather than a numbered roadmap item, so no reference is required in the title.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose of the change. It explains that main coverage runs as three jobs in coverage-main.yml, names each job, runners, and cache settings, and gives the reasoning for the runner choices. It also lists the pin updates, the contract test changes, and the local gate results, all of which match the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Docstring Coverage",
+        "status": "passed",
+        "explanation": "Docstring coverage is 100.00% which is sufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff with cyclomatic complexity of at least 2. Documentation-only edits and deletions within surviving functions are included; unchanged diff context and fully deleted functions are excluded. Analyzed 3 functions across 7 files. (5 skipped: 5 unsupported.)",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The changes affect CI workflows, contract tests and contributor documentation. They do not change Lille's user-facing functionality. No user-guide or migration update is required.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The new module documents its purpose and its relationship to the coverage jobs in `tests/contracts/coverage_split.rs:1–7`. The other changed Rust modules retain module-level documentation.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The change configures a small, fixed set of coverage jobs. The new contract tests check the artefact hand-off and warm-up inputs (`tests/contracts/coverage_split.rs:35-77`), and the runner table covers all three coverage jobs (`tests/contracts/fork_fallback.rs:66-69`). The diff introduces no broad input invariant or proof assumption that requires property testing or an exhaustive proof.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The PR changes CI workflows and workflow contract tests, not Rust or TypeScript compile-time behaviour. The new contract tests use focused assertions for the coverage hand-off. No snapshot-test requirement is applicable to the changed output.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The change keeps coverage measurement, baseline publication, and cache warm-up in named workflow jobs with explicit inputs and dependencies (`.github/workflows/coverage-main.yml:102-122, 212-267`). The new runner-label query is pure (`tests/support/workflow_estate.rs:126-134`). The new contract tests check the workflow hand-off (`tests/contracts/coverage_split.rs:35-76`). No explicit architectural failure condition is established.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The change affects CI workflows, documentation and workflow contract tests. It does not change domain logic or its adapter boundaries.",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

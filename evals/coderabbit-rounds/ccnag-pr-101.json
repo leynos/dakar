@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/ccnag",
+  "pr": 101,
+  "url": "https://github.com/leynos/ccnag/pull/101",
+  "title": "Route the uv calls through the vendored uv_gate helper (DF12-90)",
+  "round": {
+    "number": 1,
+    "base": "ad4dd5346b896285c4dca9b81d05f4d00f7b4ff7",
+    "head": "8ac4f175a537ee766a6067dad021fa5f35710cfa",
+    "coderabbitRecordedBase": "ad4dd5346b896285c4dca9b81d05f4d00f7b4ff7",
+    "changedFiles": 3,
+    "shortstat": "3 files changed, 977 insertions(+), 10 deletions(-)",
+    "fileKinds": {
+      "other": 1,
+      "python": 2
+    },
+    "sizeTier": "small",
+    "toolchain": "python",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-101-base",
+      "head": "refs/tags/dakar-eval/pr-101-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6095711135,
+      "url": "https://github.com/leynos/ccnag/pull/101#pullrequestreview-6095711135",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-28T04:11:32Z",
+      "commit": "8ac4f175a537ee766a6067dad021fa5f35710cfa"
+    },
+    "findings": [
+      {
+        "id": 4725423555,
+        "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423555",
+        "reviewId": 6095711135,
+        "path": "scripts/uv_gate.py",
+        "startLine": 4,
+        "line": 6,
+        "severity": "minor",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Record a scoped exception for the canonical vendor file"
+      },
+      {
+        "id": 4725423561,
+        "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423561",
+        "reviewId": 6095711135,
+        "path": "scripts/uv_gate.py",
+        "startLine": null,
+        "line": 59,
+        "severity": "minor",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Document the gated developer workflow"
+      },
+      {
+        "id": 4725423567,
+        "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423567",
+        "reviewId": 6095711135,
+        "path": "scripts/uv_gate.py",
+        "startLine": null,
+        "line": 74,
+        "severity": "minor",
+        "category": "Data Integrity & Integration",
+        "effort": "Quick win",
+        "title": "Use the same uv cache in CI and in the gate"
+      },
+      {
+        "id": 4725423575,
+        "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423575",
+        "reviewId": 6095711135,
+        "path": "scripts/uv_gate.py",
+        "startLine": null,
+        "line": 314,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Remove equivalent spellings of `.lody` paths upstream"
+      },
+      {
+        "id": 4725423583,
+        "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423583",
+        "reviewId": 6095711135,
+        "path": "scripts/uv_gate.py",
+        "startLine": null,
+        "line": 599,
+        "severity": "minor",
+        "category": "Stability & Availability",
+        "effort": "Heavy lift",
+        "title": "Do not wait for background workers after uv exits"
+      },
+      {
+        "id": 4725423589,
+        "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423589",
+        "reviewId": 6095711135,
+        "path": "scripts/uv_gate.py",
+        "startLine": 752,
+        "line": 757,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject a pinned `--from` without an executable"
+      },
+      {
+        "id": 4725423601,
+        "url": "https://github.com/leynos/ccnag/pull/101#discussion_r4725423601",
+        "reviewId": 6095711135,
+        "path": "scripts/uv_gate.py",
+        "startLine": 825,
+        "line": 837,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Heavy lift",
+        "title": "Do not retry a tool run whose stderr matches a recoverable diagnostic after the tool has started"
+      }
+    ],
+    "summaryComment": {
+      "id": 7233412713,
+      "url": "https://github.com/leynos/ccnag/pull/101#issuecomment-7233412713",
+      "roundStartedAt": "2026-11-28T03:57:44Z",
+      "nextRoundStartedAt": "2026-11-28T04:16:52Z",
+      "supersededAt": "2026-11-28T04:13:03Z",
+      "revisionEditedAt": "2026-11-28T04:11:38Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The PR changes Makefile behaviour and weakens one existing guard, and the new behaviour has no test that would catch a regression. Evidence (base `refs/coderabbit/pre-merge-check/base` to head): - `scripts/uv_gate.py` adds 958 lines. No test in the repository references it. Because the file is a byte-for-byte vendored copy of a shared-actions helper, I do not fault the absence of unit tests for its internals under the third-party exemption. - The Makefile changes are repository-owned behaviour, and they are the part that needs guarding: 1. **`test-workflow-contracts` recipe (no test).** The recipe now runs `$(UV_GATE) tool --python 3.13 --from 'pytest==$(PYTEST_VERSION)' --with 'pyyaml==$(PYYAML_VERSION)' -- pytest ...` in place of `uv run --no-project --with 'pytest&gt;=8' --with 'pyyaml&gt;=6'`. The Python 3.13 pin, the exact version pins and the `PYTEST_VERSION` and `PYYAML_VERSION` variables are untested. Reverting the recipe to the old form passes every test in `tests/workflow_contracts`. 2. **Interrogate pin guard removed (vacuous rewrite).** The base test `test_the_tool_is_pinned_and_run_through_uv` asserted `INTERROGATE_VERSION == \"1.7.0\"` and `--from 'interrogate==$(INTERROGATE_VERSION)'`. The replacement, `test_the_tool_is_run_through_the_uv_gate`, only checks `startswith(\"$(UV_GATE) tool \")`. Removing the pin (for example `--from 'interrogate'`) still passes. The pin is no longer guarded by any test (`INTERROGATE_VERSION` and `interrogate==` appear in no test file). 3. **Routing not exercised.** The target tests in `_run_target` replace `INTERROGATE` with a stub. That bypasses `UV_GATE` entirely, so the new routing and argument shape never run in a test. - Positive evidence: `test_every_python_directory_is_a_target` is an existing test. It fails if `scripts` is dropped from `INTERROGATE_TARGETS`, so the coverage change is guarded. The prefix test would also fail if the routing reverted to `uv tool run`. The PR's stated verification (`make check-fmt`, `make lint`, `make test`, and the other make targets passing) runs the code, but it does not assert the changed wiring. Passing CI does not show that the pins or routing are checked. Under the custom check, the Makefile behavioural changes lack substantive tests, and one previously guarded behaviour now has a test that passes when the guard is removed.",
+        "explanationSource": "details",
+        "resolution": "Add or restore tests that fail for the plausible incorrect implementations: 1. Restore the pin assertions. Assert that `INTERROGATE_VERSION` is an exact pin and that `INTERROGATE` contains `--from 'interrogate==$(INTERROGATE_VERSION)'`. Keep the `startswith(\"$(UV_GATE) tool \")` check as well. 2. Add assertions for the `test-workflow-contracts` recipe. Assert that it uses `$(UV_GATE) tool`, `--python 3.13`, `--from 'pytest==$(PYTEST_VERSION)'`, `--with 'pyyaml==$(PYYAML_VERSION)'` and `-- pytest`. Assert that `PYTEST_VERSION` and `PYYAML_VERSION` are exact `==`-style pins. Do not assert the `uv run` form. 3. Exercise the routing with a stub that overrides `UV_GATE`, not `INTERROGATE`. For example, run `make -C ROOT interrogate UV_GATE=&lt;stub&gt;`. Assert the stub receives `tool`, the pinned `--from` spec, `--`, then `interrogate` and the configured flags and targets. Because `INTERROGATE` is recursively expanded, this verifies the real wiring. 4. Keep `test_every_python_directory_is_a_target` as it is. Do not add tests for the internals of the vendored `scripts/uv_gate.py`."
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "failed",
+        "explanation": "The PR adds `scripts/uv_gate.py` (+958 lines, new executable logic) but adds no test that exercises it. The changed-file inventory is `M Makefile`, `A scripts/uv_gate.py`, and `M tests/workflow_contracts/interrogate_gate_test.py`. No test file imports or runs `uv_gate`. A search of `tests/`, `scripts/` and `Makefile` finds only a Makefile comment, the helper's own docstrings and one test name that mentions the gate. The untested behaviour is substantive. It includes `classify` (which decides whether a failed `uv` call gets one online retry), `validate_request` (which refuses forbidden flags), `is_pinned` (which rejects unpinned tool specs), `clean_environment`, `copy_mode_required` and `prepare`/`run_gate`/`tool` error paths. The helper's docstrings say some of these take injected device probes for testing. The repository does not exercise those seams. The `make test` target runs only cargo tests. The only doctest-style examples sit inside the vendored file, and the repository has no Python test configuration that runs them. The one test change also reduces coverage. `test_the_tool_is_pinned_and_run_through_uv` asserted `INTERROGATE_VERSION == \"1.7.0\"` and the `--from 'interrogate==$(INTERROGATE_VERSION)'` form. It is replaced by `test_the_tool_is_run_through_the_uv_gate`, which checks only that `INTERROGATE` starts with `$(UV_GATE) tool `. The pin is no longer asserted in the repository. The `test-workflow-contracts` recipe also changes. It now uses `--python 3.13` and exact pins, but no test covers that change. The byte-for-byte vendoring rationale does not remove the requirement for local tests. The check requires unit tests for meaningful local behaviour, edge cases and error paths. It also expects end-to-end coverage where command-line behaviour changes, and this PR changes how every `uv` call in the Makefile runs. The author's local gate evidence (`make test`, `make lint`, and others) does not cover the new helper's behaviour. The check does not require a particular test framework or layout. It does require tests in this PR for the new helper's behaviour.",
+        "explanationSource": "details",
+        "resolution": "Add tests for the new behaviour before merge. 1. Add unit tests for `scripts/uv_gate.py` (for example `tests/scripts/uv_gate_test.py`). Cover `classify` for each failure class and for unclassified failures, `validate_request` for forbidden flags, `is_pinned` for accepted and rejected specs, `clean_environment`, and `copy_mode_required` through the injected device probe. Also cover the `prepare`, `run_gate` and `tool` refusal and retry paths, including `UV_GATE_ALLOW_ONLINE=0`. 2. Add a behavioural test that runs `python3 scripts/uv_gate.py` as a subprocess. Check the exit status for helper refusals (status 2) and the pass-through of `uv`'s status, using a stub `uv` on `PATH`. 3. Restore an assertion for the pinned `INTERROGATE_VERSION` and the `--from 'interrogate==$(INTERROGATE_VERSION)'` form in `tests/workflow_contracts/interrogate_gate_test.py`. 4. Add a contract test for the `test-workflow-contracts` recipe that checks `--python 3.13`, `PYTEST_VERSION` and `PYYAML_VERSION` are passed through the gate. 5. Run the new tests in CI, either through `make test` or a dedicated target. ~~~text Add pytest tests for scripts/uv_gate.py that cover classify, validate_request, is_pinned, clean_environment, copy_mode_required, and the prepare/run_gate/tool refusal and retry paths. Add a subprocess test that checks exit status 2 for refusals and pass-through of uv's status with a stub uv on PATH. Restore the INTERROGATE_VERSION pin assertion in tests/workflow_contracts/interrogate_gate_test.py. Add a contract test for the test-workflow-contracts recipe flags. Wire the new tests into make test or a dedicated target. ~~~"
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "warning",
+        "explanation": "The PR changes user-facing Makefile behaviour, and `docs/users-guide.md` does not document it. The check applies because `docs/users-guide.md` is the guide for users of the generated project and documents the public Makefile targets. Evidence from the reviewed range (`refs/coderabbit/pre-merge-check/base..head`): - `Makefile`: `INTERROGATE_TARGETS` changes from `tests` to `scripts tests`. `make lint` therefore now fails on undocumented definitions under `scripts/`. This is a behaviour change to a documented target. - `Makefile`: `interrogate` now runs through `$(UV_GATE) tool`. The helper runs offline first and makes at most one online attempt, controlled by `UV_GATE_ALLOW_ONLINE`. It also cleans the environment and uses the global uv cache. - `Makefile`: new overridable variables `UV_GATE`, `PYTEST_VERSION` and `PYYAML_VERSION`. `test-workflow-contracts` now runs with `--python 3.13` and pinned specs. - `scripts/uv_gate.py`: a new 958-line helper that refuses forbidden flags and reports refusals with status 2. `docs/users-guide.md` does not cover these changes: - Lines 80–81 say `make lint` requires \"a docstring on every Python definition under `tests`\". This sentence is now wrong. - Lines 115–117 describe `make lint` and its `uv` requirement. They do not mention the new `scripts/` scope or the helper's behaviour. - The \"Makefile Targets\" section (lines 108–139) does not mention `UV_GATE`, the version overrides, or the offline-first and single-online-attempt policy. - Lines 133–138 still describe `make spelling` with direct `uv tool run --python 3.14`. The PR keeps that call, so this text stays accurate. The `docs/developers-guide.md` also has stale text at lines 20 and 247, which still shows `uv tool run` and the old `uv run` command. That file is outside this check's scope, but it confirms that the documentation was not updated with the change. I did not find a migration document under `docs/` that signposts this change. The check requires one for new or breaking functionality, so the gap applies here too. The repository version was not checked, so I cannot say whether this change counts as breaking under the pre-1.0 or post-1.0 rule.",
+        "explanationSource": "details",
+        "resolution": "Update `docs/users-guide.md` in the same PR. Do the following: 1. Correct lines 80–81 so that `make lint` requires a docstring on every Python definition under `scripts` and `tests`. 2. In the \"Makefile Targets\" section, document that `make lint` and `make interrogate` now cover `scripts/`. 3. Document that uv tool calls run through `scripts/uv_gate.py`. State the offline-first policy, the single online attempt, and the `UV_GATE_ALLOW_ONLINE=0` opt-out. Note that `UV_GATE` can override the helper command. 4. Document the `PYTEST_VERSION` and `PYYAML_VERSION` overrides, and the Python 3.13 requirement for `make test-workflow-contracts`. 5. Add a migration note, or confirm that no migration note is needed, under the n+1 rule for this project's version. 6. Update `docs/developers-guide.md` at lines 20 and 247 so they match the new commands. ~~~text Edit docs/users-guide.md: fix the interrogate scope sentence (lines 80–81), add the scripts/ scope and the uv_gate helper behaviour to the Makefile Targets section, and document UV_GATE, PYTEST_VERSION and PYYAML_VERSION. Then update docs/developers-guide.md lines 20 and 247 to match. ~~~"
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "The PR changes build tooling, but `docs/developers-guide.md` does not document the change. It now contains stale statements that contradict the Makefile. Changed files (from the review range): `Makefile` (M), `scripts/uv_gate.py` (A), and `tests/workflow_contracts/interrogate_gate_test.py` (M). No Markdown file changes. Evidence of stale or missing documentation: - Developers' guide, around line 20: \"The `interrogate` target runs interrogate 1.7.0 through `uv tool run`\". The Makefile now runs `$(UV_GATE) tool --from 'interrogate==$(INTERROGATE_VERSION)' -- interrogate`. - Developers' guide, around line 22: the `interrogate` target \"requires a docstring on every definition under `tests`\". The Makefile now sets `INTERROGATE_TARGETS ?= scripts tests`, so `scripts/` is also checked. - Developers' guide, around line 247: `make test-workflow-contracts` runs `uv run --no-project --with 'pytest&gt;=8' --with 'pyyaml&gt;=6' pytest ...`. The Makefile now runs `$(UV_GATE) tool --python 3.13 --from 'pytest==$(PYTEST_VERSION)' --with 'pyyaml==$(PYYAML_VERSION)' -- pytest tests/workflow_contracts -q`. The guide also says the target \"needs only `uv` on `PATH`\", which is no longer accurate. - No mention of `UV_GATE`, `scripts/uv_gate.py`, the helper's offline-first and single-online-attempt behaviour, `PYTEST_VERSION`, `PYYAML_VERSION`, or the Python 3.13 pin in `docs/developers-guide.md`. A search of all Markdown files found no `uv_gate` or `UV_GATE` references. - The helper introduces a new build requirement: `python3` runs `scripts/uv_gate.py`, and the helper also reads `UV_GATE_ALLOW_ONLINE`. None of this appears in the guide. The Makefile comments document the helper, but the check names `docs/developers-guide.md` as the required location. Comments do not meet that requirement. The check also asks for decisions to be recorded in a design document or ADR. The vendoring and routing decision is not recorded in `docs/adrs/` or elsewhere. The developers' guide gap is the decisive failure. No execplan or roadmap item is in the diff, so those parts of the check do not apply.",
+        "explanationSource": "details",
+        "resolution": "~~~ Update docs/developers-guide.md in the same PR: 1. In the `interrogate` paragraph (around line 20), replace \"runs interrogate 1.7.0 through `uv tool run`\" with the `$(UV_GATE) tool` route. Name `UV_GATE` and `scripts/uv_gate.py`. State that `INTERROGATE_TARGETS` now covers `scripts` and `tests`. 2. In the workflow-contracts section (around lines 17-25), replace the `uv run --no-project ...` example with the `$(UV_GATE) tool --python 3.13 ...` command. Document `PYTEST_VERSION` and `PYYAML_VERSION`. Correct the statement that the target \"needs only `uv` on `PATH`\", and state that `python3` is also required. 3. Add a short section on the uv_gate helper. Cover: it is vendored byte for byte from shared-actions; it must be updated by copying the canonical file, not by editing it; it runs offline first and allows at most one online attempt; and the spelling builder keeps its direct release-tag call. 4. Record the decision to vendor the helper and route uv calls through it in `docs/adrs/` (new ADR, or a design-document entry if the scope is smaller). Keep the existing ADR-0001 unchanged. ~~~"
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title names the change: routing uv calls through the vendored uv_gate helper, with the DF12-90 reference. The changeset adds scripts/uv_gate.py and routes Makefile uv tool calls through $(UV_GATE) tool, so the title matches the main change. The title does not follow the roadmap or issue reference rules, but none appear to apply here: the PR references DF12-90, not a roadmap item number or GitHub issue number.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states the purpose: vendoring scripts/uv_gate.py at version 0.2.3 with a SHA-256 digest, routing the Makefile's interrogate, CV-005 and pytest uv calls through $(UV_GATE) tool, and keeping the spelling builder's direct call. It also gives coverage evidence and local gate results, which relate to the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Module-level documentation check: PASS. The pull request adds one Python module and changes one Python test module. Both carry module docstrings, confirmed by parsing the head revision with `ast.get_docstring`: - `scripts/uv_gate.py` (new, added in this PR): the docstring explains the purpose (running `uv` with a cleaned environment, the global cache and offline gates). It describes the helper's procedures for `prepare`, `run` and `tool`, and their online-retry limits. It states the module's relationships: the file is vendored byte for byte as `scripts/uv_gate.py`, it implements the procedure in `uv-robust-execution.md`, and it has a stdlib-only, Python 3.9+ constraint. - `tests/workflow_contracts/interrogate_gate_test.py` (modified): the docstring states that it contract-tests the Python docstring-coverage gate in the Makefile. It explains the `interrogate` threshold and the `MISSED` guard. The `Makefile` is not a Python module, so the check does not apply to it. Repository-wide, most `.py` files at the head revision have docstrings. Two unchanged files (`tests/workflow_contracts/codescene_environment_rules.py` and `tests/workflow_contracts/codescene_publisher_test.py`) did not parse in my script. They are outside this PR's diff, so they do not establish a failure for this change.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check is advisory. It recommends property-based tests when a change introduces an invariant over a range of inputs. It defines no explicit FAIL condition, so the verdict rests on whether such an invariant was added without a recommendation. Evidence from the reviewed range (refs/coderabbit/pre-merge-check/base to head): - Changed files: `Makefile` (M), `scripts/uv_gate.py` (A), and `tests/workflow_contracts/interrogate_gate_test.py` (M). - `scripts/uv_gate.py` is a new 958-line stdlib-only helper. It contains functions with input-range logic, including `classify` (line 264), `clean_environment` (290), `needs_copy_mode` (332), `tool_spec` (732), `is_pinned` (763) and `validate_request` (903). `is_pinned` and `validate_request` gate which uv tool specs run, so they carry real invariants. - No property-based test (Hypothesis, proptest, fast-check, CrossHair) or bounded proof is added for these functions. No such test appears anywhere in `scripts` or `tests`. - The test diff only changes one contract assertion. It checks that `INTERROGATE` starts with `$(UV_GATE) tool `. The test change does not cover the helper's behaviour. Mitigating context: - The PR states that `scripts/uv_gate.py` is a byte-for-byte vendored copy of uv_gate 0.2.3, with a stated SHA-256. The PR also says the copy must stay canonical. Upstream helper tests are therefore the natural home for property tests, not this repository. - The change is small on the repository side. It routes Makefile recipes through the helper. Non-blocking recommendation: Add property tests for `is_pinned`, `classify` and `validate_request` to the upstream uv_gate source (shared-actions), so the vendored copy inherits them. Keep the local copy unchanged. Tests for `is_pinned` and `validate_request` can state the invariant that only exact versions and full 40-character commit pins are accepted. This PR does not fail the check.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request, so it passes. The diff contains three changed files: `Makefile` (modified), `scripts/uv_gate.py` (added, Python), and `tests/workflow_contracts/interrogate_gate_test.py` (modified, Python). No Rust or TypeScript source changed. The check's explicit requirement covers compile-time behaviour in Rust or TypeScript, which requires a `trybuild` or equivalent test. No such behaviour is introduced here. The snapshot guidance is phrased as a recommendation (\"should be recommended where appropriate\"), not a failure condition. The contract test change replaces a pinned-version check with a prefix assertion (`INTERROGATE` starts with `$(UV_GATE) tool `). This is a small, targeted assertion on a Makefile string, not a snapshot-worthy output. The new `uv_gate.py` emits short status text, but the PR adds no snapshot-style tests for it, and the check does not make their absence a failure. No explicit failure condition of the custom check matches the changed code.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "Unit Architecture: PASS, with advisory notes. Scope of the change: the PR adds a vendored, 958-line stdlib-only helper, `scripts/uv_gate.py` (uv_gate 0.2.3). It also edits `Makefile` (routes `interrogate`, the workflow-contract pytest run and the uv calls through `$(UV_GATE) tool`) and one test (`tests/workflow_contracts/interrogate_gate_test.py`, which now checks the `$(UV_GATE) tool ` prefix). The Makefile and test changes add no new architectural units. Evidence that the helper keeps responsibilities visible: - Pure or near-pure query helpers: `classify`, `validate_request` (documented as not touching the environment or filesystem), `clean_environment` (returns a new dict), `is_pinned`, `tool_spec`, `describe_spec`. - Injectable dependencies where tests need them: `build_context(environ, repo, home, device)`, `needs_copy_mode` and `copy_mode_required` (the `device` callable), `main(argv, environ)`. - Fallibility is explicit. Operations that can fail (`device_of`, `probe_link_paths`, `_query_cache_dir`, `_locate_uv`, `_ensure_cache`, `_run_streaming`) raise `GateError`, and their docstrings state it. `_dispatch` handles the error at the command boundary and returns status 2. - Side effects appear in the names and docstrings of the command paths: `prepare`, `run_gate`, `tool`, `Context.install_git_shim`, `Context.close`. Advisory items (not failure conditions as written): - `_query_cache_dir` and `_run_streaming` call `subprocess.Popen` directly, with no injectable runner. `_dispatch` reads `os.environ` and `Path.cwd()` by default. `say` and `_discard_stderr` write to, and redirect, the process file descriptor 2. These dependencies are less injectable than the rest of the module. - `build_context` creates the cache directory, spawns `uv cache dir` and creates a temporary Git shim directory. Its docstring covers the cache creation and the failure modes, but it does not describe the shim directory. - `main` also emits the `metric uv-gate.*` line, so observability sits in the entry point. - The module covers several concerns: environment policy, uv location, filesystem link mode, Git shim, process execution, failure classification, retry policy, CLI parsing and metrics. The module docstring justifies co-location because the file must stay a single byte-for-byte vendored artefact. The internal seams are still clear. - The repository has no local tests for `scripts/uv_gate.py`. The doctests in `classify` and `is_pinned` are not wired into a repository target. The upstream test suite could not be inspected in this run. Remedy for the advisory items: the file must stay byte-for-byte canonical, as the PR states. Any refactor for injectable process execution or environment access must go to shared-actions (issue `#715` or a new issue), followed by a fresh vendored copy with an updated digest. Do not edit `scripts/uv_gate.py` locally in this PR.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to this pull request. The check governs domain logic in application code and requires that it stay separate from adapter, transport, persistence, framework and infrastructure concerns. The pull request changes three files (`git diff --name-status` against the review base): - `Makefile` (M): adds `UV_GATE`, `PYTEST_VERSION` and `PYYAML_VERSION` variables and routes `interrogate` and `test-workflow-contracts` through `$(UV_GATE) tool`. It also adds `scripts/` to `INTERROGATE_TARGETS`. - `scripts/uv_gate.py` (A): a stdlib-only build-tooling helper that wraps `uv`. It handles environment cleaning, cache selection and subprocess calls. It is a vendored CLI script, not domain code. - `tests/workflow_contracts/interrogate_gate_test.py` (M): updates an assertion about the `INTERROGATE` command prefix. No file under `src/` changes. The repository's application code is `src/lib.rs` and `src/main.rs`, and neither file is in the diff. The change set contains no business entity, invariant, policy, command, query or domain error. The filesystem, environment and subprocess handling in `uv_gate.py` sits in build tooling, which the check does not cover. No domain-model leakage is introduced. Because the check cannot be violated by build tooling and test changes, the verdict is PASS.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "**Observability: PASS.** The PR changes operational behaviour. It routes the Makefile's uv calls (`interrogate`, `test-workflow-contracts`) through the new `scripts/uv_gate.py` wrapper, which adds offline-first execution, a single conditional online retry, and refusal of unpinned tools. The helper has adequate diagnostics for a CLI build tool: - **Decision points are logged.** `prepare` and `tool` log the failure class and whether one online attempt runs (`scripts/uv_gate.py`, around lines 690–701 and 830–840). They also log when `UV_GATE_ALLOW_ONLINE=0` disables the retry. - **Failure boundaries are logged with an error category.** `_report` (line 623–625) emits `uv-gate: &lt;class&gt;: &lt;where&gt; failed with status &lt;n&gt;. &lt;advice&gt;`. The class comes from a fixed `Kind` enum, so it is a stable, bounded field. - **Refusals are logged.** `_dispatch` (lines 949–951) reports `GateError` messages and returns status 2. - **Outcome is recorded per invocation.** `main` (line 898–899) emits `metric uv-gate.&lt;subcommand&gt;=&lt;ok|failed|refused&gt;`. Cardinality is bounded to three subcommands times three outcomes. - **Sensitive values are kept out of logs.** `describe_spec` (lines 611–620) prints only the package name or a fixed `a git+ URL` label, so URL userinfo and tokens do not reach logs. `clean_environment` removes inherited tokens and Git configuration. Gaps that do not fail this check: - No elapsed-time field is logged. A CLI run that is slow to fail is still diagnosable from uv's own output and the classified line. - The `metric uv-gate.…` line is a log line, not a metrics-system emission. This suits a per-invocation CI tool, and the change does not add a service, alert, or dashboard that needs one. - Tracing is not added. The subprocess boundary is local and short-lived, and the check does not require spans for a build helper. - uv's stderr is forwarded verbatim. Any secret redaction there depends on uv itself, which is pre-existing behaviour and not changed by this PR. No explicit failure condition of the Observability check is met by the changed code.",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

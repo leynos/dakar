@@ -1,0 +1,400 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/velocetty",
+  "pr": 252,
+  "url": "https://github.com/leynos/velocetty/pull/252",
+  "title": "Implement the frontend command dispatcher (4.1.1)",
+  "round": {
+    "number": 1,
+    "base": "6078e4ee51f527d248c45bc967cf65b694d71e71",
+    "head": "eba7c7e826fb0131d9d96e5a056443764e5c3d93",
+    "coderabbitRecordedBase": "6078e4ee51f527d248c45bc967cf65b694d71e71",
+    "changedFiles": 61,
+    "shortstat": "61 files changed, 8284 insertions(+), 690 deletions(-)",
+    "fileKinds": {
+      "config": 2,
+      "docs": 8,
+      "javascript": 1,
+      "other": 3,
+      "typescript": 47
+    },
+    "sizeTier": "large",
+    "toolchain": "typescript",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-252-base",
+      "head": "refs/tags/dakar-eval/pr-252-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6065601220,
+      "url": "https://github.com/leynos/velocetty/pull/252#pullrequestreview-6065601220",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-25T22:02:32Z",
+      "commit": "eba7c7e826fb0131d9d96e5a056443764e5c3d93"
+    },
+    "findings": [
+      {
+        "id": 4701392418,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392418",
+        "reviewId": 6065601220,
+        "path": "docs/adrs/adr-0009-frontend-command-dispatcher-contract.md",
+        "startLine": null,
+        "line": 137,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Replace `make proofs` with `make prove` in the ADR"
+      },
+      {
+        "id": 4701392446,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392446",
+        "reviewId": 6065601220,
+        "path": "docs/execplans/4-1-1-implement-frontend-command-dispatcher.md",
+        "startLine": 846,
+        "line": 849,
+        "severity": "minor",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Replace the obsolete production-validation axiom"
+      },
+      {
+        "id": 4701392457,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392457",
+        "reviewId": 6065601220,
+        "path": "docs/execplans/4-1-1-implement-frontend-command-dispatcher.md",
+        "startLine": 1247,
+        "line": 1248,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Use the archive selected in D-18"
+      },
+      {
+        "id": 4701392474,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392474",
+        "reviewId": 6065601220,
+        "path": "docs/execplans/4-1-1-implement-frontend-command-dispatcher.md",
+        "startLine": null,
+        "line": 1254,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Replace `make proofs` with the existing `make prove` target"
+      },
+      {
+        "id": 4701392498,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392498",
+        "reviewId": 6065601220,
+        "path": "lib/command-dispatch/adapters/renderer-executor.ts",
+        "startLine": 59,
+        "line": 62,
+        "severity": "major",
+        "category": "Data Integrity & Integration",
+        "effort": "Heavy lift",
+        "title": "Revalidate the route before emitting a host command"
+      },
+      {
+        "id": 4701392513,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392513",
+        "reviewId": 6065601220,
+        "path": "lib/command-dispatch/dispatcher.ts",
+        "startLine": null,
+        "line": 282,
+        "severity": "minor",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Convert synchronous throws from `executor.start` and `gate.admit` into a settled failure"
+      },
+      {
+        "id": 4701392524,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392524",
+        "reviewId": 6065601220,
+        "path": "lib/command-dispatch/inbound/plugin-api.ts",
+        "startLine": null,
+        "line": 41,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject cyclic arrays without rejecting the facade promise"
+      },
+      {
+        "id": 4701392531,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392531",
+        "reviewId": 6065601220,
+        "path": "lib/command-dispatch/inbound/plugin-api.ts",
+        "startLine": null,
+        "line": 103,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Pass the validated arguments to the handler as a private snapshot"
+      },
+      {
+        "id": 4701392541,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392541",
+        "reviewId": 6065601220,
+        "path": "lib/command-schema-validator.ts",
+        "startLine": 94,
+        "line": 95,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject malformed keyword values before caching a usable schema"
+      },
+      {
+        "id": 4701392552,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392552",
+        "reviewId": 6065601220,
+        "path": "lib/command-schema-validator.ts",
+        "startLine": null,
+        "line": 107,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject unsupported property schemas instead of replacing them with `{}`"
+      },
+      {
+        "id": 4701392567,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392567",
+        "reviewId": 6065601220,
+        "path": "lib/command-schema-validator.ts",
+        "startLine": null,
+        "line": 184,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Use structural JSON equality for `const` and `enum`"
+      },
+      {
+        "id": 4701392582,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392582",
+        "reviewId": 6065601220,
+        "path": "lib/command-schema-validator.ts",
+        "startLine": null,
+        "line": 198,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Count Unicode code points for both string limits"
+      },
+      {
+        "id": 4701392592,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392592",
+        "reviewId": 6065601220,
+        "path": "lib/command-schema-validator.ts",
+        "startLine": null,
+        "line": 259,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject unsupported `additionalProperties` subschemas"
+      },
+      {
+        "id": 4701392599,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392599",
+        "reviewId": 6065601220,
+        "path": "lib/command-schema-validator.ts",
+        "startLine": null,
+        "line": 261,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Use own-property checks for schema membership"
+      },
+      {
+        "id": 4701392609,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392609",
+        "reviewId": 6065601220,
+        "path": "lib/commands/search-close.ts",
+        "startLine": null,
+        "line": 120,
+        "severity": "major",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Pass the requested session UID to `closeSearch`"
+      },
+      {
+        "id": 4701392621,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392621",
+        "reviewId": 6065601220,
+        "path": "PLUGINS.md",
+        "startLine": 223,
+        "line": 226,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Make the cancellation example able to abort"
+      },
+      {
+        "id": 4701392628,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392628",
+        "reviewId": 6065601220,
+        "path": "test/e2e-deep/command-dispatch.e2e.ts",
+        "startLine": 176,
+        "line": 179,
+        "severity": "minor",
+        "category": "Stability & Availability",
+        "effort": "Quick win",
+        "title": "Guarantee cleanup when diagnostic capture fails"
+      },
+      {
+        "id": 4701392635,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392635",
+        "reviewId": 6065601220,
+        "path": "test/unit/command-dispatch/cancellation.property.test.ts",
+        "startLine": 134,
+        "line": 144,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Exercise competing handler completion and abort orders"
+      },
+      {
+        "id": 4701392644,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392644",
+        "reviewId": 6065601220,
+        "path": "test/unit/command-dispatch/keybinding-reload.property.test.ts",
+        "startLine": 168,
+        "line": 171,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Connect the mutation check to the property oracle"
+      },
+      {
+        "id": 4701392654,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392654",
+        "reviewId": 6065601220,
+        "path": "test/unit/command-dispatch/search-close-button.test.tsx",
+        "startLine": 78,
+        "line": 79,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Heavy lift",
+        "title": "Test the production search-close control"
+      },
+      {
+        "id": 4701392666,
+        "url": "https://github.com/leynos/velocetty/pull/252#discussion_r4701392666",
+        "reviewId": 6065601220,
+        "path": "test/unit/command-dispatch/validation.property.test.ts",
+        "startLine": 230,
+        "line": 233,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Quick win",
+        "title": "Run the mutant through the main acceptance property"
+      }
+    ],
+    "summaryComment": {
+      "id": 6504267174,
+      "url": "https://github.com/leynos/velocetty/pull/252#issuecomment-6504267174",
+      "roundStartedAt": "2026-11-25T21:50:17Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": "2026-11-25T22:04:39Z",
+      "revisionEditedAt": "2026-11-25T22:02:42Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Description check",
+        "status": "warning",
+        "explanation": "The description covers the summary, review walkthrough, validation, notes and references, and it links the ExecPlan and roadmap task 4.1.1. It is detailed and mostly complete for a documentation-only plan. However, the description describes a documentation-only change with no implementation code, while the raw summary and objectives show the branch now includes the dispatcher implementation, proof tooling, a CI workflow and E2E tests. The validation section reports only Markdown gates, so it does not cover the implementation changes. The description is therefore out of date with the actual change set.",
+        "explanationSource": "details",
+        "resolution": "Update the description to match the current change set. State that the branch now implements the dispatcher, not only the ExecPlan. Replace the documentation-only validation section with the results of the implementation gates, including unit, property, proof and E2E checks. Report the outstanding E2E status, including the failing fast-lane assertion on macOS and Windows, the deep-lane scenario that did not run, and whether the post-CSP-fix checks were rerun. Remove the statement that implementation must not begin until approval, or confirm approval."
+      },
+      {
+        "name": "Title check",
+        "status": "inconclusive",
+        "explanation": "The title begins with the \"Plan: \" prefix, which the requirements call for when an ExecPlan is not yet accepted. The title names the roadmap task (4.1.1) and the frontend command dispatcher, which is the main change. However, the title does not use the required roadmap form \"(4.1.1.)\" exactly as the requirement describes; it is written as \"(4.1.1)\", which still references the roadmap item by number. The objectives state the plan was later approved and implemented, so the \"Plan: \" prefix is now stale, and the title describes only the planning stage although the branch now contains the implementation. The title is therefore related to the change but does not reflect the current implementation scope.",
+        "explanationSource": "details",
+        "resolution": "Confirm whether the PR should remain a planning-only change. If the PR now contains the implementation, retitle it to describe the implementation, for example \"Implement the frontend command dispatcher (4.1.1)\", and keep the roadmap reference. If the ExecPlan is still unapproved and the PR is documentation-only, keep the \"Plan: \" prefix and confirm the description matches that scope."
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "inconclusive",
+        "explanation": "Pull request inputs changed after this check was assessed; its verdict is no longer current.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

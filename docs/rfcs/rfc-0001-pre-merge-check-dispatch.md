@@ -389,73 +389,91 @@ which removes it from model dispatch.
 
 ### Corpus
 
-The target is 24 fixtures, in a grid of four toolchains (Rust, Python,
-TypeScript, and docs-only) and three diff-size tiers, with two fixtures in each
-cell.
+The corpus is the set of CodeRabbit review rounds in
+[`evals/coderabbit-rounds/`](../../evals/coderabbit-rounds/README.md): 58 first
+CodeRabbit reviews of merged pull requests from 43 public `leynos/*`
+repositories. Each round is pinned by merge base and head commit, both tagged
+on the remote as `refs/tags/dakar-eval/pr-<n>-base` and `-head`, and listed in
+`scripts/live-corpus.json` under a `cr-round-<tier>` tier, so the live harness
+can replay it. `scripts/coderabbit-rounds-cli.mjs` recorded the rounds and can
+add more.
 
-| Diff tier | Changed files | Arms run        | Fixtures |
-| --------- | ------------- | --------------- | -------- |
-| Small     | 1 to 3        | A, B, C, C+D, D | 8        |
-| Medium    | 4 to 20       | A, C, C+D, D    | 8        |
-| Large     | More than 20  | A, C, C+D, D    | 8        |
+| Diff tier         | Changed files | Arms run        | Rounds |
+| ----------------- | ------------- | --------------- | ------ |
+| `cr-round-tiny`   | 1             | A, B, C, C+D, D | 8      |
+| `cr-round-small`  | 2 to 5        | A, B, C, C+D, D | 13     |
+| `cr-round-medium` | 6 to 20       | A, C, C+D, D    | 19     |
+| `cr-round-large`  | More than 20  | A, C, C+D, D    | 18     |
 
 _Table 3: Corpus tiers and the arms each runs._
 
-- Reuse the nine existing `skill-*` fixtures in `scripts/live-corpus.json`
-  (five clean and four pre-review-fix findings fixtures) where they fit the
-  grid. Verify each fixture's toolchain and tier before assigning it to a cell.
-- Pin each fixture by merge base and head commit, and tag both on the remote as
-  `refs/tags/dakar-eval/pr-<n>-base` and `-head`, as
-  `docs/review-skill-design.md` section 2 does.
-- At least half the fixtures pin pre-review-fix commits, where CodeRabbit posted
-  findings. The remainder test precision on clean heads.
-- At least six fixtures come from repositories whose own policy defines custom
-  pre-merge checks, so that CodeRabbit's check statuses have a reference.
-- Exclude draft pull requests with no CodeRabbit review, as section 4.4 does
-  for `repovec-appliance#78`, and exclude diffs dominated by generated or
-  vendored files.
-- Record each fixture's selection in `scripts/live-corpus.json` under new tier
-  labels, for example `premerge-<toolchain>-<tier>`.
+- By most-changed file kind, the rounds are 18 Rust, 16 Python, 6 TypeScript, 2
+  JavaScript, 13 documentation and 3 configuration rounds. Results are reported
+  by toolchain as well as by tier, but the cells are uneven, so a per-toolchain
+  result is indicative only.
+- 47 rounds carry 173 inline findings between them. The 11 rounds without
+  findings test precision.
+- Every round records CodeRabbit's pre-merge check results, recovered from the
+  edit history of its summary comment. Fifty-five rounds carry both the 4
+  built-in checks and the 10 df12 organization checks. `netsuke-pr-1274`
+  carries only the 10 df12 checks, and the two `leynos/concordat` rounds
+  (`concordat-pr-433` and `concordat-pr-440`) carry only the 4 built-in checks.
+  Of the 15 checks in `examples/df12-code-review.yaml`, 10 appear in the
+  records with a CodeRabbit status. Five appear in no record: Security and
+  Privacy; Performance and Resource Use; Concurrency and State; Architectural
+  Complexity and Maintainability; and Rust Compiler Lint Integrity. Dakar's
+  verdicts on those five have no CodeRabbit status to agree with, and the
+  adjudication protocol has no item for them, because its pre-merge items come
+  from the records. Record names differ from policy names in case (for example,
+  `User-Facing Documentation` for `User-facing documentation`), so matching
+  must ignore case.
+- Each round is CodeRabbit's first review, which covers the whole change. This
+  removes the incremental-round confound recorded in section 4.4 of the review
+  skill design.
+- The nine `skill-*` fixtures in `scripts/live-corpus.json` stay as directional
+  context. They are not part of the benchmark.
 
-Why 24: twelve cells of two fixtures mean one unusual pull request cannot
-decide a cell. Three repeats of 24 fixtures keep the spend within the estimate
-below. At this size the benchmark can show large differences only. Recall
-differences of a few percentage points are not resolvable, and the decision
-criteria respect that.
+Why 58: the tiers hold 8 to 19 rounds each, so one unusual pull request cannot
+decide a tier. At this size the benchmark can still show large differences
+only. Recall differences of a few percentage points are not resolvable, and the
+decision criteria respect that.
 
 ### Reference
 
-- For each fixture, record every CodeRabbit review on the pinned head, or the
-  first review submitted after it, as section 4.4 does. Record the review URL,
-  `commit_id`, submission time relative to the pinned head, and round number.
-- Use CodeRabbit's inline findings as the recall reference, and its pre-merge
-  check statuses (pass, warning, or error per check) as the per-check
-  reference. The `docs/execplans/2-3-1-specify-nested-agents-md-files.md`
-  execplan records such a status table.
-- Two adjudicators classify each CodeRabbit inline finding, and each accepted
-  Dakar finding in every arm, as real or not, blind to the tool and the arm.
-  Dakar findings that CodeRabbit did not report are included, because precision
-  counts them. A third adjudicator resolves disagreements, and agreement is
-  recorded. A finding is real if a maintainer would accept it as a valid
-  concern on the pinned commit.
+- CodeRabbit's inline findings in each round are the recall reference, and its
+  pre-merge check statuses (passed, warning, failed, or inconclusive) are the
+  per-check reference. Both are already recorded, with the review URL, commit,
+  and submission time.
+- Adjudication follows the corpus's
+  [adjudication protocol](../../evals/coderabbit-rounds/adjudication-protocol.md):
+  a single judge or a heterogeneous panel, blind to the tool and the arm,
+  calibrated against a human-labelled gold subset, with agreement recorded. It
+  classifies each CodeRabbit inline finding and each accepted Dakar finding in
+  every arm, including Dakar findings that CodeRabbit did not report, because
+  precision counts them. A finding is real if a maintainer would accept it as a
+  valid concern on the pinned commit; partially valid findings count towards
+  recall. Each round is judged against the current review configuration. The
+  outcome is written to each round record's `adjudication` field.
 - Attribute an inline finding to a check only where the CodeRabbit check
   status named it, or where a check's text clearly covers the finding. Record
   such attributions as adjudicator judgements.
-- Confounds, as section 4.4 records them: CodeRabbit reviewed several rounds,
-  used repository scripts and configuration that Dakar does not see, and
-  produced no review on some drafts. CodeRabbit may also hold repository
-  learnings that are not visible here. Recall is reported as recall against
-  CodeRabbit, not against ground truth.
+- Confounds: CodeRabbit used repository scripts and configuration that Dakar
+  does not see, and may hold repository learnings that are not visible here.
+  Some check results are `inconclusive`, which is CodeRabbit's own outcome.
+  Recall is reported as recall against CodeRabbit, not against ground truth.
 - The primary condition holds the df12 policy fixed for every Dakar arm, which
-  isolates dispatch. CodeRabbit used each repository's own policy. A secondary
-  condition runs arm `relevant` with each repository's own policy, where one
-  exists, against CodeRabbit's check statuses.
+  isolates dispatch. CodeRabbit ran the df12 organization checks on 56 of the
+  58 rounds, so its statuses are a like-for-like reference for the 10 policy
+  checks it reports, in those rounds. The other five policy checks have no
+  reference (see Corpus). A secondary condition runs arm `relevant` with each
+  repository's own policy, where one exists and differs from the df12 policy,
+  against CodeRabbit's check statuses.
 
 ### Arms and fixed inputs
 
 - Arm `inline`: the baseline, which is the route after PR #39.
-- Arm `per-check`: small-tier fixtures only, as the upper bound. Fifteen calls
-  per review.
+- Arm `per-check`: tiny- and small-tier rounds only, as the upper bound.
+  Fifteen calls per review.
 - Arm `relevant`: the deterministic filter alone. A triage model is a second
   sub-arm, run only if the filter drops too few checks to change cost.
 - Arm `grouped`: four groups from Table 1.
@@ -495,31 +513,37 @@ both figures.
 
 ### Metrics
 
-- **Recall:** adjudicated-real CodeRabbit inline findings matched by an accepted
-  Dakar finding. A match needs the same file, an anchor within five lines, and
-  an adjudicated judgement that both findings describe the same defect; two
-  unrelated defects near each other do not match. The five-line window is a
-  proposed starting point.
-- **Precision:** adjudicated-real accepted Dakar findings, divided by all
-  accepted Dakar findings, including those CodeRabbit did not report.
+- **Strict recall:** adjudicated-real CodeRabbit inline findings matched by an
+  accepted Dakar finding. A match needs the same file, an anchor within five
+  lines, and an adjudicated `same_issue` label: both findings describe the same
+  defect. Two unrelated defects near each other do not match. The five-line
+  window is a proposed starting point. The protocol's semantic and lenient
+  recall (adjudication protocol, §7.2) are reported under those names.
+- **Precision:** accepted Dakar findings adjudicated `valid` or
+  `partially_valid`, divided by accepted Dakar findings with a non-abstained
+  label, including those CodeRabbit did not report. Abstentions are reported
+  beside it (adjudication protocol, §7.2).
 - **Per-check coverage:** relevant checks with a verdict or citation, divided by
   relevant checks. Relevance is adjudicated blind to the arm.
-- **Per-check agreement:** Dakar verdicts that match CodeRabbit's status for the
-  same check, where CodeRabbit reports a conclusive status for it. CodeRabbit
-  colours a failed check by its `mode` (`warning` or `error`), so agreement
-  compares outcomes, not severity: Dakar `fail` agrees with CodeRabbit
+- **Per-check status agreement:** Dakar verdicts that match CodeRabbit's status
+  for the same check, where CodeRabbit reports a conclusive status for it.
+  CodeRabbit colours a failed check by its `mode` (`warning` or `error`), so
+  agreement compares outcomes, not severity: Dakar `fail` agrees with CodeRabbit
   `warning` or `error`, and Dakar `pass` agrees with CodeRabbit `pass`.
   CodeRabbit reports a check that does not apply as `pass`, so Dakar
   `not_applicable` agrees with `pass` and is also counted separately. Every
   other pair disagrees. A check with `mode: off` is not dispatched, and an
-  inconclusive or missing CodeRabbit status is excluded and counted.
+  inconclusive or missing CodeRabbit status is excluded and counted. Per-check
+  reference agreement, against the adjudicated `referenceVerdict`, is reported
+  beside this metric. It also covers the stale inconclusive results that the
+  protocol scores for Dakar (adjudication protocol, §7.2).
 - **Duplicate rate** before and after deduplication, and **wrongly merged
   findings**, meaning merged pairs that adjudicate as distinct.
 - **Cost:** reported USD per review, from `reportedUsd` in the harness summary
   (see `docs/review-skill-design.md` section 4.5), and USD per accepted real
   finding. Cost is also split by stage and check group, as ADR 0002 requires.
 - **Wall-clock time** per review.
-- **Variance:** the spread across three repeats per arm and fixture. Report the
+- **Variance:** the spread across three repeats per arm and round. Report the
   median and the range, and treat a difference as real only when it exceeds the
   range.
 - **Deferrals:** Flex deferrals, refused calls, and refused retries per arm,
@@ -529,20 +553,22 @@ both figures.
 ### Resource estimate
 
 In the primary condition, arms `inline`, `relevant`, `relevant-grouped`, and
-`grouped` run 24 fixtures three times each, which is 72 runs per arm.
-`per-check` runs the eight small fixtures three times each, which is 24 runs.
-Using the worst-case costs above, the primary condition costs at most about USD
-47 over 312 runs: 72 runs for `inline` at up to USD 0.124, 72 runs each for
-`grouped` and `relevant-grouped` at up to USD 0.141, and 72 runs for `relevant`
-and 24 for `per-check` at up to USD 0.188.
+`grouped` run 58 rounds three times each, which is 174 runs per arm.
+`per-check` runs the 21 tiny and small rounds three times each, which is 63
+runs. Using the worst-case costs above, the primary condition costs at most
+about USD 115 over 759 runs: 174 runs for `inline` at up to USD 0.124, 174 runs
+each for `grouped` and `relevant-grouped` at up to USD 0.141, and 174 runs for
+`relevant` and 63 for `per-check` at up to USD 0.188.
 
-The secondary condition runs arm `relevant` only, because it needs a verdict
-per check and no grouping of another repository's checks exists. It covers the
-six fixtures whose repositories define their own checks, three times each,
-which is 18 runs. The instruction-call cap is set to fifteen, so each run costs
-at most USD 0.188, as in the primary condition, and the condition adds about
-USD 3.40. Each further fixture with its own policy adds three runs and up to
-USD 0.564. The plan's worst case is therefore 330 runs and about USD 51.
+No round in the current corpus needs the secondary condition. 56 rounds ran the
+10 df12 organization checks, and the two `leynos/concordat` rounds ran
+CodeRabbit's built-in checks only, so no repository has a policy of its own
+that differs from the df12 policy. The secondary condition runs arm `relevant`
+only, because it needs a verdict per check and no grouping of another
+repository's checks exists. A round added later from a repository with its own
+checks runs it three times, with the instruction-call cap at fifteen, so it
+adds three runs and up to USD 0.564. The plan's worst case is therefore 759
+runs and about USD 115.
 
 These are admission bounds for first attempts, not provider bills. Retries are
 bounded by the same per-run budget of USD 0.254, so no run can exceed it in
@@ -552,9 +578,9 @@ estimated worst-case cost, and typical spend will be lower.
 
 1. **Accept the RFC for benchmarking.** Agree the adjudication protocol and the
    selection criteria.
-2. **Build the corpus.** Select and verify 24 fixtures, push the tags, and
-   record the corpus entries. Exit: every tag resolves, and every CodeRabbit
-   review URL is recorded.
+2. **Build the corpus.** Done: `evals/coderabbit-rounds/` holds 58 tagged
+   rounds, each with its CodeRabbit review URL, inline findings, and pre-merge
+   check results.
 3. **Implement the arms behind the flag.** Land the argument, the verdict
    output, and the separate call cap, with `inline` default. Exit: the current
    route's tests pass unchanged, and each arm has contract tests.
@@ -565,8 +591,8 @@ estimated worst-case cost, and typical spend will be lower.
 6. **Analyse and decide.** Exit: an ADR is accepted, or the RFC records why no
    decision was reached.
 
-Phase 3 depends on the v2 policy from PR #39, which is merged. Phases 2 and 4
-can proceed in parallel with phases 1 and 3.
+Phase 3 depends on the v2 policy from PR #39, which is merged. Phase 4 can
+proceed in parallel with phases 1 and 3.
 
 ### Dependencies
 
@@ -603,9 +629,11 @@ The decision is recorded as a new ADR. Its number is allocated at acceptance;
 ## Risks
 
 - **Corpus bias.** The df12 policy's conventions on testing, documentation, and
-  architecture may not match other repositories. An arm may then look better or
-  worse for reasons unrelated to dispatch. The secondary condition and
-  reporting by toolchain partly mitigate this.
+  architecture may not match other repositories. Every round comes from a
+  `leynos/*` repository that ran the df12 organization checks or none, so an
+  arm may look better or worse for reasons that do not transfer. Reporting by
+  toolchain partly mitigates this now, and the secondary condition will once
+  the corpus includes a repository with checks of its own.
 - **CodeRabbit non-determinism and cost.** CodeRabbit's output varies across
   runs and rounds, and its spend is not visible to this benchmark. Recall is
   reported against CodeRabbit's findings, not against ground truth.

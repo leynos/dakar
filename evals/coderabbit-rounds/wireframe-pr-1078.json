@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/wireframe",
+  "pr": 1078,
+  "url": "https://github.com/leynos/wireframe/pull/1078",
+  "title": "Correct the stale wrap(from_fn(...)) design document example (#1025)",
+  "round": {
+    "number": 1,
+    "base": "5d8756e331da54b45e37510d77c24599b3a6b36c",
+    "head": "6ed49109aef9cc3cc050e8c6e5b0279376c65216",
+    "coderabbitRecordedBase": "5d8756e331da54b45e37510d77c24599b3a6b36c",
+    "changedFiles": 1,
+    "shortstat": "1 file changed, 105 insertions(+), 67 deletions(-)",
+    "fileKinds": {
+      "docs": 1
+    },
+    "sizeTier": "tiny",
+    "toolchain": "docs",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-1078-base",
+      "head": "refs/tags/dakar-eval/pr-1078-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6229529134,
+      "url": "https://github.com/leynos/wireframe/pull/1078#pullrequestreview-6229529134",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-12-07T20:59:55Z",
+      "commit": "6ed49109aef9cc3cc050e8c6e5b0279376c65216"
+    },
+    "findings": [
+      {
+        "id": 4831955440,
+        "url": "https://github.com/leynos/wireframe/pull/1078#discussion_r4831955440",
+        "reviewId": 6229529134,
+        "path": "docs/rust-binary-router-library-design.md",
+        "startLine": null,
+        "line": 216,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Describe `FnService` as the output"
+      }
+    ],
+    "summaryComment": {
+      "id": 7492423046,
+      "url": "https://github.com/leynos/wireframe/pull/1078#issuecomment-7492423046",
+      "roundStartedAt": "2026-12-07T20:56:17Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": "2026-12-07T21:28:37Z",
+      "revisionEditedAt": "2026-12-07T20:59:59Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title names the main change: correcting the stale wrap(from_fn(...)) example in the middleware design document, and it references issue `#1025` as the PR objectives require. It is specific and matches the changeset. The title does not use the planning prefix or a roadmap reference, and neither applies here.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states that section 5.4 of the middleware design document passed from_fn transforms to WireframeApp::wrap, explains why that fails, and lists the documentation changes made. It also links issue `#1025` and reports the checks run. It matches the documentation-only changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "[`#1025`] The issue asks for the design document to stop showing `from_fn(...)` passed to `WireframeApp::wrap`, and for its prose and class diagram to agree with the users' guide. The whole-PR diff of `docs/rust-binary-router-library-design.md` (merge base 5d8756e to head 6ed4910) shows:\n- The `.wrap(from_fn(...))` registration example and the `from_fn` code sample are removed. No example in the document now passes `from_fn(...)` to `wrap`.\n- The class diagram no longer labels `from_fn(fn)` as returning `Middleware`. It shows `FromFn` as a `Transform` with `Output = FnService`, and `Middleware` as requiring a `HandlerService` output. This matches the types cited in the issue (`FromFn::transform` yields `FnService`; `wrap` requires `Transform&lt;HandlerService&lt;E&gt;, Output = HandlerService&lt;E&gt;&gt;`).\n- The prose states that a `from_fn`-derived transform cannot be passed to `wrap`, and points to the users' guide section 'What `from_fn` is for'.\n- The routed-middleware pattern (`HandlerService::id()` and `HandlerService::from_service(id, wrapper)`) is documented, with links to the users' guide 'Writing a `Transform`' section and to `examples/ping_pong.rs`.\n- The earlier sentence about `middleware::from_fn()` is qualified to match.\nThe issue's objectives are documentation changes. No coding requirement applies. The markdownlint and nixie acceptance criteria are non-coding checks. The author reports that they pass. This assessment did not run them independently. The issue's non-goals (no change to `Middleware` or `from_fn`) are respected, because the diff touches only the document.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "The reviewed whole-PR diff changes only `docs/rust-binary-router-library-design.md`, and the PR summary describes no other file. Every hunk relates to `#1025`. The hunks correct the middleware section 5.4, the earlier Actix comparison sentence, and the scope and registration-order text. Two further changes are related corrections: the `ServiceRequest` description and the removal of connection-lifecycle hooks (`on_connection_setup` and `on_connection_teardown`) from the use-case list. The session-management example in the closing paragraph is changed to protocol-version translation. These corrections make the section agree with the implementation. They are documentation accuracy changes within the same section, so they are not unrelated changes. No source code, public API, or `Middleware` or `from_fn` behaviour changes appear in the diff. The other PR files were not inspected individually. The assessment relies on the PR summary for that point.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "The Testing (Overall) check does not apply to this pull request. The check covers new functionality and behavioural changes. The committed range changes one file: `docs/rust-binary-router-library-design.md` (`git diff --name-status refs/coderabbit/pre-merge-check/base refs/coderabbit/pre-merge-check/head` returned only `M docs/rust-binary-router-library-design.md`). No source, test, or configuration file changes. The edit corrects a design document. It replaces the stale `from_fn` registration examples with the `Transform&lt;HandlerService&lt;E&gt;, Output = HandlerService&lt;E&gt;&gt;` pattern, redraws the class diagram, and clarifies the route scope and middleware order. These are documentation changes, so no new runtime behaviour is introduced that needs new tests. The PR body and objectives state that the change is documentation-only. The examples are not executable tests, and the check does not require tests for them.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check applies to new or changed user-facing functionality or behaviour. This pull request changes one file, `docs/rust-binary-router-library-design.md` (+105/-67). The committed range shows no source, API, or behaviour change (`git diff --name-status` on the review range lists only that file). The PR corrects a design document so that it matches the existing implementation. It removes stale `from_fn` examples that do not compile with `WireframeApp::wrap`, and it documents the existing `Transform&lt;HandlerService&lt;E&gt;, Output = HandlerService&lt;E&gt;&gt;` pattern. The linked issue `#1025` states that the users' guide already documents the restriction. No new functionality needs a users' guide entry, and no migration note is required, because no breaking change or new behaviour is introduced. Author login is leynos (provider-reported). Remaining gap: the users' guide (`docs/users-guide.md`) was not changed by this PR. That gap does not fail this check, because the check requires documentation only for new or changed functionality, and none exists in the diff.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check is applicable but no failure condition is met. Evidence: - The reviewed range changes one file: `docs/rust-binary-router-library-design.md` (+105/−67). No Rust source, Cargo, Makefile, workflow, ADR or execplan file changed. - The change corrects the design document so that it matches the existing middleware implementation. Per the PR description and the linked issue `#1025`, it replaces the incompatible `from_fn` examples with the existing `Transform&lt;HandlerService&lt;E&gt;, Output = HandlerService&lt;E&gt;&gt;` pattern. It also adds the scope and ordering notes and corrects the diagram. It does not add or change an internal API, architectural boundary, abstraction, tooling or build requirement. - The PR explicitly excludes any `wrap_fn` method or adapter, so it introduces no new architectural decision that would need an ADR or design-document decision record. - No new internal API or tooling is introduced, so no `docs/developers-guide.md` update is required by the check's first sentence. - The roadmap and execplan files are not touched. The check requires updates to them only for new or completed items, and this PR does not add or complete any. - The repository has no non-English locale copy of the changed design document in `docs/`, so the locale sync rule does not apply. Limitation: I read the file inventory and diffstat, not the full text of the design-document diff. The verdict relies on the PR description, the raw summary and the linked issue for the nature of the prose changes.",
+        "explanationSource": "details",
+        "resolution": "No action required."
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable to this pull request. The reviewed range (refs/coderabbit/pre-merge-check/base to head) changes one file: `docs/rust-binary-router-library-design.md` (status M). No Rust source files, modules, or `mod.rs` files are added or modified, so the module-level documentation requirement has no module to assess. The pull request also does not alter any code module's purpose or relationships. The PR is documentation-only, as its objectives state, so no failure condition is introduced.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request, so it passes. Evidence: - The changed-file inventory for `refs/coderabbit/pre-merge-check/base..head` lists one file: `docs/rust-binary-router-library-design.md` (105 insertions, 67 deletions). - No file outside `docs/` changes. The pull request adds or changes no Rust source, no tests, no CLI, no network boundary and no persistence code. - The pull request is documentation-only. Its objectives state that no API or adapter changes are included. Because no executable behaviour changes, the unit and behavioural test criteria do not apply. The check does not require tests for documentation prose. The pull request links the existing tested users' guide `Tally` example and `examples/ping_pong.rs` as the reference implementation. It does not add new behaviour that needs its own tests. Primary pull request identity (provider-reported): leynos/wireframe `#1078`, target `main`, author `leynos`.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The changed-file inventory for the reviewed range contains one file, `docs/rust-binary-router-library-design.md` (status M). The pull request adds no source code, no tests, no proof artefacts and no new executable invariant. The check asks for property-based tests or proofs when a change introduces an invariant over a range of inputs, states, orderings or transitions. The edits in the design document describe existing behaviour. They correct the `Transform&lt;HandlerService&lt;E&gt;, Output = HandlerService&lt;E&gt;&gt;` pattern, the scope of wrapped routes, and the rule that the first registered layer is outermost. The PR objectives say this ordering agrees with an existing `XABBA` test. That test is pre-existing evidence and is not part of this diff. Documenting an ordering rule does not add a new invariant that needs a property test or proof. No lemma or proof assumption is introduced, so the proof branch of the check does not apply.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request, so it passes. Evidence: - The reviewed range changes one file: `docs/rust-binary-router-library-design.md` (M). No Rust, Cargo, test, or UI fixture files change. A search of the changed non-Markdown files found none. - The compile-time requirement covers compile-time behaviour where present. The PR adds no compiled code, so it introduces no new compile-time behaviour. The fix is prose and diagram correction in the design document. - The added lines of the document diff contain no \"compile\" claims. The \"does not compile\" wording appears in the PR description and linked issue, not in the changed document. - The text-output snapshot criterion does not apply. The change is Markdown documentation, not structured, multi-variant, or UI-adjacent program output. - The repository already has trybuild infrastructure (for example `tests/compile_error.rs` and `wireframe_testing/tests/connector_ui.rs`). This PR does not alter it. Note for reviewers: the document now states the middleware transform contract. Any future compile-time claim added to the document would bring the trybuild requirement into scope. The existing `tests/middleware.rs` covers runtime `from_fn` behaviour, not the `wrap` rejection.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check does not apply to this pull request. Only one file changes: `docs/rust-binary-router-library-design.md` (`git diff --name-status` on the review range shows a single `M` entry). The change is Markdown prose and a class diagram. It adds no functions, types, modules, handlers, services, queries, commands, dependencies, or tests. The check governs code-level separation of queries, commands, fallible operations, side-effects, dependency injection and responsibilities. The documentation correction (replacing the `from_fn` passed to `WireframeApp::wrap` examples with the `Transform&lt;HandlerService&lt;E&gt;, Output = HandlerService&lt;E&gt;&gt;` pattern, and clarifying route scope and middleware order) does not alter any code unit's architecture. Primary PR identity: github.com/leynos/wireframe `#1078`, target `main`, source `issue-1025-correct-the-stale-wrap-from-fn-example-in-the-router-design-document`, author `leynos` (verified).",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The check is not applicable to this pull request. The reviewed range (refs/coderabbit/pre-merge-check/base...head) changes one file, docs/rust-binary-router-library-design.md (status M). No Rust source, domain model, adapter, repository, or command code changes. The PR corrects the design document's middleware examples so they show the `Transform&lt;HandlerService&lt;E&gt;, Output = HandlerService&lt;E&gt;&gt;` pattern accepted by `WireframeApp::wrap`, updates the class diagram, and clarifies route scope and the Actix comparison. These edits do not add infrastructure, transport, persistence, or framework details to domain logic, and they do not change any domain boundary. The check therefore has no changed domain code to assess.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check applies to changes that introduce or alter operational behaviour. This pull request changes one file, `docs/rust-binary-router-library-design.md`, as confirmed by the reviewed range (`M docs/rust-binary-router-library-design.md`, the only entry in the name-status inventory). The change corrects design-document prose, the class diagram, and code examples in section 5.4 about middleware registration. It does not add or modify runtime code, logging, metrics, tracing, or alerts. The check is therefore inapplicable, and no observability gap is introduced. Primary PR: leynos/wireframe `#1078`, author leynos.",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

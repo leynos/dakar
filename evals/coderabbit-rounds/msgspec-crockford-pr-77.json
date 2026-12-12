@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/msgspec-crockford",
+  "pr": 77,
+  "url": "https://github.com/leynos/msgspec-crockford/pull/77",
+  "title": "ci: install cargo-audit with the shared install-tool action",
+  "round": {
+    "number": 1,
+    "base": "1fae37690a864a5305dc2f27deab8e7a857a463d",
+    "head": "823c147afb38ad116cf16dd11f8f8da5fd5c563b",
+    "coderabbitRecordedBase": "1fae37690a864a5305dc2f27deab8e7a857a463d",
+    "changedFiles": 1,
+    "shortstat": "1 file changed, 4 insertions(+), 3 deletions(-)",
+    "fileKinds": {
+      "config": 1
+    },
+    "sizeTier": "tiny",
+    "toolchain": "config",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-77-base",
+      "head": "refs/tags/dakar-eval/pr-77-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 6199216359,
+      "url": "https://github.com/leynos/msgspec-crockford/pull/77#pullrequestreview-6199216359",
+      "state": "COMMENTED",
+      "submittedAt": "2026-12-05T01:03:54Z",
+      "commit": "823c147afb38ad116cf16dd11f8f8da5fd5c563b"
+    },
+    "findings": [],
+    "summaryComment": {
+      "id": 7428859360,
+      "url": "https://github.com/leynos/msgspec-crockford/pull/77#issuecomment-7428859360",
+      "roundStartedAt": "2026-12-05T01:01:26Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": null,
+      "revisionEditedAt": "2026-12-05T01:03:57Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Developer Documentation",
+        "status": "warning",
+        "explanation": "The PR changes a CI tooling requirement. In `.github/workflows/ci.yml`, the step `Install cargo-audit` moves from `cargo install --locked cargo-audit` (unpinned, built from source) to the shared `install-tool` action with `tool: cargo-audit` and `version: 0.22.2` (diff lines 67-71). The cargo-audit version that CI uses is now explicit, and the install mechanism differs. The `make audit` target runs `cargo audit` through `rust-audit` (Makefile lines 181-188), so this tool feeds a repository build target. `docs/developers-guide.md` states that it \"records the repository's build and CI arrangements for contributors\". It documents the CI-pinned versions of other tools, for example `yamllint==1.38.0`, `actionlint` 1.7.12 and `shellcheck` 0.11.0, under \"YAML lint\" (lines 87-92). It does not mention cargo-audit, its pinned version, or how contributors should install it to match CI. Searches of `docs/`, `README.md` and `AGENTS.md` found no cargo-audit guidance. The PR does not update the guide. Its description waives \"Docs\" restatements, but the custom check requires documentation of changed tooling or build requirements, and this waiver does not remove that requirement. The change is small and does not alter any internal API or architecture. The check's failure condition is still met because the CI tooling requirement changed and the developers' guide does not record it. The custom check does not require an ADR or design-document update for this change, and no roadmap or execplan item is involved.",
+        "explanationSource": "details",
+        "resolution": "Add a short section to `docs/developers-guide.md` that records the CI-pinned cargo-audit version. Include the following points: - CI installs cargo-audit 0.22.2 through the shared `install-tool` action in the `Install cargo-audit` step of `.github/workflows/ci.yml`. - `make audit` (through `rust-audit`) needs `cargo audit`. - Contributors install the same version locally with `cargo install --locked cargo-audit --version 0.22.2`, or they use the same release asset. Place the section near the \"YAML lint\" section, which follows the same pattern for CI-pinned tools. Then update the PR description so that it no longer waives the documentation for this change. ~~~text In docs/developers-guide.md, add a section that records that CI installs cargo-audit 0.22.2 through the shared install-tool action in .github/workflows/ci.yml. Explain that make audit (rust-audit) needs cargo audit, and give the local install command cargo install --locked cargo-audit --version 0.22.2. Place the section near the YAML lint section and use the same wording style. ~~~"
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title states the main change: the CI workflow now installs cargo-audit through the shared install-tool action instead of cargo install. It matches the raw summary and the PR objectives. The title does not reference a roadmap item or issue number, and the description does not link a roadmap item or GitHub issue for this change, so no reference is required.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description explains the motivation (the cargo install compiled the newest release on every run), the replacement with the install-tool action pinned to cargo-audit 0.22.2, the placement relative to the Install CLI tools step, the unchanged cache path, the diff stats, and the audit result. It matches the raw summary and the PR objectives.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "The pull request (leynos/msgspec-crockford `#77`, author leynos) changes one file, `.github/workflows/ci.yml`. The step `Install cargo-audit` changes from `cargo install --locked cargo-audit` with `RUSTFLAGS: \"\"` to `uses: leynos/shared-actions/.github/actions/install-tool@46fdc6895e463f3b4eb6f015cdb983ba4b4e705f` with `tool: cargo-audit` and `version: 0.22.2`. The diff contains no new code, branching logic or application behaviour. The change is a declarative swap of the installer for a third-party tool. The custom check says not to require tests that establish whether a third-party tool works as advertised. A test that pins the `uses:` line or the version string would assert implementation text rather than product behaviour, which the check disallows. Existing contract tests remain relevant. `msgspec_crockford/unittests/test_ci_workflow.py` checks the `Cache Rust lint and test tools` step. Its `CARGO_TOOLS` set still names `~/.cargo/bin/cargo-audit`, and the action installs into that path, so those tests are not affected by this change. The contributor's statement that the testing restatement is waived under the estate ruling is not the basis for this verdict. The verdict rests on the diff and the check's scope.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. The changed-file inventory for the reviewed range (refs/coderabbit/pre-merge-check/base to head) contains one file, `.github/workflows/ci.yml`. The patch replaces the `Install cargo-audit` step's `cargo install --locked cargo-audit` command (with `RUSTFLAGS: \"\"`) by a `leynos/shared-actions` `install-tool` action pinned to `cargo-audit` version `0.22.2`. This changes only the CI tooling that installs a build dependency. It adds no user-facing functionality and changes no end-user behaviour of the product, so `docs/users-guide.md`, the README and any n+1 migration document are not required by the stated criteria. The check does not require documentation for internal CI changes, and no breaking change or renamed interface appears in the diff.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "The check is inapplicable. The reviewed pull request range changes only one file, `.github/workflows/ci.yml` (status M, per `git diff --name-status refs/coderabbit/pre-merge-check/base refs/coderabbit/pre-merge-check/head`). That file is a GitHub Actions workflow definition in YAML, not a source module. The change replaces the direct `cargo install --locked cargo-audit` step with the shared `install-tool` action. No module source file is added or modified, so no module-level docstring requirement is triggered by this pull request.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The check does not apply to this pull request. The reviewed range changes one file, `.github/workflows/ci.yml` (`M`, no other paths). The only change replaces the `Install cargo-audit` step. The old step ran `cargo install --locked cargo-audit` with `RUSTFLAGS: \"\"`. The new step uses `leynos/shared-actions/.github/actions/install-tool` pinned to commit `46fdc6895e463f3b4eb6f015cdb983ba4b4e705f`, with `tool: cargo-audit` and `version: 0.22.2`. The PR adds no source code, no functions, no CLI behaviour and no library behaviour. The check covers unit and behavioural tests for code behaviour. Nothing in this diff introduces behaviour that such tests would cover. The CI workflow run itself exercises the new install step. Two notes for the author. First, the removal of `RUSTFLAGS: \"\"` changes the environment of the install step. Confirm in the CI run that the action installs `cargo-audit` and that the later `cargo audit` step succeeds. Second, the PR description and objectives state the `tool-acquisition` audit result. That result is contributor evidence and is not part of this check.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "Check not applicable. PASS. The changed-file inventory for the reviewed range contains one file: `.github/workflows/ci.yml` (modified). The patch replaces the `Install cargo-audit` step. The previous step ran `cargo install --locked cargo-audit` with `RUSTFLAGS: \"\"`. The new step uses `leynos/shared-actions/.github/actions/install-tool` pinned to commit `46fdc6895e463f3b4eb6f015cdb983ba4b4e705f`, with `tool: cargo-audit` and `version: 0.22.2`. The check applies when a change introduces an invariant over a range of inputs, states, orderings, or transitions. It also applies when a change introduces lemmas or proof assumptions. This patch introduces neither. It changes a CI installation step only. It adds no function, parser, state machine, or logic that needs a property test, a bounded model check, or a proof. No recommendation under this check is required. Do not add property or proof tests for this change.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "This check does not apply to PR `#77`. The changed-file inventory for the reviewed range has one file, `.github/workflows/ci.yml`. The patch replaces the `cargo install --locked cargo-audit` step with the shared `install-tool` action, pinned to version 0.22.2. Nothing in the diff is Rust or TypeScript compile-time behaviour, so no trybuild or equivalent test is required. The diff also adds no text, structured or UI output, so no snapshot test is needed. The PR does not change code that would need snapshot redaction of version numbers or other nondeterministic fields. The linked repository inspection was unavailable, but it was not needed, because the reviewed diff itself settles applicability.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check does not apply to this pull request. The reviewed range changes one file, `.github/workflows/ci.yml`. The change replaces the `Install cargo-audit` step's `cargo install --locked cargo-audit` command (with an empty `RUSTFLAGS`) with `uses: leynos/shared-actions/.github/actions/install-tool@46fdc6895e463f3b4eb6f015cdb983ba4b4e705f`, configured with `tool: cargo-audit` and `version: 0.22.2`. The check governs code structure: separation of queries and commands, injectable dependencies, composable units, single responsibilities, and architecture-shaped tests. The diff adds no function, type, module, handler, or service. It does not change how any unit reads or writes state, handles fallibility, or receives dependencies. A declarative CI step has no unit boundary for these criteria to assess. No failure condition in the check is met. Nothing in the diff makes fallibility, state mutation, dependencies, or responsibilities less visible in code.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The check is not applicable. The Domain Architecture check governs domain logic and its separation from adapter, transport, persistence, framework and infrastructure concerns. The pull request changes one file, `.github/workflows/ci.yml` (status M in the review range). It replaces the direct `cargo install --locked cargo-audit` step with the shared `install-tool` action pinned to cargo-audit 0.22.2. It touches no domain model, command, repository, adapter or policy code. The change is CI tooling configuration, so it cannot introduce a domain-boundary violation under the stated criteria.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check does not apply to this pull request. The only changed file is `.github/workflows/ci.yml` (one file, one hunk). The diff replaces the `cargo install --locked cargo-audit` step, which set `RUSTFLAGS: \"\"`, with the shared `install-tool` action pinned to `cargo-audit` 0.22.2 (`leynos/shared-actions` at commit 46fdc6895e463f3b4eb6f015cdb983ba4b4e705f). The change affects how a CI runner obtains a tool. It does not change production code, runtime behaviour, services, retries, queues, caches used at runtime, or alerts. The check targets operational behaviour in production, so no logging, metric, tracing, or alerting change is required. The PR adds no new failure mode that maintainers would need to diagnose in production. The author is `leynos`, the PR is `#77` (`audit-install-tool` into `main`) in `leynos/msgspec-crockford`.",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

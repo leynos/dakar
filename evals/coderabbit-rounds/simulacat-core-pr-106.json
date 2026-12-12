@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/simulacat-core",
+  "pr": 106,
+  "url": "https://github.com/leynos/simulacat-core/pull/106",
+  "title": "Clear the bun audit advisories with overrides and a time-bound braces exception",
+  "round": {
+    "number": 1,
+    "base": "03ce6cfc3815e92ce1a1422d0be784d11e693c7e",
+    "head": "60316b4ca82177c66ec4797828cffb51e4e98b2f",
+    "coderabbitRecordedBase": "03ce6cfc3815e92ce1a1422d0be784d11e693c7e",
+    "changedFiles": 10,
+    "shortstat": "10 files changed, 741 insertions(+), 61 deletions(-)",
+    "fileKinds": {
+      "config": 3,
+      "docs": 2,
+      "javascript": 2,
+      "other": 2,
+      "typescript": 1
+    },
+    "sizeTier": "medium",
+    "toolchain": "javascript",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-106-base",
+      "head": "refs/tags/dakar-eval/pr-106-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5477791476,
+      "url": "https://github.com/leynos/simulacat-core/pull/106#pullrequestreview-5477791476",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-10-10T05:31:12Z",
+      "commit": "60316b4ca82177c66ec4797828cffb51e4e98b2f"
+    },
+    "findings": [
+      {
+        "id": 4236563439,
+        "url": "https://github.com/leynos/simulacat-core/pull/106#discussion_r4236563439",
+        "reviewId": 5477791476,
+        "path": "package.json",
+        "startLine": null,
+        "line": 109,
+        "severity": "minor",
+        "category": "Data Integrity & Integration",
+        "effort": "Quick win",
+        "title": "Resolve the incompatible `@graphql-tools/utils` ranges"
+      },
+      {
+        "id": 4236563442,
+        "url": "https://github.com/leynos/simulacat-core/pull/106#discussion_r4236563442",
+        "reviewId": 5477791476,
+        "path": "scripts/run-audit.mjs",
+        "startLine": 132,
+        "line": 142,
+        "severity": "trivial",
+        "category": "Maintainability & Code Quality",
+        "effort": "Low value",
+        "title": "Flag duplicate `advisory` values as well as duplicate `id` values"
+      }
+    ],
+    "summaryComment": {
+      "id": 6094207408,
+      "url": "https://github.com/leynos/simulacat-core/pull/106#issuecomment-6094207408",
+      "roundStartedAt": "2026-10-10T05:27:39Z",
+      "nextRoundStartedAt": null,
+      "supersededAt": null,
+      "revisionEditedAt": "2026-10-10T08:06:19Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Testing (Overall)",
+        "status": "failed",
+        "explanation": "The audit runner has substantive unit and CLI tests, but the changed audit gate wiring is not guarded. `tests/run-audit.test.mjs:215-277` invokes `scripts/run-audit.mjs` directly with `process.execPath`; it never invokes `bun run audit` and does not inspect `package.json` or `.github/workflows/ci.yml`. Therefore a broken or removed `scripts.audit` entry, or a workflow that still bypasses the wrapper, would pass the new tests. The fake `bun` also ignores its arguments, so removing `--json` from `scripts/run-audit.mjs:228` would pass the tests although JSON mode is required by the parser.",
+        "explanationSource": "details",
+        "resolution": "Add a contract or end-to-end test that runs the audit through the `bun run audit` package script and verifies the CI audit step invokes that script. Make the fake `bun` assert that it receives `audit --json`, or assert those arguments in a behavioural test that also validates the resulting audit decision. Keep the existing parser, ledger, decision, output, and expiry tests.\n<hr>"
+      },
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "Accept the title because it accurately summarises the dependency advisory fixes, overrides, and time-bound braces exception. No specific GitHub issue or roadmap item requires inclusion in the title.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "Accept the description because it clearly explains the audit changes, dependency updates, exception rationale, validation, and CI impact.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Docstring Coverage",
+        "status": "passed",
+        "explanation": "Docstring coverage is 100.00% which is sufficient. The required threshold is 80.00%. Docstring coverage is scoped to functions touched by this diff. Analyzed 21 functions across 3 files. (5 skipped: 5…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "Pass. The pull request changes contributor and CI dependency-audit behaviour, not simulator functionality for API consumers. CI now runs `bun run audit` (`.github/workflows/ci.yml:80-81`), and the con…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "Accept the documentation update. The repository identifies `docs/development.md` as its Development guide (`README.md:182-183`), and existing ExecPlans record that `docs/developers-guide.md` does not …",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Accept the module documentation. The three added code modules have module-level docstrings: `scripts/run-audit.mjs` explains the audit gate, ledger relationship and execution flow at lines 1-13; `test…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "Pass the testing check. `tests/run-audit.test.mjs` covers report parsing, malformed input, expiry boundaries, invalid dates, duplicate ledger entries, exit-code invariants, output formatting, spawn fa…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "Pass the testing check. The change introduces an invariant over advisory collections and input ordering in `evaluateAudit`. `tests/run-audit.test.mjs:147-165` adds a `fast-check` property test with 20…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "Pass the testing check. No Rust or TypeScript compile-time behaviour is changed, so a trybuild-equivalent test is not required. The new structured audit output has three focused snapshots for covered,…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "Keep the current separation. `evaluateAudit`, `checkLedger`, `parseAdvisories` and `formatOutcome` use explicit inputs and do not perform side-effects. `runBunAudit` exposes process execution through …",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "PASS — The pull request changes dependency configuration, CI audit wiring, audit-ledger documentation, and isolated audit tests. The diff contains no domain model, command, repository, adapter, transp…",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "Treat the observability check as passed. The diff changes dependency resolution and the CI audit gate, but it adds no production-facing source or runtime telemetry path. The CI step invokes `bun run a…",
+        "explanationSource": "table",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

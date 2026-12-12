@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "repo": "leynos/frankie",
+  "pr": 208,
+  "url": "https://github.com/leynos/frankie/pull/208",
+  "title": "Adopt the latest documentation style guide",
+  "round": {
+    "number": 1,
+    "base": "210e92c7487d3e248e51da2309ddf2b458883c36",
+    "head": "817243d70c422426a85d3f084493c071208dd396",
+    "coderabbitRecordedBase": "210e92c7487d3e248e51da2309ddf2b458883c36",
+    "changedFiles": 33,
+    "shortstat": "33 files changed, 479 insertions(+), 255 deletions(-)",
+    "fileKinds": {
+      "config": 1,
+      "docs": 30,
+      "rust": 2
+    },
+    "sizeTier": "large",
+    "toolchain": "rust",
+    "tags": {
+      "base": "refs/tags/dakar-eval/pr-208-base",
+      "head": "refs/tags/dakar-eval/pr-208-head"
+    }
+  },
+  "coderabbit": {
+    "review": {
+      "id": 5883422841,
+      "url": "https://github.com/leynos/frankie/pull/208#pullrequestreview-5883422841",
+      "state": "CHANGES_REQUESTED",
+      "submittedAt": "2026-11-12T23:10:35Z",
+      "commit": "817243d70c422426a85d3f084493c071208dd396"
+    },
+    "findings": [
+      {
+        "id": 4557525759,
+        "url": "https://github.com/leynos/frankie/pull/208#discussion_r4557525759",
+        "reviewId": 5883422841,
+        "path": "docs/contents.md",
+        "startLine": 71,
+        "line": 72,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Qualify the release-build exclusion"
+      },
+      {
+        "id": 4557525769,
+        "url": "https://github.com/leynos/frankie/pull/208#discussion_r4557525769",
+        "reviewId": 5883422841,
+        "path": "docs/documentation-style-guide.md",
+        "startLine": null,
+        "line": 251,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Add tested-example markers to the migration guide skeleton"
+      },
+      {
+        "id": 4557525773,
+        "url": "https://github.com/leynos/frankie/pull/208#discussion_r4557525773",
+        "reviewId": 5883422841,
+        "path": "tests/pr_discussion_summary_vidaimock.rs",
+        "startLine": null,
+        "line": 144,
+        "severity": "minor",
+        "category": "Functional Correctness",
+        "effort": "Quick win",
+        "title": "Reject the body-read failure placeholder in the assertion"
+      }
+    ],
+    "summaryComment": {
+      "id": 6835379331,
+      "url": "https://github.com/leynos/frankie/pull/208#issuecomment-6835379331",
+      "roundStartedAt": "2026-11-12T23:03:35Z",
+      "nextRoundStartedAt": "2026-11-13T11:01:52Z",
+      "supersededAt": "2026-11-13T01:38:36Z",
+      "revisionEditedAt": "2026-11-12T23:10:39Z"
+    },
+    "premergeChecks": [
+      {
+        "name": "Title check",
+        "status": "passed",
+        "explanation": "The title \"Adopt the latest documentation style guide\" matches the main change: the PR imports the upstream shared style guide and updates the documentation. It does not name a roadmap item or issue, and the requirements in the title check do not apply to this PR, so no prefix or reference is needed.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Description check",
+        "status": "passed",
+        "explanation": "The description states that the PR adopts the shared documentation conventions, lists the style guide import, the ADR renaming and reference updates, the spelling policy refresh, and the Vidaimock assertion change. It relates directly to the changeset.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Linked Issues check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Out of Scope Changes check",
+        "status": "passed",
+        "explanation": "Check skipped because no linked issues were found for this pull request.",
+        "explanationSource": "table",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Overall)",
+        "status": "passed",
+        "explanation": "The check applies to new functionality or behavioural changes. This pull request adds no runtime behaviour. The changed-file inventory shows Markdown documentation, `typos.toml`, one comment-only change in `src/ai/pr_discussion_summary/model.rs` (ADR reference), and one test file. The only test change is in `tests/pr_discussion_summary_vidaimock.rs`. The diff replaces the check for the literal text \"Simulated Internal Server Error\" with a check that the message contains \"status 500\" and that the text after \"status 500:\" is non-empty after trimming. The assertion is not vacuous. The production error path is `handle_response` in `src/ai/pr_discussion_summary/openai_protocol.rs` (lines 188–196). It returns `IntakeError::Api` with `\"AI request failed with status {code}: {body}\"`. The test fails if the error variant changes, if the status is dropped, or if the body is empty. The earlier literal-text check tied the test to mock wording, which the new check removes. The trade-off is that the new check does not verify the body content, so a wrong non-empty body would still pass. That weakness does not reach the failure condition, because the test still exercises the real error-formatting behaviour. No new tests are required for this pull request because it introduces no new behaviour.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "User-Facing Documentation",
+        "status": "passed",
+        "explanation": "The check applies to new or changed user-facing functionality or behaviour. This pull request adds none. Evidence from the reviewed range (`refs/coderabbit/pre-merge-check/base` to `head`): - The 11 ADRs are renamed (R094–R098 similarity, so content is largely unchanged). Their headings and cross-references change. - `docs/users-guide.md` changes only the ADR 0011 link and path. It documents no new behaviour. - The only source change is a doc comment in `src/ai/pr_discussion_summary/model.rs`. It changes \"ADR-010\" to \"ADR 0010\". No runtime code changes. - The only test change is in `tests/pr_discussion_summary_vidaimock.rs`. It relaxes an assertion so that it accepts any non-empty body after `status 500:`. This does not change product behaviour. - The other changes are documentation: style guide, contents, roadmap, design document, ExecPlans, repository layout, and `typos.toml`. Because no user-facing functionality or behaviour changes, no new user's-guide entry or n+1 migration note is required. The existing users' guide links remain valid after the rename.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Developer Documentation",
+        "status": "passed",
+        "explanation": "The check applies to changes in internal APIs, architectural boundaries, tooling or build requirements, design or architecture changes, new decisions, roadmap status, and execplans. This PR changes none of these in a way that needs new developer-guide content. Evidence from the reviewed range (`refs/coderabbit/pre-merge-check/base..head`): - **Code:** Only `src/ai/pr_discussion_summary/model.rs` (a doc comment: ADR-010 becomes ADR 0010, no runtime change) and `tests/pr_discussion_summary_vidaimock.rs` (the HTTP 500 assertion now checks for a non-empty body after `status 500:`). No new or changed internal API, module boundary, or build requirement. - **Tooling:** `typos.toml` is modified, not added. It is an existing spelling-policy config that gains ignore patterns. It introduces no new tool or developer requirement, so no developer-guide entry is required. - **Architecture and decisions:** The ADR files are renamed to `docs/adrs/adr-000N-*.md` with heading and link changes. The diff shows no change to decision content. The style guide and `frankie-design.md` record the ADR 0011 index and naming scheme. No new architectural decision is introduced that would need a new ADR. - **Roadmap and execplans:** `docs/roadmap.md` and the execplans change path and ADR references only. My grep of the roadmap diff found no status or checkbox changes. Existing execplans are historical, and reference updates are permitted clarifying edits. - **Developer guide:** `docs/developers-guide.md` is touched only to re-point the build-standard and Whitaker links to ADR 0011. Residual note: The ADR renames and title edits touch accepted ADRs. The changes are presentational (numbering, titles, relative links) and do not alter recorded decisions, so they do not trigger the retroactive-change clause.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Module-Level Documentation",
+        "status": "passed",
+        "explanation": "Summary: The PR does not add or change any module without a module-level docstring. Use the existing module docs as the baseline. Evidence: - The PR's Rust changes touch two existing files: `src/ai/pr_discussion_summary/model.rs` (one doc-comment wording change, ADR-010 to ADR 0010) and `tests/pr_discussion_summary_vidaimock.rs` (assertion change only). - Both files already open with a `//!` module docstring. For example, `model.rs` begins \"Shared domain model for PR-discussion summaries.\", and the Vidaimock test begins \"Integration tests for the `OpenAI` PR discussion summary adapter using `vidaimock`.\" - No `.rs` files were added in the PR (`--diff-filter=A` returned nothing). - A scan of all 293 Rust files in the reviewed head found a `//!` module docstring in each file. - The remaining changes are Markdown documentation and a `typos.toml` refresh. The custom check does not apply to those. Conclusion: The PR introduces no module that lacks a module-level docstring. Its changed modules keep their existing docstrings, so no explicit failure condition is met.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Unit And Behavioural)",
+        "status": "passed",
+        "explanation": "The check applies to changed behaviour and tests. This pull request changes documentation, ADR filenames, cross-references, and `typos.toml`. It does not change runtime code, except for a `ReviewViewRef` doc comment in `src/ai/pr_discussion_summary/model.rs`. No new behaviour is introduced, so no new unit or behavioural tests are required. The only test change is in `tests/pr_discussion_summary_vidaimock.rs` (diff against `refs/coderabbit/pre-merge-check/base`). The test still runs the real `OpenAiPrDiscussionSummaryService` against a Vidaimock HTTP server with the drop-chaos header. That is a behavioural test at the network boundary, and it covers an error path. It still asserts that the `IntakeError::Api` message contains `status 500`. The exact body text check (`Simulated Internal Server Error`) is replaced by a check that a non-empty body follows `status 500:`. This loosens the assertion. It still verifies that the error path surfaces a response body. The check does not forbid loosening assertions, so this does not trigger a failure condition. A reviewer may still wish to confirm that the mock's body text is stable enough to justify the exact-match removal. Author identity was not a criterion for this check.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Property / Proof)",
+        "status": "passed",
+        "explanation": "The Testing (Property / Proof) check does not apply to this pull request. Evidence: - The pull request is mostly documentation. It renames ADRs, updates cross-references and refreshes `typos.toml`. - The only test change is in `tests/pr_discussion_summary_vidaimock.rs`. The HTTP-failure assertion stops requiring the fixed text \"Simulated Internal Server Error\". It now requires a non-empty body after `status 500:`. This is one example-based assertion, not a new invariant over a range of inputs, states, orderings or transitions. - The only Rust source change, `src/ai/pr_discussion_summary/model.rs`, edits a doc comment (ADR-010 to ADR 0010). It changes no behaviour. - No proof assumptions or lemmas are introduced. Do not add a property test, Kani harness or Verus proof for this change. The existing table-style assertion communicates the contract adequately.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Testing (Compile-Time / Ui)",
+        "status": "passed",
+        "explanation": "Summary: The check does not apply to this pull request. It requires trybuild (or an equivalent) for compile-time behaviour, and recommends snapshot tests for new or changed text, structured, multi-variant or UI-adjacent output. Evidence from the reviewed range (refs/coderabbit/pre-merge-check/base to head): - The changed files are Markdown documentation (ADR renames, contents, roadmap, design document, ExecPlans, style guide), `typos.toml`, one doc comment in `src/ai/pr_discussion_summary/model.rs`, and `tests/pr_discussion_summary_vidaimock.rs`. - No Rust macros, procedural macros, `build.rs`, Cargo manifests, trybuild or `.ui`/`.stderr` fixtures, or other compile-time code changed. The `.rs` change in `model.rs` is a doc comment only (ADR-010 → ADR 0010). - The one behavioural test change, in `tests/pr_discussion_summary_vidaimock.rs`, replaces an exact substring check (`\"Simulated Internal Server Error\"`) with a check that the text after `status 500:` is non-empty. This is a runtime assertion. It does not add or change a generated output format, so a snapshot requirement does not arise from it. It does weaken the assertion, but the check does not set a test-strength rule for it. No failure condition in the custom check is matched. Compile-time behaviour is unchanged, and no new text or UI output is introduced.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Unit Architecture",
+        "status": "passed",
+        "explanation": "The Unit Architecture check applies to code structure: queries, commands, fallible operations, dependencies, responsibilities and test boundaries. Most of this pull request is documentation. The code-related changes are: - `src/ai/pr_discussion_summary/model.rs`: a doc comment changes \"ADR-010\" to \"ADR 0010\". No runtime behaviour, type or dependency changes. - `tests/pr_discussion_summary_vidaimock.rs`: the HTTP-failure test replaces a check for the exact text \"Simulated Internal Server Error\" with a check that the text after `status 500:` is non-empty. The test still asserts that the error surfaces, and it still runs through the same summarise boundary. It does not add side-effects, dependencies or responsibilities. - `typos.toml`: spelling policy configuration only. No query or command path, injected dependency, fallible operation or responsibility changes. The assertion is looser, but it stays at the same boundary and does not hide fallibility. Nothing in the changed code makes fallibility, state mutation, dependencies or responsibilities less visible.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Domain Architecture",
+        "status": "passed",
+        "explanation": "The Domain Architecture check does not apply to the changed code in a way that introduces a failure condition. The pull request is almost entirely documentation: ADR renames, cross-references, the documentation style guide, the roadmap, ExecPlans and typos.toml. The only source-level changes, confirmed from the committed diff against the review base, are: 1. `src/ai/pr_discussion_summary/model.rs`: a doc comment changes \"ADR-010\" to \"ADR 0010\". No executable code changes. 2. `tests/pr_discussion_summary_vidaimock.rs`: the HTTP 500 test assertion now checks for a non-empty body after `status 500:` instead of one fixed server message. This is a test-only change. It does not touch domain types, repositories, commands or adapters. No domain model, command, repository, or adapter code is added or modified. The change therefore does not leak infrastructure concerns into the domain, and it does not add a command that claims an invariant it does not enforce.",
+        "explanationSource": "details",
+        "resolution": null
+      },
+      {
+        "name": "Observability",
+        "status": "passed",
+        "explanation": "The Observability check applies to changes that introduce or alter operational behaviour. This PR does not do that. - The diff (refs/coderabbit/pre-merge-check/base → head) is almost entirely documentation: ADR renames to four-digit slugs, cross-reference updates, the documentation style guide, the roadmap, ExecPlans, the repository layout and `typos.toml`. - The only file under `src/` is `src/ai/pr_discussion_summary/model.rs`. Its one-line change edits a doc comment from \"ADR-010\" to \"ADR 0010\". It has no runtime effect. - The only code change under `tests/` is `tests/pr_discussion_summary_vidaimock.rs`. It changes a test assertion so it checks for a non-empty body after `status 500:`. This is test-only and adds no logging, metrics, tracing or alerts. No logging, metrics, tracing or alerting was added or altered, and no operational failure mode was introduced. There is nothing for the check to evaluate.",
+        "explanationSource": "details",
+        "resolution": null
+      }
+    ]
+  },
+  "adjudication": null
+}

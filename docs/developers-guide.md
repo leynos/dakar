@@ -609,6 +609,131 @@ the parser directly; it is not part of the public `dakar-review` CLI API, and
 nothing outside the harness and its tests should import it. Parser and
 forwarding regressions for the harness belong in that same test file.
 
+### CodeRabbit round harvester
+
+`scripts/coderabbit-rounds-cli.mjs` maintains the CodeRabbit review rounds in
+`evals/coderabbit-rounds/` and their `cr-round-*` entries in
+`scripts/live-corpus.json`. Its `candidates`, `record`, `tag`, and `table`
+commands, and the method behind them, are described in that directory's
+`README.md`. The harvester is split by reason to change, and each module has
+one responsibility:
+
+- `scripts/coderabbit-rounds-cli.mjs` is the command layer. It sequences the
+  adapters, refuses a record file that belongs to another repository, and
+  prints results.
+- `scripts/coderabbit-record-store.mjs` owns the file writes. Each file is
+  replaced atomically; `writeRecord` writes the record then the corpus, and
+  documents the one partial-failure state (record written, corpus not) that a
+  rerun of `record` repairs.
+- `scripts/coderabbit-github.mjs` is the GitHub adapter, over
+  `scripts/github-graphql.mjs`, which owns the `gh api graphql` process, cursor
+  following, and the read and mutation entry points. The adapter only
+  translates: it reads every page of the reviews, discussion comments, commits
+  (at most 100 per page), force-push events, the review's inline comments, and
+  the summary comment's edit history before a rule decides from them, and it
+  sends the one mutation, `createRef`, through a separately named function. The
+  `gh` executable is not injected: the process boundary is the seam, and tests
+  put a fake `gh` first on `PATH` so the real argument construction is
+  exercised.
+- `scripts/coderabbit-clone.mjs` is the Git adapter over blobless bare clones.
+  Only `ensureClone` (which takes the remote base URL, so tests can clone from
+  a local remote), `fetchCommits`, `fetchDiffBlobs`, `fetchWorkflowBlobs` and
+  `refreshDefaultBranch` contact the remote. `commitsAfter`, `describeDiff` and
+  `triggeringWorkflows` run with lazy fetching disabled and every Git transport
+  refused (`GIT_ALLOW_PROTOCOL=none`, because some Git releases prefetch diff
+  blobs through a path that ignores `GIT_NO_LAZY_FETCH`), so the fetch is a set
+  of named steps in the command layer and a later question can never fetch by
+  surprise, or succeed only because the network was there.
+- `scripts/git-process.mjs` starts every Git process. It removes
+  `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the other
+  repository-selecting variables from the child environment, so the working
+  directory alone picks the repository, and the test fixtures use the same
+  helper.
+- `scripts/coderabbit-comments.mjs` is pure and owns parsing CodeRabbit's text:
+  the pre-merge table and its "Full details" sections, finding headers, and
+  recognizing the summary comment.
+- `scripts/coderabbit-round-record.mjs` is pure and owns round selection: the
+  first review, the summary revision that holds a round's final table, the
+  commits pushed later, and the findings of the selected review (each carrying
+  its `reviewId`).
+- `scripts/coderabbit-candidates.mjs` is pure and owns candidate selection: the
+  summary of a search result that is eligible and has a CodeRabbit review.
+- `scripts/coderabbit-record-builder.mjs` is pure and owns record construction
+  and the record format version.
+- `scripts/coderabbit-corpus.mjs` is pure and owns the corpus: which pull
+  requests qualify, how a diff is classified into the size tier that names the
+  corpus tier, and how an entry is pinned.
+- `scripts/tag-policy.mjs` is pure and owns the `dakar-eval` tag names, the
+  plan that creates only missing tags, and GitHub Actions filter matching, so a
+  change to GitHub's filter rules never touches the comment parser.
+- `scripts/rounds-table.mjs` is pure and owns how records are ordered and
+  rendered into the README table.
+
+The command layer and the adapters only sequence and translate: the rules that
+decide which pull requests qualify (`isCorpusEligible`,
+`assertEligiblePullRequest`, `candidateRound`), which review and summary make
+the round (`selectCoderabbitRound`), which comments are findings
+(`roundFindings`), which commits came later (`pushedCommits`), how the corpus
+is pinned (`pinCorpusEntry`), and which tags to create (`planTags`) are pure
+functions.
+
+`tag --dry-run` withholds only the tag creation. It sends one read-only GitHub
+query (the round's existing tags), contacts the repository's remote, and
+updates the clone cache (the default branch ref and any missing commits or
+workflow blobs); `tests/coderabbit-tag-cli.test.mjs` asserts exactly those
+requests and clone writes.
+
+Every Git call fails closed in the sense that a failing command throws an error
+naming the command with Git's own diagnostic; none can pass for an empty result.
+`ls-tree`, `show`, `fetch`, `diff`, `rev-list` and `merge-base` go through
+`git` or `gitRaw` in `git-process.mjs`, which throw on any non-zero exit. The
+one yes-or-no probe, `hasCommit` (`git rev-parse --verify --quiet`), goes
+through `gitAnswers`, which accepts only status 0 (yes) and 1 (no): a missing
+object reads as "no" and is what lets `commitsAfter` keep a commit the clone
+does not hold, while any other status, such as a directory that is not a
+repository, throws. `tag` also fails closed on staleness: it fetches the
+remote's current default branch into `refs/dakar-eval/default-branch` before
+reading its workflows, then reads the tree at each tag's target commit as well,
+and refuses both tags if either would trigger a workflow. A failed refresh
+refuses the tag instead of falling back to the cached `HEAD`.
+
+Selecting a round's window needs every commit pushed after its head, including
+commits that exist only on a branch a later force push replaced. The GitHub
+adapter therefore returns the current commits and both ends of each later force
+push, `commitsAfter` lists everything those tips reach beyond the head, and the
+summary revisions that name any of them end the window.
+
+The tests follow the same boundaries and none contacts GitHub:
+
+- `tests/coderabbit-comment-parsing.test.mjs` pins window selection (with
+  property tests derived independently from generated histories), the pre-merge
+  table, and the finding header formats, and reads no committed file.
+- `tests/coderabbit-rounds.test.mjs` pins the corpus rules, round selection,
+  finding provenance, diff classification, and record building.
+- `tests/coderabbit-pagination.test.mjs` pins that every connection is read to
+  its last page, selected by cursor, and the original line coordinates of
+  findings.
+- `tests/coderabbit-record-store.test.mjs` pins atomic replacement and the
+  record and corpus writes.
+- `tests/tag-policy.test.mjs` pins tag planning and workflow trigger rules.
+- `tests/coderabbit-clone.test.mjs` pins the Git adapter against throwaway
+  repositories, including that history questions answer without a remote and a
+  genuinely blob-filtered clone needs the named blob fetches.
+- `tests/git-process.test.mjs` pins the sanitized Git environment.
+- `tests/coderabbit-corpus.test.mjs` checks that the committed records, the
+  corpus entries, and the README table agree.
+- `tests/coderabbit-rounds-cli.test.mjs` and `tests/coderabbit-tag-cli.test.mjs`
+  run the command module as a child process against a local source repository
+  and a fake `gh` placed first on `PATH` (`tests/helpers/rounds-sandbox.mjs`),
+  which answers from fixture data and logs every request and each mutation's
+  variables. They cover each command and refusal, and prove that
+  `tag --dry-run` and refused tags send no mutation and that each created tag
+  points at its own commit.
+
+When CodeRabbit changes its comment format, add the new format as a fixture
+before changing a parser, then rerun `record` over the existing rounds and
+confirm that the records change only where the new format applies.
+
 ## 4. Routed review conventions
 
 The default `deterministic-flex-v1` route uses deterministic file-class
