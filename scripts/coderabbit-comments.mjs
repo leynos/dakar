@@ -99,7 +99,8 @@ function tableRow(line) {
   if (!match) {
     return
   }
-  const cells = match[1].split('|').map((cell) => cell.trim())
+  // A backslash-escaped pipe is cell text, not a boundary; the backslash is kept.
+  const cells = match[1].split(/(?<!\\)\|/u).map((cell) => cell.trim())
   const [first, statusCell, explanationCell] = cells
   if (cells.length < 2 || isHeadingCell(first)) {
     return

@@ -260,6 +260,18 @@ Add a test.
     assert.equal(check.resolution, 'Add a test.')
   })
 
+  test('keeps an escaped pipe in a table cell, and still reads three plain cells', () => {
+    const body = 'Pre-merge checks\n\n| Check | Status | Explanation |\n| --- | --- | --- |\n| Title check | ✅ Passed | Accept a \\| b. |\n| Docs | ✅ Passed | Fine. |'
+
+    assert.deepEqual(
+      parsePremergeChecks(body).map(({ name, explanation }) => [name, explanation]),
+      [
+        ['Title check', 'Accept a \\| b.'],
+        ['Docs', 'Fine.'],
+      ],
+    )
+  })
+
   test('keeps a check once when the table is rendered twice', () => {
     const revision = tableRevision([['Title check', 'Passed', 'Fine.']])
 
