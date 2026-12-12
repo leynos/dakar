@@ -257,9 +257,13 @@ about 95% Dakar, and the human labellers see the same queue. The rules are:
   judge are batched, so a card with a cache hit neither counts towards a batch
   nor needs a filler. Fillers bypass the cache, because a cache hit would not
   reach the judge and the batch would be imbalanced in what the judge sees.
-- A re-run that repeats the same Dakar findings on the same commits sends no
-  new cards and needs no fillers. A re-run with some new findings balances only
-  the batches it creates. Filler cost is recorded as task 1 judge cost (§8.2).
+- A re-run that repeats the same Dakar findings on the same commits, with every
+  other cache-key input in §8.2 unchanged (policy and AGENTS digests, protocol
+  version and normalizer version), sends no new cards and needs no fillers. A
+  change to any of those inputs misses the cache, so its cards are new cards
+  and are balanced like any others. A re-run with some new findings balances
+  only the batches it creates. Filler cost is recorded as task 1 judge cost
+  (§8.2).
 
 ## 4. Protocol
 
@@ -774,8 +778,11 @@ Field rules:
 Assignment from pair labels to matches: each recall metric reads its own
 one-to-one bipartite matching per round, built over the pairs listed below.
 Each matching maximizes its number of assignments. Among matchings of the same
-size, the total anchor distance is minimized, so the stored assignments are
-reproducible.
+size, the total anchor distance is minimized. Among matchings that still tie,
+the one chosen is the lexicographically smallest list of its assignments, each
+written as the pair (reference `findingId`, Dakar `findingId`) compared as
+strings, with the list sorted. Card identifiers are random (§3.2), so they
+never enter the tie-break. The stored assignments are therefore reproducible.
 
 - Strict: pairs labelled `same_issue`, in the same file, at an anchor distance
   of five lines or fewer.
