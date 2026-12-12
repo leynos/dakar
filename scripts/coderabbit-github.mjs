@@ -22,9 +22,10 @@
  * @module
  */
 
-import { assertEligiblePullRequest } from './coderabbit-corpus.mjs'
+import { assertEligiblePullRequest, isCorpusEligible } from './coderabbit-corpus.mjs'
 import { followPages, graphqlMutation, graphqlQuery, nextCursor, readAllPages } from './github-graphql.mjs'
-import { candidateRound, pushedCommits, roundFindings, selectCoderabbitRound } from './coderabbit-round-record.mjs'
+import { candidateRound } from './coderabbit-candidates.mjs'
+import { pushedCommits, roundFindings, selectCoderabbitRound } from './coderabbit-round-record.mjs'
 
 /** JSON `null`, for absent values the selection rules read. */
 const JSON_NULL = JSON.parse('null')
@@ -94,21 +95,25 @@ function targetOf(pullRequest, repository) {
  * Translate a search result, with every one of its reviews, for the candidate rule.
  *
  * @param {object} pullRequest - a search result node that has a repository.
- * @returns {import('./coderabbit-round-record.mjs').CandidateSource} the plain values.
+ * @returns {import('./coderabbit-candidates.mjs').CandidateSource} the plain values.
  * @throws {Error} when a request for further reviews fails.
  */
 function candidateSource(pullRequest) {
   const repository = pullRequest.repository
+  const target = targetOf(pullRequest, repository)
+  // An ineligible target is rejected by `candidateRound` whatever its reviews
+  // say, so further review pages are not worth a request that could fail.
+  const reviews = isCorpusEligible(target)
+    ? followPages(pullRequest.reviews, REVIEWS_QUERY, pullRequest.id, (data) => data.node.reviews)
+    : pullRequest.reviews.nodes
   return {
     repo: repository.nameWithOwner,
     number: pullRequest.number,
     title: pullRequest.title,
     mergedAt: pullRequest.mergedAt,
     changedFiles: pullRequest.changedFiles,
-    target: targetOf(pullRequest, repository),
-    reviews: followPages(pullRequest.reviews, REVIEWS_QUERY, pullRequest.id, (data) => data.node.reviews).map((node) =>
-      reviewSummary(node),
-    ),
+    target,
+    reviews: reviews.map((node) => reviewSummary(node)),
   }
 }
 

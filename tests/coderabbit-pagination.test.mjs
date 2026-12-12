@@ -254,4 +254,18 @@ describe('candidates paginates', () => {
     assert.deepEqual(JSON.parse(run.stdout).map(({ round, reviewCommit }) => [round, reviewCommit]), [[`${REPO}#7`, 'a'.repeat(40)]])
     assert.deepEqual(run.calls.filter((call) => call.kind === 'reviews'), [{ kind: 'reviews', id: 'PR_7', after: 'CURSOR_1' }])
   })
+
+  test('no further reviews of an archived repository, which cannot enter the corpus', () => {
+    const box = sandbox()
+    const archived = searchResult({ pageInfo: { hasNextPage: true, endCursor: 'CURSOR_1' }, nodes: crowd })
+    archived.repository.isArchived = true
+    // No `reviews` fixture: the fake gh fails any request for a further page.
+    const fixtures = { search: paged({ '': searchPage([archived]) }) }
+
+    const run = runCli(box, fixtures, ['candidates', '--search', 'org:example is:pr is:merged'])
+
+    assert.equal(run.status, 0, run.stderr)
+    assert.deepEqual(JSON.parse(run.stdout), [])
+    assert.deepEqual(run.calls.filter((call) => call.kind === 'reviews'), [])
+  })
 })
