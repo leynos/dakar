@@ -24,9 +24,9 @@ import {
   sizeTier,
   toolchainOf,
 } from '../scripts/coderabbit-corpus.mjs'
+import { buildRoundRecord } from '../scripts/coderabbit-record-builder.mjs'
+import { candidateRound } from '../scripts/coderabbit-candidates.mjs'
 import {
-  buildRoundRecord,
-  candidateRound,
   firstReviewBy,
   pushedCommits,
   roundFindings,
@@ -202,6 +202,19 @@ describe('corpus policy', () => {
     assert.deepEqual(pinCorpusEntry(corpus, entry), [other, entry])
     assert.deepEqual(corpus, [other, older])
     assert.throws(() => pinCorpusEntry([{ ...entry, tier: 'skill-clean' }], entry), /already pinned under tier skill-clean$/u)
+  })
+
+  test('treats a case-only owner change as the same repository, but not another owner', () => {
+    const entry = { tier: 'cr-round-small', repo: 'Example/widget', pr: 7, base: 'b2', head: 'h2' }
+    const pinned = { ...entry, repo: 'example/widget', base: 'b1', head: 'h1' }
+    const elsewhere = { ...entry, repo: 'owner-b/widget' }
+
+    assert.deepEqual(pinCorpusEntry([pinned], entry), [entry])
+    assert.throws(
+      () => pinCorpusEntry([{ ...pinned, tier: 'skill-clean' }], entry),
+      /already pinned under tier skill-clean$/u,
+    )
+    assert.deepEqual(pinCorpusEntry([pinned], elsewhere), [pinned, elsewhere])
   })
 })
 

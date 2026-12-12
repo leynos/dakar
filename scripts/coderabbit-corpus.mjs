@@ -188,7 +188,8 @@ export function assertEligiblePullRequest(label, pullRequest) {
  *   not a `cr-round-*` tier.
  */
 export function pinCorpusEntry(corpus, entry) {
-  const index = corpus.findIndex((existing) => existing.repo === entry.repo && existing.pr === entry.pr)
+  const repo = entry.repo.toLowerCase()
+  const index = corpus.findIndex((existing) => existing.repo.toLowerCase() === repo && existing.pr === entry.pr)
   if (index === -1) {
     return [...corpus, entry]
   }
