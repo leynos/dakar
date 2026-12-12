@@ -8,7 +8,7 @@
  */
 
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, onTestFinished, test } from 'bun:test'
@@ -32,6 +32,21 @@ describe('writeFileAtomic', () => {
 
     assert.equal(readFileSync(path, 'utf8'), 'new\n')
     assert.deepEqual(readdirSync(dir), ['corpus.json'])
+  })
+
+  test('replaces a symlink rather than writing through it', () => {
+    const dir = scratch()
+    const sentinel = join(dir, 'sentinel')
+    const path = join(dir, 'corpus.json')
+    writeFileSync(sentinel, 'untouched\n')
+    symlinkSync(sentinel, path)
+
+    writeFileAtomic(path, 'new\n')
+
+    assert.equal(readFileSync(sentinel, 'utf8'), 'untouched\n')
+    assert.equal(lstatSync(path).isSymbolicLink(), false)
+    assert.equal(lstatSync(path).isFile(), true)
+    assert.equal(readFileSync(path, 'utf8'), 'new\n')
   })
 
   test('throws, removes its temporary file and leaves the target alone when it cannot rename', () => {
