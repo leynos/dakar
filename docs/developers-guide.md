@@ -28,6 +28,11 @@ This gate checks formatting, Biome and Oxlint, Markdown lint, TypeScript and
 JavaScript syntax, documentation, workflow and CLI freshness, ODW dry-run, the
 `bun test` suite, spelling, and Mermaid diagrams.
 
+Mermaid diagram validation (`make nixie`, which runs `npm run nixie`) needs
+`nixie` 1.1.0 and `merman-cli` 0.7.0 on `PATH`. The script passes
+`--renderer merman`, so no browser is needed and a missing `merman-cli` fails
+the gate; CI installs both with the shared `install-nixie` action.
+
 Tests run with Bun 1.4.4, the version CI pins. `make test` runs `npm test`,
 whose script is `bun test --timeout=120000 tests/`. Every suite imports its
 runner API (`describe`, `test`, `onTestFinished`, `test.skipIf`) from
