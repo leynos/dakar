@@ -325,13 +325,12 @@ estimates on large or cold-cache runs. The hard budget bounds admission
 estimates, not the provider's eventual bill, so operators watching real spend
 should read `reportedUsd` from the harness summary rather than the ledger.
 
-### 4.6 Recording is withheld on partial coverage
+### 4.6 Full coverage is required
 
-A successful review with truncated files, refused packs, or downgraded packs is
-deliberately not recorded to review history. The skill therefore tells agents
-to check `metrics.truncatedFiles`, `admissionRefusals`, and `lunaDowngrades`
-after every run, and to scale `--max-luna-calls`, `--transaction-max-files`,
-and the budget together on large diffs.
+The earlier trials above allowed partial results. Dakar now calculates demand
+per file kind and reports the required and allowed shard counts. Cap and budget
+failures stop before dispatch. A failed shard stops the audit. Only a complete
+review can record the head.
 
 ## 5. Design guidance for future editors
 

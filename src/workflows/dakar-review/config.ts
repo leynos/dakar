@@ -421,8 +421,8 @@ export function resolveWorkflowConfig(value: JsonValue | WorkflowArgs | undefine
     maxAuditCandidates: positiveLimit(args.maxAuditCandidates, 30, 100),
     maxCandidates: positiveLimit(args.maxCandidates, 30, 1000),
     maxFindings: positiveLimit(args.maxFindings, 20, 200),
-    maxLunaFlexCalls: positiveLimit(args.maxLunaFlexCalls, 4, 16),
-    maxTasks: positiveLimit(args.maxTasks, 8, 64),
+    maxLunaFlexCalls: positiveLimit(args.maxLunaFlexCalls, 16, 64),
+    maxTasks: positiveLimit(args.maxTasks, 64, 64),
     perCallTimeoutSeconds: boundedInteger(args.perCallTimeoutSeconds, 300, 30, 900),
     policyValid: policy.valid,
     // The host-prepared range is parsed by preparedReviewSchema and checked

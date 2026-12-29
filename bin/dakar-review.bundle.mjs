@@ -7637,6 +7637,11 @@ function buildRunScopedArgs(command, options, runId, extraArgs = []) {
 }
 function printWorkflowOutput(output, format) {
   if (format === "markdown") {
+    if (output.reportMarkdown && output.metrics?.shardCap !== void 0) {
+      process.stdout.write(`Review shards: ${output.metrics.requiredShards} required (cap ${output.metrics.shardCap}).
+
+`);
+    }
     process.stdout.write(`${output.reportMarkdown || prettyJson(output)}
 `);
   } else {
@@ -7920,7 +7925,7 @@ Options:
   --base <ref>                Base ref for first review (default: origin/main)
   --head <ref>                Head ref to review (default: HEAD)
   --state-root <path>         Isolated review-history root
-  --max-tasks <n>             Maximum planned review tasks
+  --max-tasks <n>             Secondary shard cap (default and maximum: 64)
   --max-candidates <n>        Maximum candidates sent to verification
   --max-findings <n>          Maximum accepted findings
   --synthesis-model <model>   Synthesis model (default: gpt-5.5)
@@ -7935,7 +7940,7 @@ Options:
 
 Review tuning (bounds enforced by the workflow; the CLI only forwards):
   --budget-gbp <n>                   Hard admission budget in GBP (default: 0.15)
-  --max-luna-calls <n>               Maximum Luna Flex finder calls (default: 4)
+  --max-luna-calls <n>               Automatic shard cap (default: 16, maximum: 64)
   --transaction-max-files <n>        Maximum files per finder pack (default: 5)
   --transaction-max-input-tokens <n> Finder input-token estimate (default: 12000)
   --transaction-max-output-tokens <n> Finder output-token estimate (default: 2000)
