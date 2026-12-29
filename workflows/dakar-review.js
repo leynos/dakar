@@ -9438,11 +9438,15 @@ function taskPrompt(task, prepared, context, contextGuidance = "") {
     "",
     "Instructions:",
     "1. Apply only the normalized review policy guidance selected for this evidence pack below.",
-    "2. Inspect only the changed range and files assigned to this task.",
+    "2. Review every assigned file in the changed range. Report candidates only on assigned changed paths.",
+    "   Count each assigned file actually examined once in filesInspected. Exclude supporting reads.",
+    "   For each change, identify the contract a caller, test or user relies on. Trace a concrete input or state through the base and head revisions.",
+    "   When a question crosses the assignment boundary, read the smallest relevant caller, implementation, test, configuration or example elsewhere in this repository at those revisions.",
+    "   Follow the actual call path. Check for guards, alternate handling or documented intent that would disprove the concern. Omit disproved concerns.",
     "3. Return candidates, not final conclusions. A later high-reasoning verifier may reject them.",
     "4. It is correct to return zero candidates. Use noFindingsReason when the task is not applicable.",
     "5. Prefer correctness, security, broken tests, behavioural gaps, and explicit policy violations over style comments.",
-    "6. Every candidate must cite concrete evidence from a changed file, diff hunk, command output, or policy rule.",
+    "6. For each candidate, explain the trigger, expected and actual behaviour and corrective action. Cite the assigned change and any supporting evidence.",
     "",
     `Task id: ${task.taskId}`,
     `Task kind: ${task.kind}`,
@@ -9859,7 +9863,7 @@ var CANDIDATE_SCHEMA = {
       policyRefs: { type: "array", items: { type: "string" }, description: "Review-policy references the finding cites." }
     }, required: ["title", "severity", "path", "detail", "evidence", "confidence"] } },
     metrics: { type: "object", additionalProperties: false, description: "Coverage counters for the task.", properties: {
-      filesInspected: { type: "integer", description: "Number of files the task examined." },
+      filesInspected: { type: "integer", description: "Number of distinct assigned files examined, excluding supporting reads." },
       findingsProposed: { type: "integer", description: "Number of findings proposed before deduplication and capping." },
       noFindings: { type: "boolean", description: "Explicit signal that the task deliberately found nothing." }
     }, required: ["filesInspected", "findingsProposed"] }

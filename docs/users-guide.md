@@ -304,6 +304,12 @@ passed to the workflow.
 
 ### Context tools: CodeGraph and DeepWiki
 
+A finder reviews every file in its assignment and reports findings only on
+those paths. It can read related files at the base and head revisions to check
+a specific question. For example, a reviewer checking a changed usage example
+can compare it with the parser's required arguments. This works without
+optional context tools.
+
 When the operator's `mcp` CLI is on `PATH`, finder prompts describe two
 optional context tools. The CLI attempts CodeGraph warmup before dispatch only
 when the reviewed head is checked out and the worktree is clean; otherwise it

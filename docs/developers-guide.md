@@ -756,6 +756,12 @@ caps the resulting candidates at `maxAuditCandidates` before the single Terra
 Flex audit call (`gpt-5.6-terra`, high reasoning) returns one verdict per
 candidate.
 
+In `taskPrompt()`, the assignment controls which paths can receive findings. A
+finder can consult other files as evidence. It counts only distinct assigned
+files examined in `filesInspected`. Supporting reads cannot satisfy a missing
+inspection. Keep the scoped diff and path checks in place when changing the
+investigation instructions.
+
 After reconciliation, `assembleSarif()` copies immutable Luna evidence and
 attaches Terra decisions by stable candidate identifier. It also records gate
 outcomes, lane/tier provenance, the complete estimated ledger, reported usage
