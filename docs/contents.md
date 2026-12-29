@@ -33,6 +33,8 @@ document for a task, then follow the inline links.
 - [Dakar review design](dakar-review-design.md) — the living architecture
   reference for the review workflow: constraints, data flow, and intended
   evolution.
+- [Distributing related changes across review shards](design/related-change-distribution.md)
+  — a proposal for graph-based assignment, shared evidence, and coverage checks.
 - [Initial workflow design](design/initial-workflow.md) — the design of the
   first routed divide-and-conquer review pass and the compiled-source boundary.
 - [Review skill design](review-skill-design.md) — the pinned evaluation
