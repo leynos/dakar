@@ -1,8 +1,8 @@
 # Distributing related changes across review shards
 
-**Proposal, 29 December 2026.** Base revision
+**Opt-in implementation, 29 December 2026.** Design baseline
 [`cb2e748`](https://github.com/leynos/dakar/tree/cb2e74898e9166ad2a6ff3041028357ac12d9c49).
-This document specifies a candidate implementation for
+This document specifies the optional graph route towards
 [roadmap item 6.1.2](../roadmap.md#61-static-analysis-and-codegraph-ingestion).
 It leaves that item's prerequisite, 6.1.1, and the shipped defaults in place.
 
@@ -103,28 +103,27 @@ falls back to path planning. Keep existing interactive Model Context Protocol
 Use a separately installed, version-locked Node helper outside Open Dynamic
 Workflows (ODW). Resolve its absolute path from trusted host configuration,
 never from a project install. Do not download code at review time. Keep the
-workflow's import restrictions in [ADR 0001][compile]. The proposed helper runs
-without credentials or network access and can read only its runtime and two
-private snapshot directories. Require an enforced filesystem boundary,
-including for configuration resolution. An explicit file list alone does not
-confine a resolver. Run no repository hooks, scripts, external diff drivers, or
-package installation.
+workflow's import restrictions in [ADR 0001][compile]. The helper runs without
+credentials or network access and can read only its runtime and two private
+snapshot directories. Require an enforced filesystem boundary, including for
+configuration resolution. An explicit file list alone does not confine a
+resolver. Run no repository hooks, scripts, external diff drivers, or package
+installation.
 
 Materialize regular Git blobs from each tree, skipping symlinks, submodules,
 binary content, instruction files, and paths outside repository policy. Never
-follow a symlink to fill a gap. Start with a ceiling of 5,000 eligible files,
-64 MiB total per tree, and 1 MiB per file. Visit changed paths first, then
-remaining paths in byte order. Exclude individual oversized files with a count.
-If a tree exceeds the total limits, use only changed paths in both trees and
-mark coverage partial. If even that exceeds a limit, abandon the graph. Kill
-the helper and its children on timeout, memory limit (initially 1 GiB), or
-output overflow. Remove private snapshots on exit. Disable disk caching in the
-first version.
+follow a symlink to fill a gap. Exclude blobs larger than 1 MiB. If either tree
+exceeds 128 eligible files or 64 MiB, use only changed files in both trees and
+mark coverage partial. Full indexing of larger fixtures exceeded the ten-second
+allowance. Reject changed-only trees above 5,000 files or 64 MiB. Limit the
+helper to 2 GiB of address space and 512 MiB of old-space heap. V8 could not
+reliably start with a 1 GiB address-space ceiling. Stop the helper on timeout
+or output overflow. Remove private snapshots on exit and disable disk caching.
 
 For each snapshot, call [`buildProjectIndexFromFiles`][core-index] with the
 manifest and `cache: "off"`. Read internal file dependencies from
 `index.graph.edges`. Build the [detailed symbol graph][core-symbol] with a
-50,000-edge limit. Use [`findCallHierarchy`][core-call] at depth one in both
+50,000-edge limit. Use [`queryCallHierarchy`][core-call] at depth one in both
 directions for definitions intersecting changed hunks. Include calls whose call
 site changed even if their target stayed constant. Cap each query at 16 symbols
 and four sites per symbol. Record truncation, unresolved targets, and backend
@@ -174,7 +173,7 @@ Use a strict, bounded sub-schema with the following fields.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `version`, `mode`          | Literal version 1 and the requested host mode.                                                                                                         |
 | `reviewBase`, `headCommit` | Exact prepared commit identifiers.                                                                                                                     |
-| `paths`                    | Indexed records of base and head names, each nullable on one side. Changed entries come first in prepared order. Additional entries are context only.  |
+| `paths`                    | Indexed records of base and head names, empty on an absent side. Changed entries come first in prepared order. Additional entries are context only.    |
 | `edges`                    | Directed records with source and target indices, side, relation enum, and one-based location for each endpoint. At least one endpoint must be changed. |
 | `provenance`               | Provider name, locked version, backend, and counts of omitted and unresolved records.                                                                  |
 
@@ -192,14 +191,14 @@ plan. Bound provider stdout at 4 MiB before parsing and reject partial JSON.
 Parse optional graph data separately so an invalid graph can never invalidate a
 valid base review.
 
-The CLI currently passes the entire serialized input as one argument. For graph
-modes, send the complete input through ODW's `--args @file` form in both quiet
-and telemetry launches. Write a mode-0600 file in a private run directory
-outside the reviewed tree, remove it once ODW has read it, and clean it up on
-launch failure. Never place provider credentials in that file. Exercise both
-launch paths with a maximum-size packet. If the file cannot be prepared,
-discard the graph before launching the baseline. A lost run identifier after
-launch must use existing recovery, never a second dispatch.
+The path route passes the serialized input as one argument. For graph modes,
+send the complete input through ODW's `--args @file` form in both quiet and
+telemetry launches. Write a mode-0600 file in a private run directory outside
+the reviewed tree, remove it when ODW returns, and clean it up on launch
+failure. Never place provider credentials in that file. Exercise both launch
+paths with a maximum-size packet. If the file cannot be prepared, discard the
+graph before launching the baseline. A lost run identifier after launch must
+use existing recovery, never a second dispatch.
 
 ## Refine ownership without adding calls
 

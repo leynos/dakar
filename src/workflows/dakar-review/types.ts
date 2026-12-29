@@ -152,6 +152,12 @@ export interface WorkflowArgs {
 
 /** Captures the deterministic review range returned by the state helper. */
 export interface PreparedReview {
+  /** Optional untrusted graph packet, validated separately from ownership. */
+  changeGraph?: unknown
+  /** Diagnostic when the host cannot supply graph evidence. */
+  graphFallback?: string
+  /** Elapsed milliseconds spent extracting graph evidence. */
+  graphMillis?: number
   /** True when this head commit was already recorded reviewed; the workflow returns early. */
   alreadyReviewed?: boolean
   /** Repository-relative changed-file paths; doubles as the containment whitelist for candidates. */
@@ -202,6 +208,8 @@ export interface DeterministicGateResult {
 
 /** Defines one bounded, model-routed unit of changed-file review work. */
 export interface ReviewTask {
+  /** Optional, untrusted evidence locations outside the assignment. */
+  pointers?: string[]
   /** Codex adapter name derived from the assigned model's reasoning level. */
   adapter: string
   /** Full `model/reasoning` identifier passed to the agent primitive. */
@@ -256,6 +264,8 @@ export interface CandidateResult {
   metrics: {
     /** Number of files the task actually examined. */
     filesInspected: number
+    /** Distinct zero-based owner indices examined by a graph finder. */
+    inspectedIndices?: number[]
     /** Number of findings the task proposed before deduplication and capping. */
     findingsProposed: number
     /** Explicit "nothing to report" signal, distinguishing an empty result from an omission. */

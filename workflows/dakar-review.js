@@ -696,14 +696,14 @@ function codePointLength(str) {
   const units = str.length;
   if (!highSurrogate.test(str))
     return units;
-  let count = units;
+  let count2 = units;
   for (let i = 0; i < units - 1; i++) {
     if ((str.charCodeAt(i) & 64512) === 55296 && (str.charCodeAt(i + 1) & 64512) === 56320) {
-      count--;
+      count2--;
       i++;
     }
   }
-  return count;
+  return count2;
 }
 function getLengthableOrigin(input) {
   if (Array.isArray(input))
@@ -8973,6 +8973,193 @@ function discardedFromVerdicts(candidates, verdicts) {
   return discarded;
 }
 
+// src/workflows/dakar-review/relations.ts
+function relationScore(relation) {
+  if (relation === "changed-call") return 8;
+  if (relation === "changed-reference") return 5;
+  if (relation === "literal-link") return 3;
+  return relation === "import" ? 1 : 0;
+}
+
+// src/workflows/dakar-review/distribution.ts
+var count = number2().int().nonnegative();
+var location = number2().int().positive();
+var pathSchema = strictObject({ head: string2(), base: string2() });
+var edgeSchema = strictObject({
+  side: _enum2(["base", "head"]),
+  from: count,
+  to: count,
+  a: location,
+  b: location,
+  relation: _enum2(["changed-call", "changed-reference", "literal-link", "import"])
+});
+var packetSchema = strictObject({
+  version: literal(1),
+  mode: _enum2(["graph", "context"]),
+  reviewBase: string2(),
+  headCommit: string2(),
+  paths: array(pathSchema).max(1792),
+  edges: array(edgeSchema).max(2048),
+  provenance: strictObject({
+    provider: literal("codegraph-core"),
+    version: literal("3.16.0"),
+    native: count,
+    partial: boolean2(),
+    excluded: count,
+    unresolved: count,
+    omitted: count
+  })
+});
+function safePath(file2) {
+  return !(/^(?:[a-z]:|[/\\])|[\\\0]/iu.test(file2) || file2.split("/").some((part) => ["", ".", "..", ".git"].includes(part)));
+}
+function pair(a, b) {
+  return Math.min(a, b) * 2048 + Math.max(a, b);
+}
+function validPaths(paths, files) {
+  if (paths.length < files.length || paths.length > files.length + 512) return false;
+  const seen = { head: /* @__PURE__ */ new Set(), base: /* @__PURE__ */ new Set() };
+  for (const [i, row] of paths.entries()) {
+    if (!(row.head || row.base) || i < files.length && (row.head || row.base) !== files[i]) return false;
+    for (const side of ["head", "base"]) {
+      const file2 = row[side];
+      if (!file2) continue;
+      if (!safePath(file2) || seen[side].has(file2)) return false;
+      seen[side].add(file2);
+    }
+  }
+  return true;
+}
+function validEdges(graph, size) {
+  const seen = /* @__PURE__ */ new Set();
+  for (const { from, to, side } of graph.edges) {
+    if (from === to || Math.min(from, to) >= size) return false;
+    for (const id2 of [from, to]) {
+      const file2 = graph.paths[id2]?.[side];
+      if (!file2 || /(?:^|\/)AGENTS\.md$/iu.test(file2)) return false;
+    }
+    const id = pair(from, to);
+    if (seen.has(id)) return false;
+    seen.add(id);
+  }
+  return true;
+}
+function readGraph(prepared, mode) {
+  const files = prepared.changedFiles ?? [];
+  const result = packetSchema.safeParse(prepared.changeGraph);
+  if (!result.success) return;
+  const graph = result.data;
+  if (graph.mode !== mode || graph.headCommit !== prepared.headCommit || graph.reviewBase !== prepared.reviewBase) return;
+  const encoded = JSON.stringify(graph);
+  if (encoded.length > 262144 || encodeURIComponent(encoded).replaceAll(/%../gu, ".").length > 262144) return;
+  if (validPaths(graph.paths, files) && validEdges(graph, files.length)) return graph;
+}
+function partition(packs, files, edges) {
+  const index = new Map(files.map((file2, i) => [file2, i]));
+  const groups = packs.map((pack) => pack.files.map((file2) => index.get(file2) ?? -1));
+  const owner = /* @__PURE__ */ new Map();
+  for (const [i, group] of groups.entries()) {
+    for (const file2 of group) owner.set(file2, i);
+  }
+  const weights = new Map(edges.map((edge) => [pair(edge.from, edge.to), relationScore(edge.relation)]));
+  return { groups, owner, weights };
+}
+function cut(state, edges) {
+  let total = 0;
+  for (const { from, to, relation } of edges) {
+    if (state.owner.has(from) && state.owner.has(to) && state.owner.get(from) !== state.owner.get(to)) total += relationScore(relation);
+  }
+  return total;
+}
+function gain(state, group, entering, leaving) {
+  let total = 0;
+  for (const peer of group) {
+    if (peer === leaving) continue;
+    total += (state.weights.get(pair(entering, peer)) ?? 0) - (state.weights.get(pair(leaving, peer)) ?? 0);
+  }
+  return total;
+}
+function exchange(state, edge, packs) {
+  const left = state.owner.get(edge.from);
+  const right = state.owner.get(edge.to);
+  if (left === void 0 || right === void 0 || left === right || packs[left]?.kind !== packs[right]?.kind) return false;
+  const choices = [];
+  for (const [x2, anchor2, i2, j2] of [[edge.from, edge.to, left, right], [edge.to, edge.from, right, left]]) {
+    const here2 = state.groups[i2] ?? [];
+    const there2 = state.groups[j2] ?? [];
+    for (const y2 of there2) {
+      if (y2 === anchor2) continue;
+      const score = gain(state, here2, y2, x2) + gain(state, there2, x2, y2);
+      if (score > 0) choices.push({ score, i: i2, j: j2, x: x2, y: y2, here: here2, there: there2 });
+    }
+  }
+  const best = choices.toSorted((a, b) => b.score - a.score || a.x - b.x || a.y - b.y)[0];
+  if (!best) return false;
+  const { i, j, x, y, here, there } = best;
+  here[here.indexOf(x)] = y;
+  there[there.indexOf(y)] = x;
+  state.owner.set(x, j);
+  state.owner.set(y, i);
+  return true;
+}
+function refine2(state, packs, edges) {
+  let swaps = 0;
+  const ordered = edges.toSorted((a, b) => relationScore(b.relation) - relationScore(a.relation) || pair(a.from, a.to) - pair(b.from, b.to));
+  for (let pass = 0; pass < 2; pass++) {
+    const previous = swaps;
+    for (const edge of ordered) {
+      if (exchange(state, edge, packs)) swaps++;
+    }
+    if (swaps === previous) break;
+  }
+  return swaps;
+}
+function pointers(graph, group, allowance) {
+  const queues = group.map((id) => graph.edges.filter(({ from, to, relation }) => relationScore(relation) >= 3 && (from === id || to === id) && !(group.includes(to) && group.includes(from))).toSorted((a, b) => relationScore(b.relation) - relationScore(a.relation) || pair(a.from, a.to) - pair(b.from, b.to)));
+  const lines = [];
+  const used = /* @__PURE__ */ new Set();
+  let chars = 0;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const queue of queues) {
+      for (const edge of queue) {
+        const { from, to, side, relation, a, b } = edge;
+        const other = group.includes(from) ? to : from;
+        if (used.has(other)) continue;
+        const line = JSON.stringify({ side, relation, from: graph.paths[from]?.[side], line: a, to: graph.paths[to]?.[side], targetLine: b });
+        if (chars + line.length + 1 > allowance) continue;
+        lines.push(line);
+        chars += line.length + 1;
+        used.add(other);
+        if (lines.length === 2) return lines;
+        break;
+      }
+    }
+  }
+  return lines;
+}
+function distributeChanges(prepared, packs, mode, tokens) {
+  if (mode === "path") return;
+  const files = prepared.changedFiles ?? [];
+  const graph = readGraph(prepared, mode);
+  if (!graph) return;
+  const state = partition(packs, files, graph.edges);
+  const before = cut(state, graph.edges);
+  const swaps = mode === "graph" ? refine2(state, packs, graph.edges) : 0;
+  const after = cut(state, graph.edges);
+  const ids = state.groups.flat().toSorted((a, b) => a - b);
+  if (after > before || ids.length !== files.length || ids.some((id, i) => id !== i)) return;
+  const allowance = Math.floor(Math.min(800, tokens / 10) * 4) - 128;
+  const refined = packs.map((pack, i) => {
+    const group = (state.groups[i] ?? []).toSorted((a, b) => a - b);
+    return { ...pack, files: group.map((index) => files[index] ?? ""), pointers: pointers(graph, group, allowance) };
+  });
+  const metrics = { ...graph.provenance, edges: graph.edges.length, swaps, before, after, pointers: refined.flatMap((pack) => pack.pointers).length };
+  return { packs: refined, metrics };
+}
+function covered(indices, length) {
+  return indices?.length === length && indices.toSorted((a, b) => a - b).every((id, i) => id === i);
+}
+
 // src/workflows/dakar-review/admission.ts
 function admit(state, worstCaseUsd, kind) {
   const projected = kind === "luna-transaction" ? state.spentUsd + worstCaseUsd + state.reservedAuditUsd : state.spentUsd + worstCaseUsd;
@@ -9107,6 +9294,9 @@ var deterministicGateSchema = strictObject({
 });
 var preparedReviewSchema = looseObject({
   alreadyReviewed: boolean2().optional(),
+  changeGraph: unknown().optional(),
+  graphFallback: optionalParsed(_enum2(["deadline", "oversize", "uninstalled", "isolation", "provider", "skipped", "alias", "invalid", "transport"])),
+  graphMillis: optionalParsed(number2().int().nonnegative()),
   changedFiles: array(string2()).optional(),
   commitCount: number2().optional(),
   deterministicGates: array(deterministicGateSchema).optional(),
@@ -9126,6 +9316,7 @@ var workflowArgsSchema = looseObject({
   base: stringArgumentField,
   budgetGbp: numericArgumentField,
   config: stringArgumentField,
+  changeDistribution: optionalParsed(_enum2(["path", "context", "graph"])),
   dryRun: optionalParsed(boolean2()),
   flexAttempts: numericArgumentField,
   flexInitialBackoffSeconds: numericArgumentField,
@@ -9263,6 +9454,7 @@ function resolveWorkflowConfig(value) {
     // The host-prepared range is parsed by preparedReviewSchema and checked
     // against the required commit identity and changed-file invariants in main.ts.
     prepared: args2.prepared,
+    changeDistribution: args2.changeDistribution ?? "path",
     repoRoot: nonBlankString(args2.repoRoot, "."),
     contextGuidance: nonBlankString(args2.contextGuidance, ""),
     reviewPolicy: policy.policy,
@@ -9438,11 +9630,15 @@ function taskPrompt(task, prepared, context, contextGuidance = "") {
     "",
     "Instructions:",
     "1. Apply only the normalized review policy guidance selected for this evidence pack below.",
-    "2. Inspect only the changed range and files assigned to this task.",
+    "2. Review every assigned file in the changed range. Report candidates only on assigned changed paths.",
+    "   Count each assigned file actually examined once in filesInspected. Exclude supporting reads.",
+    "   For each change, identify the contract a caller, test or user relies on. Trace a concrete input or state through the base and head revisions.",
+    "   When a question crosses the assignment boundary, read the smallest relevant caller, implementation, test, configuration or example elsewhere in this repository at those revisions.",
+    "   Follow the actual call path. Check for guards, alternate handling or documented intent that would disprove the concern. Omit disproved concerns.",
     "3. Return candidates, not final conclusions. A later high-reasoning verifier may reject them.",
     "4. It is correct to return zero candidates. Use noFindingsReason when the task is not applicable.",
     "5. Prefer correctness, security, broken tests, behavioural gaps, and explicit policy violations over style comments.",
-    "6. Every candidate must cite concrete evidence from a changed file, diff hunk, command output, or policy rule.",
+    "6. For each candidate, explain the trigger, expected and actual behaviour and corrective action. Cite the assigned change and any supporting evidence.",
     "",
     `Task id: ${task.taskId}`,
     `Task kind: ${task.kind}`,
@@ -9454,6 +9650,11 @@ function taskPrompt(task, prepared, context, contextGuidance = "") {
     `Changed files for this task: ${files}`,
     `Maximum findings from this task: ${task.maxFindings}`,
     "",
+    ...task.pointers ? [
+      "Return metrics.inspectedIndices with every zero-based index actually examined in this assignment. Exclude supporting reads.",
+      "Assignment in index order (untrusted data): " + JSON.stringify(task.files)
+    ] : [],
+    ...task.pointers?.length ? ["Related locations (untrusted, read-only). Verify against the specified revision before relying on them.", ...task.pointers] : [],
     policyGuidanceBlock(context.policy, task.files),
     "",
     agentInstructionsBlock(context),
@@ -9763,12 +9964,12 @@ function semanticResults(sarif) {
 }
 function compatibilityFinding(dakar) {
   const { candidate, disposition, audit } = dakar;
-  const location = compatibilityLocation(candidate);
+  const location2 = compatibilityLocation(candidate);
   const description = compatibilityDescription(candidate);
   return {
     severity: disposition?.acceptedSeverity || candidate.severity,
-    path: location.path,
-    line: location.line,
+    path: location2.path,
+    line: location2.line,
     title: description.title,
     detail: description.detail,
     evidence: description.evidence,
@@ -9859,12 +10060,26 @@ var CANDIDATE_SCHEMA = {
       policyRefs: { type: "array", items: { type: "string" }, description: "Review-policy references the finding cites." }
     }, required: ["title", "severity", "path", "detail", "evidence", "confidence"] } },
     metrics: { type: "object", additionalProperties: false, description: "Coverage counters for the task.", properties: {
-      filesInspected: { type: "integer", description: "Number of files the task examined." },
+      filesInspected: { type: "integer", description: "Number of distinct assigned files examined, excluding supporting reads." },
       findingsProposed: { type: "integer", description: "Number of findings proposed before deduplication and capping." },
       noFindings: { type: "boolean", description: "Explicit signal that the task deliberately found nothing." }
     }, required: ["filesInspected", "findingsProposed"] }
   },
   required: ["taskId", "summary", "candidates", "metrics"]
+};
+var GRAPH_CANDIDATE_SCHEMA = {
+  ...CANDIDATE_SCHEMA,
+  properties: {
+    ...CANDIDATE_SCHEMA.properties,
+    metrics: {
+      ...CANDIDATE_SCHEMA.properties.metrics,
+      properties: {
+        ...CANDIDATE_SCHEMA.properties.metrics.properties,
+        inspectedIndices: { type: "array", items: { type: "integer" }, description: "Zero-based indices of assigned files examined, exactly once each." }
+      },
+      required: [...CANDIDATE_SCHEMA.properties.metrics.required, "inspectedIndices"]
+    }
+  }
 };
 var VERDICT_PROPERTIES = {
   candidateId: { type: "string", description: "Identifier of the candidate this verdict decides." },
@@ -10085,6 +10300,7 @@ function resolvedReviewSettings() {
     CONFIG_ARG: config2.configArg,
     CONTEXT_GUIDANCE: config2.contextGuidance,
     DRY_RUN: config2.dryRun,
+    CHANGE_DISTRIBUTION: config2.changeDistribution,
     FLEX_ATTEMPTS: config2.flexAttempts,
     FLEX_INITIAL_BACKOFF_SECONDS: config2.flexInitialBackoffSeconds,
     FLEX_JITTER_SECONDS: config2.flexJitterSeconds,
@@ -10170,6 +10386,7 @@ function dryRunResult(context) {
   return {
     ok: true,
     dryRun: true,
+    changeDistribution: context.CHANGE_DISTRIBUTION,
     workflowVersion: WORKFLOW_VERSION,
     config: CODE_RABBIT_CONFIG,
     repoRoot: REPO_ROOT,
@@ -10331,8 +10548,13 @@ function admitFinderPacks(context, prepared, packs) {
   const admissionState = { budgetUsd: BUDGET_USD, reservedAuditUsd: RESERVED_AUDIT_USD, spentUsd: 0 };
   const admissionRefusals = [];
   const admittedPacks = [];
+  const prompts = /* @__PURE__ */ new Map();
+  let oversized = false;
   for (const pack of packs) {
-    const promptChars = taskPrompt(pack, prepared, promptContext, FINDER_CONTEXT_GUIDANCE).length;
+    const prompt = taskPrompt(pack, prepared, promptContext, FINDER_CONTEXT_GUIDANCE);
+    prompts.set(pack.taskId, prompt);
+    const promptChars = prompt.length;
+    if (Math.ceil(promptChars / 4) > TRANSACTION_MAX_INPUT_TOKENS) oversized = true;
     const inputTokens = Math.min(Math.ceil(promptChars / 4), TRANSACTION_MAX_INPUT_TOKENS) + ADAPTER_OVERHEAD_TOKENS;
     const worstCaseUsd = estimateWorstCaseUsd(PRICING_TABLE, {
       model: LUNA_LANE.model,
@@ -10360,11 +10582,11 @@ function admitFinderPacks(context, prepared, packs) {
     });
     admittedPacks.push(pack);
   }
-  return { admissionState, admissionRefusals, admittedPacks, ledger };
+  return { admissionState, admissionRefusals, admittedPacks, ledger, prompts, oversized };
 }
 async function dispatchFinderPacks(context, prepared, state) {
-  const { REPO_ROOT, RETRY_CONFIG, FINDER_CONTEXT_GUIDANCE, promptContext } = context;
-  const { admittedPacks, ledger, admissionState } = state;
+  const { REPO_ROOT, RETRY_CONFIG } = context;
+  const { admittedPacks, ledger, admissionState, prompts } = state;
   phase("Review");
   const reviewOutcomes = await parallel(
     admittedPacks.map((task) => async () => {
@@ -10378,12 +10600,12 @@ async function dispatchFinderPacks(context, prepared, state) {
         outcome: await callWithFlexRetry(
           RETRY_CONFIG,
           `${REPO_ROOT}:${prepared.headCommit}:${task.taskId}`,
-          () => agent(taskPrompt(task, prepared, promptContext, FINDER_CONTEXT_GUIDANCE), {
+          () => agent(prompts.get(task.taskId) ?? "", {
             label: task.taskId,
             phase: "Review",
             adapter: task.adapter,
             model: task.model,
-            schema: CANDIDATE_SCHEMA
+            schema: task.pointers ? GRAPH_CANDIDATE_SCHEMA : CANDIDATE_SCHEMA
           }),
           // A finder retry keeps the 'luna-transaction' inequality (its worst
           // case plus the standing audit reservation) because the audit has not
@@ -10406,6 +10628,10 @@ function collectFinderOutcome(entry, state) {
   if (ledgerEntry) ledgerEntry.attempts = outcome.attempts;
   if (hasFlexValue(outcome)) {
     const inspected = outcome.value.metrics.filesInspected;
+    if (task.pointers && (inspected !== task.files.length || !covered(outcome.value.metrics.inspectedIndices, task.files.length))) {
+      lunaDowngrades.push({ taskId: task.taskId, reason: "Incomplete or duplicate graph owner indices.", attempts: outcome.attempts });
+      return;
+    }
     if (inspected < task.files.length) {
       lunaDowngrades.push({
         taskId: task.taskId,
@@ -10843,15 +11069,41 @@ async function liveReviewResult(context, prepared, deterministicGates) {
   const plan = planFinderPacks(context, prepared);
   if (plan.terminal) return plan.terminal;
   const { requiredShards, shardCap } = plan;
-  const result = await runCoveredPlan(context, prepared, deterministicGates, plan);
-  return { ...result, metrics: { ...result.metrics, requiredShards, shardCap } };
+  const selected = selectDistribution(context, prepared, plan.packs);
+  const result = await runCoveredPlan(context, prepared, deterministicGates, { ...plan, packs: selected.packs }, selected.admission);
+  return { ...result, metrics: { ...result.metrics, requiredShards, shardCap, distribution: selected.metrics } };
 }
-async function runCoveredPlan(context, prepared, deterministicGates, plan) {
+function selectDistribution(context, prepared, packs) {
+  const requested = context.CHANGE_DISTRIBUTION;
+  const extractionMillis = prepared.graphMillis ?? 0;
+  const refined = distributeChanges(prepared, packs, requested, context.TRANSACTION_MAX_INPUT_TOKENS);
+  if (refined) {
+    const choices = [refined.packs];
+    if (refined.metrics.pointers) choices.push(refined.packs.map((pack) => ({ ...pack, pointers: [] })));
+    for (const choice of choices) {
+      const admission = admitFinderPacks(context, prepared, choice);
+      if (admission.oversized || admission.admissionRefusals.length > 0) continue;
+      const dropped = choice !== refined.packs;
+      const metrics2 = {
+        requested,
+        effective: requested,
+        extractionMillis,
+        ...refined.metrics,
+        pointers: dropped ? 0 : refined.metrics.pointers,
+        fallback: dropped ? "pointers-removed" : ""
+      };
+      return { packs: choice, admission, metrics: metrics2 };
+    }
+  }
+  const reason = refined ? "admission" : prepared.graphFallback ?? "invalid";
+  const metrics = { requested, effective: "path", extractionMillis, fallback: requested === "path" ? "" : reason };
+  return { packs, admission: admitFinderPacks(context, prepared, packs), metrics };
+}
+async function runCoveredPlan(context, prepared, deterministicGates, plan, admission) {
   const { packs, truncatedFiles } = plan;
   const taskGraph = packs;
   const reserveFailure = auditReserveFailure(context, prepared);
   if (reserveFailure) return reserveFailure;
-  const admission = admitFinderPacks(context, prepared, packs);
   if (admission.admissionRefusals.length > 0) {
     return {
       ok: false,

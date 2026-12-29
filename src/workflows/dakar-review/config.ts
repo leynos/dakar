@@ -91,6 +91,9 @@ const deterministicGateSchema = z.strictObject({
 /** Prepared review boundary schema. @internal */
 export const preparedReviewSchema = z.looseObject({
   alreadyReviewed: z.boolean().optional(),
+  changeGraph: z.unknown().optional(),
+  graphFallback: optionalParsed(z.enum(['deadline', 'oversize', 'uninstalled', 'isolation', 'provider', 'skipped', 'alias', 'invalid', 'transport'])),
+  graphMillis: optionalParsed(z.number().int().nonnegative()),
   changedFiles: z.array(z.string()).optional(),
   commitCount: z.number().optional(),
   deterministicGates: z.array(deterministicGateSchema).optional(),
@@ -111,6 +114,7 @@ export const workflowArgsSchema = z.looseObject({
   base: stringArgumentField,
   budgetGbp: numericArgumentField,
   config: stringArgumentField,
+  changeDistribution: optionalParsed(z.enum(['path', 'context', 'graph'])),
   dryRun: optionalParsed(z.boolean()),
   flexAttempts: numericArgumentField,
   flexInitialBackoffSeconds: numericArgumentField,
@@ -182,6 +186,8 @@ export interface WorkflowConfig {
   readonly maxTasks: number
   /** Pre-resolved review range and state supplied by the caller, or undefined to prepare it during the run. */
   readonly prepared: PreparedReview | undefined
+  /** Optional planner selected by the calling host. */
+  readonly changeDistribution: string
   /** Non-blank repository root, defaulting to `.` when blank. */
   readonly repoRoot: string
   /** Optional host-translated context capability guidance for finder prompts. */
@@ -428,6 +434,7 @@ export function resolveWorkflowConfig(value: JsonValue | WorkflowArgs | undefine
     // The host-prepared range is parsed by preparedReviewSchema and checked
     // against the required commit identity and changed-file invariants in main.ts.
     prepared: args.prepared,
+    changeDistribution: args.changeDistribution ?? 'path',
     repoRoot: nonBlankString(args.repoRoot, '.'),
     contextGuidance: nonBlankString(args.contextGuidance, ''),
     reviewPolicy: policy.policy,

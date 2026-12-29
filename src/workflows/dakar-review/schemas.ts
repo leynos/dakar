@@ -27,12 +27,28 @@ export const CANDIDATE_SCHEMA = {
       policyRefs: { type: 'array', items: { type: 'string' }, description: 'Review-policy references the finding cites.' },
     }, required: ['title', 'severity', 'path', 'detail', 'evidence', 'confidence'] } },
     metrics: { type: 'object', additionalProperties: false, description: 'Coverage counters for the task.', properties: {
-      filesInspected: { type: 'integer', description: 'Number of files the task examined.' },
+      filesInspected: { type: 'integer', description: 'Number of distinct assigned files examined, excluding supporting reads.' },
       findingsProposed: { type: 'integer', description: 'Number of findings proposed before deduplication and capping.' },
       noFindings: { type: 'boolean', description: 'Explicit signal that the task deliberately found nothing.' },
     }, required: ['filesInspected', 'findingsProposed'] },
   },
   required: ['taskId', 'summary', 'candidates', 'metrics'],
+}
+
+/** Require explicit owner indices for an enriched task. @internal */
+export const GRAPH_CANDIDATE_SCHEMA = {
+  ...CANDIDATE_SCHEMA,
+  properties: {
+    ...CANDIDATE_SCHEMA.properties,
+    metrics: {
+      ...CANDIDATE_SCHEMA.properties.metrics,
+      properties: {
+        ...CANDIDATE_SCHEMA.properties.metrics.properties,
+        inspectedIndices: { type: 'array', items: { type: 'integer' }, description: 'Zero-based indices of assigned files examined, exactly once each.' },
+      },
+      required: [...CANDIDATE_SCHEMA.properties.metrics.required, 'inspectedIndices'],
+    },
+  },
 }
 
 /** Enumerates the per-candidate verdict fields shared by the item and audit schemas. */
