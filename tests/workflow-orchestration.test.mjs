@@ -838,3 +838,18 @@ test('a complete successful review still emits recordInput and no recordWithheld
   assert.ok(result.recordInput, 'complete coverage remains recordable')
   assert.equal(result.recordWithheld, undefined)
 })
+
+test('language routers follow assigned files once each and never enter the audit', async () => {
+  const languageSkills = { rust: 'RUST_ROUTER', python: 'PYTHON_ROUTER', typescript: 'TS_ROUTER' }
+  const { prompts, result } = await runWorkflow({
+    changedFiles: ['lib/a.rs', 'lib/b.rs', 'lib/c.pyi', 'lib/d.mjs', 'docs/example.ts.md'],
+    knobs: { languageSkills, budgetGbp: 0.5 },
+  })
+  assert.equal(result.ok, true)
+  for (const marker of Object.values(languageSkills)) {
+    assert.equal([...prompts.values()].join('\n').split(marker).length, 2)
+    assert.ok(prompts.get('luna-flex-1').includes(marker))
+  }
+  assert.doesNotMatch(prompts.get('luna-flex-2'), /_ROUTER/u)
+  assert.doesNotMatch(prompts.get('audit'), /_ROUTER/u)
+})

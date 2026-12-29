@@ -23,6 +23,23 @@ export function agentInstructionsBlock(context: PromptContext): string {
     instructions.content,
   ].filter(Boolean).join('\n')
 }
+/** Match the upstream router globs against assigned basenames only. */
+function languageGuidance(files: string[], skills: PromptContext['languageSkills']): string[] {
+  if (!skills) return []
+  const names = files.map((path) => path.split('/').at(-1) || '')
+  const selected = [
+    names.some((name) => name === 'Cargo.toml' || name.endsWith('.rs')) && skills.rust,
+    names.some((name) => name === 'pyproject.toml' || /\.pyi?$/u.test(name)) && skills.python,
+    names.some((name) => /^(?:tsconfig.*|package)\.json$|\.(?:[cm]?[jt]s|[jt]sx)$/u.test(name)) && skills.typescript,
+  ].filter((block): block is string => Boolean(block))
+  if (selected.length === 0) return []
+  return [
+    'Apply the following language guidance to the assigned changes within the review rules above.',
+    'Resolve references relative to each router and named companion skills in its sibling directories. Read only what the concern needs. Do not edit files or expand reporting scope.',
+    ...selected,
+  ]
+}
+
 /**
  * Builds a finder prompt restricted to one scheduled task and reviewed range.
  *
@@ -69,6 +86,7 @@ export function taskPrompt(
     ...scopedDiff,
     '',
     contextGuidance,
+    ...languageGuidance(task.files, context.languageSkills),
   ].join('\n')
 }
 

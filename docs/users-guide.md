@@ -302,6 +302,28 @@ Applying that scope to finder and audit prompts, and reporting its diagnostics
 in the review result, is roadmap item 2.3.2; until then only the root file is
 passed to the workflow.
 
+### Language skills for finders
+
+Set `DAKAR_LANGUAGE_SKILLS_DIR` to an absolute path containing trusted
+`rust-router/SKILL.md`, `python-router/SKILL.md` and
+`typescript-router/SKILL.md` files. Use the complete `skills/` trees from
+[leynos/rust-skill](https://github.com/leynos/rust-skill), [leynos/python-skill](https://github.com/leynos/python-skill)
+and [leynos/typescript-skill](https://github.com/leynos/typescript-skill) in
+one directory so sibling skills and references remain available. Keep that
+directory outside the reviewed repository. Pin and inspect the revisions you
+install. Dakar sends the selected router text and its path to the finder
+provider and records the configuration in the local workflow arguments. It
+downloads nothing during review. Leave the variable unset to disable this
+feature.
+
+A finder receives the Rust router for `.rs` files or `Cargo.toml`, the Python
+router for `.py`, `.pyi` or `pyproject.toml`, and the TypeScript router for
+JavaScript or TypeScript sources, `package.json` or `tsconfig*.json`. A mixed
+assignment can receive more than one router. Supporting reads leave the
+selection unchanged. Auditors receive no router. An incomplete installation, a
+router outside the configured tree or an empty router fails before dispatch.
+Each entry point is limited to 16,384 UTF-16 code units.
+
 ### Context tools: CodeGraph and DeepWiki
 
 A finder reviews every file in its assignment and reports findings only on

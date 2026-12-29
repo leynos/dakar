@@ -15,18 +15,52 @@ var __export = (target, all) => {
 
 // bin/dakar-review.mjs
 import { spawn, spawnSync as spawnSync3 } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync as readFileSync2, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import nodePath3 from "node:path";
+import nodePath4 from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+
+// scripts/language-skills.mjs
+import { readFileSync, realpathSync } from "node:fs";
+import nodePath2 from "node:path";
+
+// scripts/repository-paths.mjs
+import nodePath from "node:path";
+function isRepositoryRelativePath(relativePath) {
+  if (nodePath.isAbsolute(relativePath)) return false;
+  if (relativePath === "..") return false;
+  if (relativePath.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`)) return false;
+  return true;
+}
+
+// scripts/language-skills.mjs
+function loadLanguageSkills(root, repoRoot) {
+  if (!root) return;
+  if (!nodePath2.isAbsolute(root)) throw new Error("DAKAR_LANGUAGE_SKILLS_DIR must be absolute");
+  const checkout = realpathSync(repoRoot);
+  const directory = realpathSync(root);
+  return Object.fromEntries(["rust", "python", "typescript"].map((language) => {
+    const name = `${language}-router`;
+    const file = realpathSync(nodePath2.join(directory, name, "SKILL.md"));
+    if (isRepositoryRelativePath(nodePath2.relative(checkout, file)) || !isRepositoryRelativePath(nodePath2.relative(directory, file))) {
+      throw new Error(`Expected ${name} inside the trusted skills directory and outside the reviewed checkout`);
+    }
+    const content = readFileSync(file, "utf8");
+    if (!content.trim() || content.length > 16384) throw new Error(`Invalid or oversized router: ${name}`);
+    return [language, `Language skill from ${file}
+${content}`];
+  }));
+}
+
+// bin/dakar-review.mjs
 import { deriveOdwConfig } from "../scripts/odw-config.mjs";
 
 // scripts/context-warmup.mjs
 import { spawnSync } from "node:child_process";
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync as realpathSync2, statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-import nodePath2 from "node:path";
+import nodePath3 from "node:path";
 import { randomUUID } from "node:crypto";
 
 // src/workflows/dakar-review/shell.ts
@@ -62,15 +96,6 @@ function contextToolsBlock(repoRoot, repoSlug) {
   ].join("\n");
 }
 
-// scripts/repository-paths.mjs
-import nodePath from "node:path";
-function isRepositoryRelativePath(relativePath) {
-  if (nodePath.isAbsolute(relativePath)) return false;
-  if (relativePath === "..") return false;
-  if (relativePath.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`)) return false;
-  return true;
-}
-
 // scripts/context-warmup.mjs
 var MAX_MARKDOWN_WARMUP_ATTEMPTS = 20;
 var CONTEXT_WARMUP_COMPLETION = Object.freeze({
@@ -99,7 +124,7 @@ var CONTEXT_WARMUP_BOUNDARY = Object.freeze({
   clock: CONTEXT_WARMUP_CLOCK,
   runGit: (args, options) => spawnSync("git", args, options),
   runMcp: (args, options) => spawnSync("mcp", args, options),
-  filesystem: Object.freeze({ realpath: realpathSync, stat: statSync }),
+  filesystem: Object.freeze({ realpath: realpathSync2, stat: statSync }),
   environment: Object.freeze({
     shouldSkip: () => Boolean(process.env.DAKAR_SKIP_CONTEXT_WARMUP),
     variables: () => process.env
@@ -211,7 +236,7 @@ function indexMarkdownContextCandidate(repoRoot, relPath, seen, context) {
   if (warmupTimeout(deadline, clock) === void 0) {
     return { attempted: false, succeeded: false, deadlineExhausted: true };
   }
-  const candidatePath = nodePath2.resolve(repoRoot, relPath);
+  const candidatePath = nodePath3.resolve(repoRoot, relPath);
   if (seen.has(candidatePath)) {
     return { attempted: false, succeeded: false, deadlineExhausted: false };
   }
@@ -232,8 +257,8 @@ function indexMarkdownContextCandidate(repoRoot, relPath, seen, context) {
 function repositoryMarkdownPath(repoRoot, relPath, filesystem) {
   try {
     const realRepoRoot = filesystem.realpath(repoRoot);
-    const markdownPath = filesystem.realpath(nodePath2.resolve(realRepoRoot, relPath));
-    const relativePath = nodePath2.relative(realRepoRoot, markdownPath);
+    const markdownPath = filesystem.realpath(nodePath3.resolve(realRepoRoot, relPath));
+    const relativePath = nodePath3.relative(realRepoRoot, markdownPath);
     if (!isRepositoryRelativePath(relativePath)) return { kind: "outside" };
     if (!filesystem.stat(markdownPath).isFile()) return { kind: "absent" };
     return { kind: "present", path: markdownPath };
@@ -7315,7 +7340,7 @@ var preparedSnapshotSchema = object({
   changedFiles: array(string2())
 }).loose();
 var REPORTED_USAGE_BOUNDARY = Object.freeze({
-  read: (path) => readFileSync(path, "utf8"),
+  read: (path) => readFileSync2(path, "utf8"),
   remove: (path) => rmSync(path, { force: true }),
   report: (message) => process.stderr.write(message)
 });
@@ -7327,14 +7352,14 @@ function clampLikeConfig(value, fallback, min, max) {
   const floored = Math.floor(Number(value));
   return Number.isFinite(floored) && floored >= min ? Math.min(floored, max) : fallback;
 }
-var packageRoot = nodePath3.resolve(nodePath3.dirname(fileURLToPath(import.meta.url)), "..");
-var workflowPath = nodePath3.join(packageRoot, "workflows", "dakar-review.js");
-var odwConfigPath = nodePath3.join(packageRoot, "odw.config.json");
-var piAgentDir = nodePath3.join(packageRoot, "adapters", "pi");
+var packageRoot = nodePath4.resolve(nodePath4.dirname(fileURLToPath(import.meta.url)), "..");
+var workflowPath = nodePath4.join(packageRoot, "workflows", "dakar-review.js");
+var odwConfigPath = nodePath4.join(packageRoot, "odw.config.json");
+var piAgentDir = nodePath4.join(packageRoot, "adapters", "pi");
 function writeDerivedOdwConfig(perCallTimeoutSeconds = DEFAULT_PER_CALL_TIMEOUT_SECONDS) {
-  const baseConfig = JSON.parse(readFileSync(odwConfigPath, "utf8"));
+  const baseConfig = JSON.parse(readFileSync2(odwConfigPath, "utf8"));
   const derived2 = deriveOdwConfig(baseConfig, perCallTimeoutSeconds);
-  const path = nodePath3.join(tmpdir(), `dakar-odw-config-${process.pid}-${Date.now()}.json`);
+  const path = nodePath4.join(tmpdir(), `dakar-odw-config-${process.pid}-${Date.now()}.json`);
   writeFileSync(path, prettyJson(derived2));
   return path;
 }
@@ -7347,7 +7372,7 @@ function odwEnv(usageLogPath = usageLogFile) {
     ["DAKAR_USAGE_LOG", usageLogPath]
   ].filter(([, value]) => value !== void 0));
 }
-var usageLogFile = nodePath3.join(tmpdir(), `dakar-usage-${process.pid}-${Date.now()}.jsonl`);
+var usageLogFile = nodePath4.join(tmpdir(), `dakar-usage-${process.pid}-${Date.now()}.jsonl`);
 function consumeReportedUsageLog(logPath, boundary) {
   let raw;
   try {
@@ -7570,6 +7595,8 @@ function buildWorkflowArgs(options, repoRoot, reader) {
     policy: resolvedConfig.policy,
     repoRoot
   };
+  const skills = loadLanguageSkills(process.env.DAKAR_LANGUAGE_SKILLS_DIR, repoRoot);
+  if (skills) workflowArgs.languageSkills = skills;
   addContextGuidance(workflowArgs, repoRoot);
   if (agentInstructions) {
     workflowArgs.agentInstructions = agentInstructions;
@@ -7623,14 +7650,14 @@ function buildOdwRunArgs(options, workflowArgs, wait) {
   }
   odwArgs.push("--args", JSON.stringify(workflowArgs));
   if (options.runsRoot) {
-    odwArgs.splice(2, 0, "--runs-root", nodePath3.resolve(options.runsRoot));
+    odwArgs.splice(2, 0, "--runs-root", nodePath4.resolve(options.runsRoot));
   }
   return odwArgs;
 }
 function buildRunScopedArgs(command, options, runId, extraArgs = []) {
   const args = [command, runId];
   if (options.runsRoot) {
-    args.push("--runs-root", nodePath3.resolve(options.runsRoot));
+    args.push("--runs-root", nodePath4.resolve(options.runsRoot));
   }
   args.push(...extraArgs);
   return args;
@@ -8014,7 +8041,7 @@ function blockingGateResult(gates, config2, prepared) {
   };
 }
 function readTrustedGateConfig(configPath, repoRoot, reviewBase) {
-  const relativePath = nodePath3.relative(repoRoot, configPath);
+  const relativePath = nodePath4.relative(repoRoot, configPath);
   if (isRepositoryRelativePath(relativePath)) {
     const revisionPath = relativePath.replaceAll("\\", "/");
     const revision = `${reviewBase}:${revisionPath}`;
@@ -8029,7 +8056,7 @@ function readTrustedGateConfig(configPath, repoRoot, reviewBase) {
     }
     return result.stdout;
   }
-  return readFileSync(configPath, "utf8");
+  return readFileSync2(configPath, "utf8");
 }
 function prepareLiveReview(options, repoRoot, workflowArgs, format) {
   const preparation = prepareReview(options, repoRoot, workflowArgs.config);
@@ -8107,7 +8134,7 @@ async function run(argv) {
   const options = parseArgs(argv);
   const metaExitCode = metaOptionExitCode(options);
   if (metaExitCode !== void 0) return metaExitCode;
-  const repoRoot = nodePath3.resolve(options.repoRoot || process.cwd());
+  const repoRoot = nodePath4.resolve(options.repoRoot || process.cwd());
   const format = outputFormat(options);
   const reader = createGitReader(repoRoot);
   const { workflowArgs, warnings } = buildWorkflowArgs(options, repoRoot, reader);

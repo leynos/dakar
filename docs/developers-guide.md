@@ -756,6 +756,14 @@ caps the resulting candidates at `maxAuditCandidates` before the single Terra
 Flex audit call (`gpt-5.6-terra`, high reasoning) returns one verdict per
 candidate.
 
+The CLI reads optional language routers via `scripts/language-skills.mjs`. The
+workflow accepts the text as `languageSkills` and selects each router once by
+assigned basename in `prompts.ts`. The same prompt builder serves admission and
+dispatch, so router text contributes to the existing input estimate. When
+updating the supported patterns, compare them with the three upstream routers'
+front matter and test a mixed assignment and an unrelated file. The workflow
+performs no skill discovery on the reviewed checkout.
+
 In `taskPrompt()`, the assignment controls which paths can receive findings. A
 finder can consult other files as evidence. It counts only distinct assigned
 files examined in `filesInspected`. Supporting reads cannot satisfy a missing

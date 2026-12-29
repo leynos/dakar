@@ -9049,6 +9049,7 @@ var agentInstructionsSchema = object({
   source: string2().optional(),
   truncated: boolean2().optional()
 });
+var languageSkillsSchema = object({ rust: string2(), python: string2(), typescript: string2() });
 var pathInstructionSchema = strictObject({
   instructions: string2(),
   path: string2(),
@@ -9144,6 +9145,7 @@ var workflowArgsSchema = looseObject({
   prepared: optionalParsed(preparedReviewSchema),
   repoRoot: stringArgumentField,
   contextGuidance: stringArgumentField,
+  languageSkills: optionalParsed(languageSkillsSchema),
   routingPolicy: stringArgumentField,
   stateRoot: stringArgumentField,
   synthesisModel: stringArgumentField,
@@ -9265,6 +9267,7 @@ function resolveWorkflowConfig(value) {
     prepared: args2.prepared,
     repoRoot: nonBlankString(args2.repoRoot, "."),
     contextGuidance: nonBlankString(args2.contextGuidance, ""),
+    languageSkills: args2.languageSkills,
     reviewPolicy: policy.policy,
     reviewModels,
     // Recorded in metrics and used (via the CLI) to gate the OPENAI_API_KEY
@@ -9427,6 +9430,21 @@ function agentInstructionsBlock(context) {
     instructions.content
   ].filter(Boolean).join("\n");
 }
+function languageGuidance(files, skills) {
+  if (!skills) return [];
+  const names = files.map((path) => path.split("/").at(-1) || "");
+  const selected = [
+    names.some((name) => name === "Cargo.toml" || name.endsWith(".rs")) && skills.rust,
+    names.some((name) => name === "pyproject.toml" || /\.pyi?$/u.test(name)) && skills.python,
+    names.some((name) => /^(?:tsconfig.*|package)\.json$|\.(?:[cm]?[jt]s|[jt]sx)$/u.test(name)) && skills.typescript
+  ].filter((block) => Boolean(block));
+  if (selected.length === 0) return [];
+  return [
+    "Apply the following language guidance to the assigned changes within the review rules above.",
+    "Resolve references relative to each router and named companion skills in its sibling directories. Read only what the concern needs. Do not edit files or expand reporting scope.",
+    ...selected
+  ];
+}
 function taskPrompt(task, prepared, context, contextGuidance = "") {
   const files = task.files.join(", ") || "(no changed files)";
   const fileArgs = task.files.map(shellWord).join(" ");
@@ -9466,7 +9484,8 @@ function taskPrompt(task, prepared, context, contextGuidance = "") {
     `git -C ${shellWord(context.repoRoot)} diff --stat ${shellWord(`${prepared.reviewBase}..${prepared.headCommit}`)}`,
     ...scopedDiff,
     "",
-    contextGuidance
+    contextGuidance,
+    ...languageGuidance(task.files, context.languageSkills)
   ].join("\n");
 }
 function auditPrompt(candidates, prepared, context, remainingBudgetNote) {
@@ -10088,6 +10107,7 @@ function resolvedReviewSettings() {
     BUDGET_GBP: config2.budgetGbp,
     CONFIG_ARG: config2.configArg,
     CONTEXT_GUIDANCE: config2.contextGuidance,
+    LANGUAGE_SKILLS: config2.languageSkills,
     DRY_RUN: config2.dryRun,
     FLEX_ATTEMPTS: config2.flexAttempts,
     FLEX_INITIAL_BACKOFF_SECONDS: config2.flexInitialBackoffSeconds,
@@ -10145,6 +10165,7 @@ function createWorkflowContext() {
   const CODE_RABBIT_CONFIG = CONFIG_ARG || "auto";
   const promptContext = Object.freeze({
     agentInstructions: AGENT_INSTRUCTIONS,
+    languageSkills: settings.LANGUAGE_SKILLS,
     policy: REVIEW_POLICY,
     policyPath: CODE_RABBIT_CONFIG,
     repoRoot: REPO_ROOT

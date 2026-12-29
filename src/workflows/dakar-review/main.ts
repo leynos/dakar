@@ -146,6 +146,7 @@ function resolvedReviewSettings() {
     BUDGET_GBP: config.budgetGbp,
     CONFIG_ARG: config.configArg,
     CONTEXT_GUIDANCE: config.contextGuidance,
+    LANGUAGE_SKILLS: config.languageSkills,
     DRY_RUN: config.dryRun,
     FLEX_ATTEMPTS: config.flexAttempts,
     FLEX_INITIAL_BACKOFF_SECONDS: config.flexInitialBackoffSeconds,
@@ -212,6 +213,7 @@ function createWorkflowContext() {
   const CODE_RABBIT_CONFIG = CONFIG_ARG || 'auto'
   const promptContext: PromptContext = Object.freeze({
     agentInstructions: AGENT_INSTRUCTIONS,
+    languageSkills: settings.LANGUAGE_SKILLS,
     policy: REVIEW_POLICY,
     policyPath: CODE_RABBIT_CONFIG,
     repoRoot: REPO_ROOT,
