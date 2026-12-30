@@ -10,7 +10,7 @@ export XDG_DATA_HOME="$HOME/user data" XDG_STATE_HOME="$HOME/user state"
 export CODEX_HOME="$HOME/.codex" CLAUDE_CONFIG_DIR="$HOME/.claude" DAKAR_BIN_HOME="$HOME/.local/bin"
 export PATH="$DAKAR_BIN_HOME:$work/fake:$PATH" DAKAR_SKIP_CONTEXT_WARMUP=1
 export CALLS="$work/log" FAIL_IDS='^$'
-unset OPENAI_API_KEY
+unset OPENAI_API_KEY DAKAR_LANGUAGE_SKILLS_DIR
 mkdir -p "$work/fake" "$HOME/.config/dakar" "$work/repo" "$work/source"
 cp "$src/tests/fixtures/checkpoint/pi" "$work/fake/pi"
 sed -i '/const s=/i fs.appendFileSync(process.env.CALLS,JSON.stringify([process.argv,process.cwd(),process.env.CARGO_TARGET_DIR,process.env.PI_CODING_AGENT_DIR])+"\\n");fs.mkdirSync(process.env.CARGO_TARGET_DIR,{recursive:true});fs.writeFileSync(process.env.CARGO_TARGET_DIR+"/product","fixture");fs.accessSync(process.env.PI_CODING_AGENT_DIR+"/extensions/flex-tier.ts")' "$work/fake/pi"
@@ -30,6 +30,12 @@ original=$(realpath "$active")
 test -r "$CODEX_HOME/skills/dakar-review/SKILL.md"
 test -r "$CLAUDE_CONFIG_DIR/skills/dakar-review/SKILL.md"
 test -z "$(find "$original" -type l -lname '/*')"
+for lang in rust python typescript; do
+  router="$XDG_DATA_HOME/dakar/language-skills/$lang-router"
+  mkdir -p "$router"
+  echo "fixture-$lang-router" > "$router/SKILL.md"
+done
+sed -i '/^const id=/a if (s.includes("fixture-python-router") !== Boolean(id) || /fixture-(rust|typescript)-router/.test(s)) throw Error("unexpected router selection")' "$work/fake/pi"
 cd "$work/repo"
 git init -q -b main
 git remote add origin https://example.invalid/fixtures/install.git

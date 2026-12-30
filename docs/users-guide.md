@@ -314,17 +314,20 @@ passed to the workflow.
 
 ### Language skills for finders
 
-Set `DAKAR_LANGUAGE_SKILLS_DIR` to an absolute path containing trusted
-`rust-router/SKILL.md`, `python-router/SKILL.md` and
-`typescript-router/SKILL.md` files. Use the complete `skills/` trees from
+Dakar automatically uses trusted language skills installed under
+`$XDG_DATA_HOME/dakar/language-skills` (by default
+`~/.local/share/dakar/language-skills`). Without this directory, reviews
+continue without routers. To override it, set `DAKAR_LANGUAGE_SKILLS_DIR` to an
+absolute directory containing `rust-router/SKILL.md`, `python-router/SKILL.md`
+and `typescript-router/SKILL.md` files. Use the complete `skills/` trees from
 [leynos/rust-skill](https://github.com/leynos/rust-skill), [leynos/python-skill](https://github.com/leynos/python-skill)
 and [leynos/typescript-skill](https://github.com/leynos/typescript-skill) in
 one directory so sibling skills and references remain available. Keep that
 directory outside the reviewed repository. Pin and inspect the revisions you
 install. Dakar sends the selected router text and its path to the finder
 provider and records the configuration in the local workflow arguments. It
-downloads nothing during review. Leave the variable unset to disable this
-feature.
+downloads nothing during review. To disable routing for one review, run
+`DAKAR_LANGUAGE_SKILLS_DIR= dakar-review --base main`.
 
 A finder receives the Rust router for `.rs` files or `Cargo.toml`, the Python
 router for `.py`, `.pyi` or `pyproject.toml`, and the TypeScript router for

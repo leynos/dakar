@@ -16,7 +16,7 @@ var __export = (target, all) => {
 // bin/dakar-review.mjs
 import { spawn, spawnSync as spawnSync4 } from "node:child_process";
 import { readFileSync as readFileSync4, rmSync as rmSync2, writeFileSync as writeFileSync5 } from "node:fs";
-import { homedir as homedir2, tmpdir as tmpdir3 } from "node:os";
+import { homedir as homedir3, tmpdir as tmpdir3 } from "node:os";
 import nodePath4 from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -9667,7 +9667,8 @@ function collectUsage(file2, destination, entry) {
 }
 
 // scripts/language-skills.mjs
-import { readFileSync as readFileSync3, realpathSync as realpathSync2 } from "node:fs";
+import { existsSync as existsSync2, readFileSync as readFileSync3, realpathSync as realpathSync2 } from "node:fs";
+import { homedir as homedir2 } from "node:os";
 import nodePath2 from "node:path";
 
 // scripts/repository-paths.mjs
@@ -9680,6 +9681,13 @@ function isRepositoryRelativePath(relativePath) {
 }
 
 // scripts/language-skills.mjs
+function languageSkillsDirectory(env) {
+  if (env.DAKAR_LANGUAGE_SKILLS_DIR !== void 0) return env.DAKAR_LANGUAGE_SKILLS_DIR;
+  const data = env.XDG_DATA_HOME;
+  const base = data && nodePath2.isAbsolute(data) ? data : nodePath2.join(homedir2(), ".local", "share");
+  const directory = nodePath2.join(base, "dakar", "language-skills");
+  return existsSync2(directory) ? directory : void 0;
+}
 function loadLanguageSkills(root, repoRoot) {
   if (!root) return;
   if (!nodePath2.isAbsolute(root)) throw new Error("DAKAR_LANGUAGE_SKILLS_DIR must be absolute");
@@ -9700,7 +9708,7 @@ ${content}`];
 
 // scripts/change-graph.mjs
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync2, mkdtempSync as mkdtempSync2, rmSync, writeFileSync as writeFileSync4 } from "node:fs";
+import { existsSync as existsSync3, mkdtempSync as mkdtempSync2, rmSync, writeFileSync as writeFileSync4 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
 import path4 from "node:path";
 
@@ -10014,8 +10022,8 @@ function prepareChangeGraph(root, packageRoot2, args, skip) {
   try {
     if (skip) throw new Error("skipped");
     const adapter = path4.join(packageRoot2, "adapters/codegraph");
-    if (!existsSync2(path4.join(adapter, "node_modules/@lzehrung/codegraph-core"))) throw new Error("uninstalled");
-    if (!existsSync2("/usr/bin/bwrap") || !existsSync2("/usr/bin/prlimit")) throw new Error("isolation");
+    if (!existsSync3(path4.join(adapter, "node_modules/@lzehrung/codegraph-core"))) throw new Error("uninstalled");
+    if (!existsSync3("/usr/bin/bwrap") || !existsSync3("/usr/bin/prlimit")) throw new Error("isolation");
     if (prepared.changedFiles.length > 1280) throw new Error("oversize");
     dir = mkdtempSync2(path4.join(tmpdir2(), "dakar-graph-"));
     const trees = snapshots(root, dir, prepared, deadline);
@@ -10049,7 +10057,7 @@ import { deriveOdwConfig } from "../scripts/odw-config.mjs";
 
 // scripts/context-warmup.mjs
 import { spawnSync as spawnSync2 } from "node:child_process";
-import { existsSync as existsSync3, realpathSync as realpathSync3, statSync } from "node:fs";
+import { existsSync as existsSync4, realpathSync as realpathSync3, statSync } from "node:fs";
 import { performance as performance2 } from "node:perf_hooks";
 import nodePath3 from "node:path";
 import { randomUUID as randomUUID2 } from "node:crypto";
@@ -11388,7 +11396,7 @@ function buildWorkflowArgs(options, repoRoot, reader2) {
     policy: resolvedConfig.policy,
     repoRoot
   };
-  const skills = loadLanguageSkills(process.env.DAKAR_LANGUAGE_SKILLS_DIR, repoRoot);
+  const skills = loadLanguageSkills(languageSkillsDirectory(process.env), repoRoot);
   if (skills) workflowArgs.languageSkills = skills;
   addContextGuidance(workflowArgs, repoRoot);
   if (agentInstructions) {
@@ -11863,7 +11871,7 @@ function readTrustedGateConfig(configPath, repoRoot, reviewBase) {
 }
 function prepareTools(options, repoRoot, args) {
   const stateHome = process.env.XDG_STATE_HOME;
-  const state = options.stateRoot || (stateHome && nodePath4.isAbsolute(stateHome) ? stateHome : nodePath4.join(homedir2(), ".local/state"));
+  const state = options.stateRoot || (stateHome && nodePath4.isAbsolute(stateHome) ? stateHome : nodePath4.join(homedir3(), ".local/state"));
   const result = spawnSync4("python3", [
     "-I",
     nodePath4.join(packageRoot, "scripts/prepare-tools.py"),
@@ -11876,7 +11884,7 @@ function prepareTools(options, repoRoot, args) {
     timeout: 125e3,
     killSignal: "SIGKILL",
     cwd: packageRoot,
-    env: { PATH: process.env.PATH, HOME: homedir2(), RUSTUP_HOME: process.env.RUSTUP_HOME }
+    env: { PATH: process.env.PATH, HOME: homedir3(), RUSTUP_HOME: process.env.RUSTUP_HOME }
   });
   let report;
   try {
