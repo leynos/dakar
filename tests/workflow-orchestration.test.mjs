@@ -15,7 +15,7 @@ import { deterministicJitter } from '../src/workflows/dakar-review/retry.ts'
 // default; tests override `finderTitles` to craft multi-candidate packs. The
 // audit responder accepts every compacted candidate unless `auditVerdicts`
 // overrides it.
-function defaultResponders({ failedLabel, nullLabel, finderTitles, auditVerdicts, auditFails, auditNulls, finderFailures = 0, auditFailures = 0, finderFailLabel }) {
+function defaultResponders({ inspected, failedLabel, nullLabel, finderTitles, auditVerdicts, auditFails, auditNulls, finderFailures = 0, auditFailures = 0, finderFailLabel }) {
   // Per-label transient failure counters give each finder pack and the audit
   // their own "fail N attempts then succeed" state, so the retry helper's
   // deterministic schedule can be exercised without a shared counter leaking
@@ -48,7 +48,7 @@ function defaultResponders({ failedLabel, nullLabel, finderTitles, auditVerdicts
           candidates: titles.map((title) => ({
             title, severity: 'high', path, line: 2, detail: 'Broken branch', evidence: 'diff line', confidence: 'high',
           })),
-          metrics: { filesInspected: files.length, findingsProposed: titles.length },
+          metrics: { filesInspected: inspected ?? files.length, findingsProposed: titles.length },
         }
       },
     },
@@ -73,7 +73,7 @@ function defaultResponders({ failedLabel, nullLabel, finderTitles, auditVerdicts
 }
 
 async function runWorkflow({
-  failedLabel, nullLabel, changedFiles = ['src/a.js'], config = '/distinct/policy.yaml', commitLength = 40, repoRoot,
+  inspected, failedLabel, nullLabel, changedFiles = ['src/a.js'], config = '/distinct/policy.yaml', commitLength = 40, repoRoot,
   finderTitles, auditVerdicts, auditFails, auditNulls, finderFailures, auditFailures, finderFailLabel,
   nullParallelSlots = [], deterministicGates = [], policy, knobs = {},
 } = {}) {
@@ -87,6 +87,7 @@ async function runWorkflow({
   const agentLabels = []
   const agent = buildAgentMock(
     defaultResponders({
+      inspected,
       failedLabel,
       nullLabel,
       finderTitles,
@@ -221,20 +222,25 @@ test('dry-run lane output exposes the default and de-escalation Luna lanes', asy
   })
 })
 
-test('the finder plan never exceeds maxLunaFlexCalls and surfaces truncation', async () => {
-  const changedFiles = Array.from({ length: 6 }, (_, index) => `src/module-${index}.js`)
-  const { agentCalls, result } = await runWorkflow({
-    changedFiles,
-    // Deterministic per-call worst case: cap input at 1 token so the flat
-    // overhead dominates; a generous budget admits all four packs.
-    knobs: { budgetGbp: 0.5, transactionMaxFiles: 1, transactionMaxInputTokens: 1, adapterOverheadTokens: 13000 },
-  })
-
+test('the default shard count grows to cover each changed file exactly once', async () => {
+  const changedFiles = [...Array.from({ length: 61 }, (_, i) => `src/${i}.js`), 'tests/a.js', 'a.yaml', 'docs/a.md']
+  const { agentLabels, result } = await runWorkflow({ changedFiles })
   assert.equal(result.ok, true)
-  assert.equal(result.taskGraph.length, 4, 'the plan is bounded at maxLunaFlexCalls packs')
-  assert.equal(finderLabels(agentCalls.map((call) => call.label)).length, 4)
-  assert.equal(result.metrics.truncatedFileCount, 2)
-  assert.deepEqual(result.metrics.truncatedFiles, changedFiles.slice(4))
+  assert.equal(result.metrics.requiredShards, 16)
+  assert.equal(result.metrics.shardCap, 16)
+  assert.equal(finderLabels(agentLabels).length, 16)
+  assert.deepEqual(result.taskGraph.flatMap((task) => task.files), changedFiles)
+  assert.equal(result.metrics.truncatedFileCount, 0)
+  assert.ok(result.recordInput)
+})
+
+test('a caller can raise the default shard cap for a larger range', async () => {
+  const changedFiles = Array.from({ length: 81 }, (_, i) => `src/${i}.js`)
+  const { result } = await runWorkflow({ changedFiles, knobs: { maxLunaFlexCalls: 17, budgetGbp: 0.5 } })
+  assert.equal(result.ok, true)
+  assert.equal(result.metrics.requiredShards, 17)
+  assert.equal(result.metrics.shardCap, 17)
+  assert.deepEqual(result.taskGraph.flatMap((task) => task.files), changedFiles)
 })
 
 test('a budget too small for the audit reserve fails before any finder call', async () => {
@@ -245,7 +251,7 @@ test('a budget too small for the audit reserve fails before any finder call', as
   assert.equal(agentLabels.length, 0, 'reserve-first: no model call runs when the audit cannot be reserved')
 })
 
-test('a refused Luna pack is skipped with a structured refusal while the audit still runs', async () => {
+test('a refused shard prevents spending on any model call', async () => {
   const { agentLabels, result } = await runWorkflow({
     changedFiles: ['src/a.js', 'src/b.js'],
     // Budget fits the reserve (USD 0.10625) plus exactly one deterministic
@@ -253,13 +259,14 @@ test('a refused Luna pack is skipped with a structured refusal while the audit s
     knobs: { budgetGbp: 0.087, transactionMaxFiles: 1, transactionMaxInputTokens: 1, adapterOverheadTokens: 13000 },
   })
 
-  assert.equal(result.ok, true)
-  assert.equal(finderLabels(agentLabels).length, 1, 'only the admitted pack runs a model call')
+  assert.equal(result.ok, false)
+  assert.equal(result.metrics.spentUsd, 0)
+  assert.deepEqual(agentLabels, [])
   assert.equal(result.admissionRefusals.length, 1)
   assert.equal(result.admissionRefusals[0].kind, 'luna-transaction')
   assert.match(result.admissionRefusals[0].reason, /budget/u)
   assert.equal(result.metrics.admissionRefusalCount, 1)
-  assert.ok(agentLabels.includes('audit'), 'the reserved audit still runs after a refusal')
+  assert.equal(result.metrics.requiredShards, 2)
 })
 
 test('a plan whose every finder pack is refused fails closed without recording', async () => {
@@ -274,7 +281,7 @@ test('a plan whose every finder pack is refused fails closed without recording',
   })
 
   assert.equal(result.ok, false)
-  assert.equal(result.stage, 'review')
+  assert.equal(result.stage, 'admission')
   assert.equal(result.recordInput, undefined, 'a zero-coverage review must not be recordable')
   assert.equal(result.admissionRefusals.length, 2, 'every planned pack is refused')
   assert.equal(finderLabels(agentLabels).length, 0, 'no finder pack runs a model call')
@@ -282,16 +289,16 @@ test('a plan whose every finder pack is refused fails closed without recording',
 })
 
 test('maxTasks caps the finder plan below maxLunaFlexCalls', async () => {
-  // --max-tasks is the planned-task cap; with maxTasks 1 the effective finder cap
-  // is min(1, maxLunaFlexCalls) so exactly one pack dispatches even when several
-  // homogeneous packs would otherwise be planned.
   const { agentLabels, result } = await runWorkflow({
     changedFiles: ['src/a.js', 'src/b.js', 'tests/a.test.js', 'docs/g.md'],
     knobs: { maxTasks: 1 },
   })
 
-  assert.equal(result.ok, true)
-  assert.equal(finderLabels(agentLabels).length, 1, 'maxTasks 1 dispatches exactly one finder pack')
+  assert.equal(result.ok, false)
+  assert.equal(result.stage, 'plan')
+  assert.equal(result.metrics.shardCap, 1)
+  assert.equal(result.metrics.requiredShards, 3)
+  assert.deepEqual(agentLabels, [])
 })
 
 test('the ledger records every admitted call with the pricing-table version', async () => {
@@ -533,7 +540,7 @@ test('a review whose only finder pack fails is refused, not recorded as a pass',
 
   assert.equal(result.ok, false, 'zero finder coverage must fail closed')
   assert.equal(result.stage, 'review')
-  assert.match(result.error, /zero coverage|every admitted finder pack failed/iu)
+  assert.match(result.error, /incomplete coverage/iu)
   assert.equal(result.recordInput, undefined, 'a zero-coverage review must not be recordable')
   assert.equal(result.lunaDowngrades.length, 1)
   assert.equal(result.lunaDowngrades[0].taskId, 'luna-flex-1')
@@ -552,12 +559,12 @@ test('a finder pack resolving null is retried and then downgraded', async () => 
     knobs: { transactionMaxFiles: 1, transactionMaxInputTokens: 1, adapterOverheadTokens: 13000, budgetGbp: 0.5 },
   })
 
-  assert.equal(result.ok, true, 'the surviving sibling keeps the review alive')
+  assert.equal(result.ok, false, 'incomplete coverage stops the review')
   const nullCalls = agentCalls.filter((call) => call.label === 'luna-flex-1')
   assert.equal(nullCalls.length, 3, 'a null result consumes retry attempts')
   assert.equal(result.lunaDowngrades.length, 1)
   assert.equal(result.lunaDowngrades[0].taskId, 'luna-flex-1')
-  assert.equal(result.findings.length, 1, 'the surviving pack contributes its finding')
+  assert.equal(result.taskResults.length, 1)
 })
 
 test('a parallel slot nulled by the runtime is attributed to its pack', async () => {
@@ -569,10 +576,10 @@ test('a parallel slot nulled by the runtime is attributed to its pack', async ()
     knobs: { transactionMaxFiles: 1, transactionMaxInputTokens: 1, adapterOverheadTokens: 13000, budgetGbp: 0.12 },
   })
 
-  assert.equal(result.ok, true)
+  assert.equal(result.ok, false)
   assert.equal(result.lunaDowngrades.length, 1)
   assert.equal(result.lunaDowngrades[0].taskId, 'luna-flex-1', 'the nulled slot maps to its pack by index')
-  assert.equal(result.findings.length, 1)
+  assert.equal(result.taskResults.length, 1)
 })
 
 test('an audit resolving null defers without recording the head', async () => {
@@ -587,7 +594,16 @@ test('an audit resolving null defers without recording the head', async () => {
   assert.equal(auditCalls.length, 3, 'a null audit result consumes retry attempts')
 })
 
-test('a surviving pack is still audited after a sibling pack is downgraded', async () => {
+test('a shard reporting incomplete inspection cannot pass or record the head', async () => {
+  const { result, agentLabels } = await runWorkflow({ changedFiles: ['a.js', 'b.js'], inspected: 1 })
+  assert.equal(result.ok, false)
+  assert.equal(result.stage, 'review')
+  assert.match(result.lunaDowngrades[0].reason, /only 1 of 2/u)
+  assert.equal(result.recordInput, undefined)
+  assert.deepEqual(agentLabels, ['luna-flex-1'])
+})
+
+test('a failed sibling prevents an audit of incomplete coverage', async () => {
   const { agentLabels, result } = await runWorkflow({
     changedFiles: ['src/a.js', 'src/b.js'],
     // One pack per file; the first pack always fails, the second succeeds.
@@ -595,11 +611,11 @@ test('a surviving pack is still audited after a sibling pack is downgraded', asy
     knobs: { transactionMaxFiles: 1, transactionMaxInputTokens: 1, adapterOverheadTokens: 13000, budgetGbp: 0.12 },
   })
 
-  assert.equal(result.ok, true)
+  assert.equal(result.ok, false)
   assert.equal(result.lunaDowngrades.length, 1)
   assert.equal(result.lunaDowngrades[0].taskId, 'luna-flex-1')
-  assert.ok(agentLabels.includes('audit'), 'the audit still runs over the surviving candidates')
-  assert.equal(result.findings.length, 1, 'the surviving pack contributes its finding')
+  assert.equal(agentLabels.includes('audit'), false)
+  assert.equal(result.taskResults.length, 1)
 })
 
 test('an audit exhausting its attempts defers without recording the head', async () => {
@@ -716,14 +732,14 @@ test('a Luna retry refused by the budget stops retrying and downgrades', async (
     knobs: { budgetGbp: 0.089, transactionMaxFiles: 1, ...RETRY_KNOB_BASE },
   })
 
-  assert.equal(result.ok, true, 'the surviving sibling keeps the review alive')
+  assert.equal(result.ok, false, 'incomplete coverage stops the review')
   assert.equal(result.lunaDowngrades.length, 1)
   const downgrade = result.lunaDowngrades[0]
   assert.equal(downgrade.taskId, 'luna-flex-1')
   assert.ok(downgrade.attempts < 3, `budget-refused downgrade should stop before exhaustion, got ${downgrade.attempts}`)
   assert.match(downgrade.reason, /budget/u)
   assert.equal(result.recordInput, undefined, 'a budget-downgraded review must not be recordable')
-  assert.equal(result.recordWithheld.lunaDowngradeCount, 1)
+  assert.equal(result.metrics.lunaDowngradeCount, 1)
   assert.ok(result.metrics.spentUsd <= budgetUsd, `spentUsd ${result.metrics.spentUsd} must not exceed budget ${budgetUsd}`)
 })
 
@@ -775,20 +791,19 @@ test('retry jitter seeds are scoped by repository root as well as head', async (
   assert.equal(runB.sleepDelays[0], (30 + jitterB) * 1000)
 })
 
-test('finder-plan truncation withholds recordInput while keeping diagnostics', async () => {
-  const changedFiles = Array.from({ length: 6 }, (_, index) => `src/module-${index}.js`)
-  const { result } = await runWorkflow({
-    changedFiles,
-    knobs: { budgetGbp: 0.12, transactionMaxFiles: 1, transactionMaxInputTokens: 1, adapterOverheadTokens: 13000 },
-  })
-
-  assert.equal(result.ok, true)
-  assert.equal(result.recordInput, undefined, 'truncated coverage must not be recordable')
-  assert.equal(result.recordWithheld.truncatedFileCount, 2)
-  assert.equal(result.metrics.truncatedFileCount, 2, 'diagnostics stay visible')
+test('a plan exceeding the cap fails before dispatch with actionable counts', async () => {
+  const changedFiles = Array.from({ length: 87 }, (_, index) => `src/module-${index}.js`)
+  const { result, agentLabels } = await runWorkflow({ changedFiles })
+  assert.equal(result.ok, false)
+  assert.equal(result.stage, 'plan')
+  assert.match(result.error, /18 shards, cap 16.*--max-luna-calls/u)
+  assert.deepEqual(agentLabels, [])
+  assert.equal(result.recordInput, undefined)
+  assert.equal(result.metrics.truncatedFileCount, 7)
+  assert.deepEqual(result.metrics.truncatedFiles, changedFiles.slice(80))
 })
 
-test('an admission refusal withholds recordInput while the review completes', async () => {
+test('an admission refusal withholds recordInput and fails the review', async () => {
   const changedFiles = ['src/a.js', 'src/b.js', 'src/c.js']
   const { result } = await runWorkflow({
     changedFiles,
@@ -797,23 +812,23 @@ test('an admission refusal withholds recordInput while the review completes', as
     knobs: { budgetGbp: 0.089, transactionMaxFiles: 1, transactionMaxInputTokens: 1, adapterOverheadTokens: 13000 },
   })
 
-  assert.equal(result.ok, true)
+  assert.equal(result.ok, false)
   assert.ok(result.admissionRefusals.length >= 1, 'the scenario must refuse at least one pack')
   assert.equal(result.recordInput, undefined, 'refused coverage must not be recordable')
-  assert.equal(result.recordWithheld.admissionRefusalCount, result.admissionRefusals.length)
+  assert.equal(result.metrics.admissionRefusalCount, result.admissionRefusals.length)
 })
 
-test('a Luna downgrade withholds recordInput while the review completes', async () => {
+test('a Luna downgrade withholds recordInput and fails the review', async () => {
   const { result } = await runWorkflow({
     changedFiles: ['src/a.js', 'src/b.js'],
     failedLabel: 'luna-flex-1',
     knobs: { transactionMaxFiles: 1, transactionMaxInputTokens: 1, adapterOverheadTokens: 13000, budgetGbp: 0.12 },
   })
 
-  assert.equal(result.ok, true)
+  assert.equal(result.ok, false)
   assert.equal(result.lunaDowngrades.length, 1)
   assert.equal(result.recordInput, undefined, 'downgraded coverage must not be recordable')
-  assert.equal(result.recordWithheld.lunaDowngradeCount, 1)
+  assert.equal(result.metrics.lunaDowngradeCount, 1)
 })
 
 test('a complete successful review still emits recordInput and no recordWithheld', async () => {

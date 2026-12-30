@@ -9126,6 +9126,7 @@ var workflowArgsSchema = looseObject({
   base: stringArgumentField,
   budgetGbp: numericArgumentField,
   config: stringArgumentField,
+  checkpointPlan: optionalParsed(boolean2()),
   dryRun: optionalParsed(boolean2()),
   flexAttempts: numericArgumentField,
   flexInitialBackoffSeconds: numericArgumentField,
@@ -9240,6 +9241,7 @@ function resolveWorkflowConfig(value) {
     // GBP 0.10 (USD 0.127), which refused every pack; see its 2026-08-13 amendment.
     budgetGbp: boundedNumber(args2.budgetGbp, 0.15, 0.01, 10),
     configArg: nonBlankString(args2.config, ""),
+    checkpointPlan: args2.checkpointPlan === true,
     dryRun: args2.dryRun === true,
     // ADR 002 Flex retry and timeout budget (M5). This slice reduces the ADR's
     // default flexAttempts from 6 to 3 so the worst-case review wall clock fits
@@ -9256,8 +9258,8 @@ function resolveWorkflowConfig(value) {
     maxAuditCandidates: positiveLimit(args2.maxAuditCandidates, 30, 100),
     maxCandidates: positiveLimit(args2.maxCandidates, 30, 1e3),
     maxFindings: positiveLimit(args2.maxFindings, 20, 200),
-    maxLunaFlexCalls: positiveLimit(args2.maxLunaFlexCalls, 4, 16),
-    maxTasks: positiveLimit(args2.maxTasks, 8, 64),
+    maxLunaFlexCalls: positiveLimit(args2.maxLunaFlexCalls, 16, 64),
+    maxTasks: positiveLimit(args2.maxTasks, 64, 64),
     perCallTimeoutSeconds: boundedInteger(args2.perCallTimeoutSeconds, 300, 30, 900),
     policyValid: policy.valid,
     // The host-prepared range is parsed by preparedReviewSchema and checked
@@ -10037,7 +10039,7 @@ function buildFlexFinderPlan(prepared, config2) {
       verificationPolicy: "verify-all"
     })
   );
-  return { packs, truncatedFiles };
+  return { packs, truncatedFiles, requiredShards: orderedChunks.length, shardCap: effectiveCap };
 }
 function defaultTaskGraph(config2) {
   const tasks = [
@@ -10084,6 +10086,7 @@ function resolvedReviewSettings() {
     BUDGET_GBP: config2.budgetGbp,
     CONFIG_ARG: config2.configArg,
     CONTEXT_GUIDANCE: config2.contextGuidance,
+    CHECKPOINT_PLAN: config2.checkpointPlan,
     DRY_RUN: config2.dryRun,
     FLEX_ATTEMPTS: config2.flexAttempts,
     FLEX_INITIAL_BACKOFF_SECONDS: config2.flexInitialBackoffSeconds,
@@ -10199,6 +10202,7 @@ function dryRunResult(context) {
     // reserving it against the budget.
     reservedAuditChainUsd: RESERVED_AUDIT_USD * FLEX_ATTEMPTS,
     flexLimits: {
+      shardCap: Math.min(MAX_TASKS, MAX_LUNA_FLEX_CALLS),
       maxLunaFlexCalls: MAX_LUNA_FLEX_CALLS,
       transactionMaxFiles: TRANSACTION_MAX_FILES,
       transactionMaxInputTokens: TRANSACTION_MAX_INPUT_TOKENS,
@@ -10292,8 +10296,6 @@ function auditReserveFailure(context, prepared) {
 function planFinderPacks(context, prepared) {
   const { MAX_FINDINGS, MAX_LUNA_FLEX_CALLS, MAX_TASKS, TRANSACTION_MAX_FILES, LUNA_ROLE, CODE_RABBIT_CONFIG } = context;
   phase("Plan");
-  let packs;
-  let truncatedFiles;
   try {
     const plan = buildFlexFinderPlan(prepared, {
       maxLunaFlexCalls: MAX_LUNA_FLEX_CALLS,
@@ -10302,8 +10304,18 @@ function planFinderPacks(context, prepared) {
       lunaRole: LUNA_ROLE,
       maxFindings: MAX_FINDINGS
     });
-    packs = plan.packs;
-    truncatedFiles = plan.truncatedFiles;
+    const { requiredShards, shardCap, truncatedFiles } = plan;
+    if (requiredShards > shardCap) {
+      return {
+        terminal: {
+          ok: false,
+          stage: "plan",
+          error: `Full coverage requires ${requiredShards} shards, cap ${shardCap} (--max-luna-calls ${MAX_LUNA_FLEX_CALLS}, --max-tasks ${MAX_TASKS}). Raise the limiting flags up to 64, increase --transaction-max-files or split the range.`,
+          metrics: { requiredShards, shardCap, truncatedFiles, truncatedFileCount: truncatedFiles.length }
+        }
+      };
+    }
+    return { ...plan, terminal: void 0 };
   } catch (error2) {
     return {
       terminal: {
@@ -10315,8 +10327,6 @@ function planFinderPacks(context, prepared) {
       }
     };
   }
-  const taskGraph = packs;
-  return { packs, truncatedFiles, taskGraph, terminal: void 0 };
 }
 function admitFinderPacks(context, prepared, packs) {
   const { ADAPTER_OVERHEAD_TOKENS, TRANSACTION_MAX_INPUT_TOKENS, TRANSACTION_MAX_OUTPUT_TOKENS, PRICING_TABLE, LUNA_LANE, BUDGET_USD, RESERVED_AUDIT_USD, FINDER_CONTEXT_GUIDANCE, promptContext } = context;
@@ -10398,11 +10408,20 @@ function collectFinderOutcome(entry, state) {
   const ledgerEntry = ledger.find((item) => item.callId === task.taskId);
   if (ledgerEntry) ledgerEntry.attempts = outcome.attempts;
   if (hasFlexValue(outcome)) {
+    const inspected = outcome.value.metrics.filesInspected;
+    if (inspected < task.files.length) {
+      lunaDowngrades.push({
+        taskId: task.taskId,
+        reason: `Shard reported inspecting only ${inspected} of ${task.files.length} assigned files.`,
+        attempts: outcome.attempts
+      });
+      return;
+    }
     taskResults.push({ task, result: outcome.value });
   } else {
     lunaDowngrades.push({
       taskId: task.taskId,
-      reason: outcome.retryRefusedByBudget ? "Finder pack's flex retry refused by the remaining budget; downgraded to partial coverage." : "Finder pack exhausted its Flex retry attempts; downgraded to partial coverage.",
+      reason: outcome.retryRefusedByBudget ? "Finder pack's flex retry refused by the remaining budget." : "Finder pack exhausted its Flex retry attempts.",
       attempts: outcome.attempts
     });
   }
@@ -10413,7 +10432,7 @@ function recordAbortedFinder(index, state) {
   if (abortedTask) {
     lunaDowngrades.push({
       taskId: abortedTask.taskId,
-      reason: "Finder pack was aborted by the runtime after a terminal agent failure; downgraded to partial coverage.",
+      reason: "Finder pack was aborted by the runtime after a terminal agent failure.",
       attempts: ledger.find((item) => item.callId === abortedTask.taskId)?.attempts ?? 1
     });
   }
@@ -10430,14 +10449,16 @@ function collectFinderResults(admission, reviewOutcomes) {
   }
   return { ...state, failedTaskIds: state.lunaDowngrades.map((downgrade) => downgrade.taskId) };
 }
-function zeroFinderCoverageResult(context, prepared, state, packs) {
+function incompleteFinderCoverageResult(context, prepared, state, packs) {
   const { ROUTING_POLICY, WORKFLOW_VERSION, CODE_RABBIT_CONFIG } = context;
   const { taskResults, lunaDowngrades, admissionRefusals, failedTaskIds, ledger, admissionState } = state;
-  if (packs.length > 0 && taskResults.length === 0) {
+  if (taskResults.length !== packs.length) {
     return {
       ok: false,
       stage: "review",
-      error: `zero coverage: no finder pack produced candidates for a non-empty plan (${admissionRefusals.length} admission refusal(s), ${lunaDowngrades.length} downgrade(s)); refusing to treat zero coverage as a clean review`,
+      error: `Incomplete coverage: ${taskResults.length} of ${packs.length} shards completed. Retry the review.`,
+      taskGraph: packs,
+      taskResults,
       config: CODE_RABBIT_CONFIG,
       headCommit: prepared.headCommit,
       reviewBase: prepared.reviewBase,
@@ -10449,6 +10470,7 @@ function zeroFinderCoverageResult(context, prepared, state, packs) {
         workflowVersion: WORKFLOW_VERSION,
         routingPolicy: ROUTING_POLICY,
         lunaDowngradeCount: lunaDowngrades.length,
+        completedTaskCount: taskResults.length,
         failedTaskIds,
         ledger,
         ledgerTotalEstimatedUsd: ledger.reduce((total, item) => total + item.estimatedWorstCaseUsd, 0),
@@ -10691,6 +10713,8 @@ function completedReviewMetrics(context, prepared, state, evidence) {
     workflowVersion: WORKFLOW_VERSION,
     verdict: finalVerdict,
     taskCount: taskGraph.length,
+    requiredShards: taskGraph.length,
+    shardCap: Math.min(context.MAX_TASKS, context.MAX_LUNA_FLEX_CALLS),
     plannedTaskCount: taskGraph.length,
     admittedTaskCount: admittedPacks.length,
     completedTaskCount: taskResults.length,
@@ -10821,11 +10845,37 @@ function preparedReviewTerminal(context, prepared) {
 async function liveReviewResult(context, prepared, deterministicGates) {
   const plan = planFinderPacks(context, prepared);
   if (plan.terminal) return plan.terminal;
-  const { packs, truncatedFiles, taskGraph } = plan;
+  const { requiredShards, shardCap } = plan;
+  const result = await runCoveredPlan(context, prepared, deterministicGates, plan);
+  return { ...result, metrics: { ...result.metrics, requiredShards, shardCap } };
+}
+async function runCoveredPlan(context, prepared, deterministicGates, plan) {
+  const { packs, truncatedFiles } = plan;
+  const taskGraph = packs;
+  const reserveFailure = auditReserveFailure(context, prepared);
+  if (reserveFailure) return reserveFailure;
   const admission = admitFinderPacks(context, prepared, packs);
+  if (admission.admissionRefusals.length > 0) {
+    return {
+      ok: false,
+      stage: "admission",
+      error: `Budget covers only ${admission.admittedPacks.length} of ${packs.length} shards. Raise --budget-gbp or split the range.`,
+      admissionRefusals: admission.admissionRefusals,
+      taskGraph,
+      metrics: { admissionRefusalCount: admission.admissionRefusals.length, budgetUsd: context.BUDGET_USD, spentUsd: 0 }
+    };
+  }
+  if (context.CHECKPOINT_PLAN) {
+    const tasks = packs.map((task, index) => ({
+      task,
+      prompt: taskPrompt(task, prepared, context.promptContext, context.FINDER_CONTEXT_GUIDANCE),
+      usd: admission.ledger[index]?.estimatedWorstCaseUsd
+    }));
+    return { ...dryRunResult(context), tasks };
+  }
   const reviewOutcomes = await dispatchFinderPacks(context, prepared, admission);
   const review = collectFinderResults(admission, reviewOutcomes);
-  const coverageFailure = zeroFinderCoverageResult(context, prepared, review, packs);
+  const coverageFailure = incompleteFinderCoverageResult(context, prepared, review, packs);
   if (coverageFailure) return coverageFailure;
   const auditCandidates = prepareAuditCandidates(context, prepared, review);
   const auditState = { ...review, ...auditCandidates, taskGraph };
@@ -10852,8 +10902,6 @@ async function workflowMain() {
   const range = preparedReviewTerminal(context, prepared);
   if (!("deterministicGates" in range)) return range;
   if (range.deterministicGates === void 0) return range;
-  const reserveFailure = auditReserveFailure(context, prepared);
-  if (reserveFailure) return reserveFailure;
   return liveReviewResult(context, prepared, range.deterministicGates);
 }
 

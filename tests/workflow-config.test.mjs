@@ -27,7 +27,7 @@ test('resolveWorkflowConfig supplies the documented workflow defaults', () => {
   assert.equal(config.dryRun, false)
   assert.equal(config.maxCandidates, 30)
   assert.equal(config.maxFindings, 20)
-  assert.equal(config.maxTasks, 8)
+  assert.equal(config.maxTasks, 64)
   assert.equal(config.maxAuditCandidates, 30)
   assert.equal(config.routingPolicy, 'deterministic-flex-v1')
   assert.equal(config.policyValid, true)
@@ -59,7 +59,7 @@ test('resolveWorkflowConfig supplies the ADR 002 Flex knob defaults', () => {
   const config = resolveWorkflowConfig(undefined)
 
   assert.equal(config.budgetGbp, 0.15)
-  assert.equal(config.maxLunaFlexCalls, 4)
+  assert.equal(config.maxLunaFlexCalls, 16)
   assert.equal(config.transactionMaxFiles, 5)
   assert.equal(config.transactionMaxInputTokens, 12000)
   assert.equal(config.transactionMaxOutputTokens, 2000)
@@ -119,7 +119,7 @@ test('Flex knobs clamp to their bounds and reject invalid input', () => {
     adapterOverheadTokens: -5,
   })
   assert.equal(low.budgetGbp, 0.15)
-  assert.equal(low.maxLunaFlexCalls, 4)
+  assert.equal(low.maxLunaFlexCalls, 16)
   assert.equal(low.transactionMaxFiles, 5)
   assert.equal(low.adapterOverheadTokens, 13000)
 
@@ -130,7 +130,7 @@ test('Flex knobs clamp to their bounds and reject invalid input', () => {
     adapterOverheadTokens: 999999,
   })
   assert.equal(high.budgetGbp, 10)
-  assert.equal(high.maxLunaFlexCalls, 16)
+  assert.equal(high.maxLunaFlexCalls, 64)
   assert.equal(high.transactionMaxFiles, 20)
   assert.equal(high.adapterOverheadTokens, 50000)
 
@@ -218,7 +218,7 @@ test('positive limits floor values, cap extremes, and reject invalid input', () 
 
   assert.equal(config.maxCandidates, 2)
   assert.equal(config.maxFindings, 200)
-  assert.equal(config.maxTasks, 8)
+  assert.equal(config.maxTasks, 64)
 })
 
 test('maxAuditCandidates defaults, floors, caps at 100, and rejects invalid input', () => {
@@ -298,7 +298,7 @@ test('malformed external values fall back without escaping configuration resolut
   })
   assert.equal(nestedSymbols.agentInstructions, null)
   assert.equal(nestedSymbols.baseRef, 'origin/main')
-  assert.equal(nestedSymbols.maxTasks, 8)
+  assert.equal(nestedSymbols.maxTasks, 64)
   assert.equal(nestedSymbols.repoRoot, '.')
 })
 

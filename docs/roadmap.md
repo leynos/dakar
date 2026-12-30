@@ -511,3 +511,8 @@ wire contract. Live df12-build traffic then doubles as the comparison corpus
   - Success: outcome, severity, and findings-sink mappings preserve the
     existing control-loop contract; deferral maps to the rate-limited
     backoff path; the df12-build pull request lands with its gates green.
+
+## Recovery milestones
+
+- [x] #51. Require complete shard coverage and resume validated packs or
+  the audit under one cumulative admission budget.

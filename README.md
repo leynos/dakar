@@ -63,27 +63,27 @@ ______________________________________________________________________
 
 For screen readers: the following flowchart shows the review pipeline. The CLI
 deterministically resolves configuration and prepares the review range,
-skipping when nothing is unreviewed. The workflow then reserves the audit
-budget, runs up to four bounded Luna Flex finder packs, compacts candidates
-deterministically, runs one Terra Flex issue-set audit, and renders the report
-deterministically. The CLI records the reviewed head only after a successful
-audit.
+skipping when nothing is unreviewed. The workflow plans enough Luna shards to
+cover every changed file (default cap 16), checks the entire plan against the
+budget, runs the shards, compacts candidates deterministically, runs one Terra
+Flex issue-set audit, and renders the report deterministically. The CLI records
+the reviewed head only after a successful audit.
 
 <!-- tested-example: readme-review-flow -->
 ```mermaid
 flowchart TD
   A[CLI: resolve config and read AGENTS.md] --> B[CLI: prepare review range]
   B -->|nothing unreviewed| S[Skip without any model call]
-  B -->|unreviewed commits| C{Reserve Terra audit estimate}
-  C -->|cannot afford audit| R[Refuse: stage admission, zero spend]
-  C -->|reserved| D[Plan at most 4 Luna evidence packs]
-  D --> E[Luna Flex finder calls under admission control]
-  E --> F[Deterministic dedup, severity ranking, and cap]
+  B -->|unreviewed commits| C{All shards fit cap and budget?}
+  C -->|no| R[Fail before dispatch]
+  C -->|yes| D[Run Luna shards]
+  D --> E{All shards completed?}
+  E -->|no| W[Fail without recording]
+  E -->|yes| F[Deterministic dedup, severity ranking, and cap]
   F -->|candidates remain| G[One Terra Flex issue-set audit]
   F -->|no candidates| H[Deterministic report rendering]
   G --> H
   H -->|complete planned coverage| I[CLI: record reviewed head and cost ledger]
-  H -->|truncation, refusal, or downgrade| W[Return recordWithheld: head stays unrecorded]
 ```
 
 *Figure 1: The deterministic-tiered review route. Model spend happens only in

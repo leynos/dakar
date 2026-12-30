@@ -95,6 +95,7 @@ test('dry-run exposes routed workflow contract', () => {
   assert.equal(result.synthesisAdapter, 'codex-high')
   assert.deepEqual(result.taskKinds, ['docs', 'config', 'tests', 'source', 'review-summary'])
   assert.equal(result.limits.maxTasks, 6)
+  assert.equal(result.flexLimits.shardCap, 6)
   assert.equal(result.limits.maxCandidates, 12)
   assert.equal(result.limits.maxFindings, 4)
   assert.equal(result.limits.maxAuditCandidates, 30)
@@ -135,7 +136,7 @@ test('dry-run reports the Flex lanes, budget, and reserved audit estimate', () =
     Math.abs(result.reservedAuditChainUsd - result.reservedAuditUsd * result.flexRetry.flexAttempts) < 1e-9,
     `reservedAuditChainUsd was ${result.reservedAuditChainUsd}`,
   )
-  assert.equal(result.flexLimits.maxLunaFlexCalls, 4)
+  assert.equal(result.flexLimits.maxLunaFlexCalls, 16)
   assert.equal(result.flexLimits.transactionMaxFiles, 5)
   assert.equal(result.flexLimits.transactionMaxInputTokens, 12000)
   assert.equal(result.flexLimits.transactionMaxOutputTokens, 2000)
@@ -211,7 +212,7 @@ test('dry-run rejects malformed model and limit inputs in favour of safe default
     models: [],
   })
 
-  assert.deepEqual(result.limits, { maxTasks: 8, maxCandidates: 30, maxFindings: 20, maxAuditCandidates: 30 })
+  assert.deepEqual(result.limits, { maxTasks: 64, maxCandidates: 30, maxFindings: 20, maxAuditCandidates: 30 })
   assert.deepEqual(result.models, [
     'gpt-5.5/medium',
     'gpt-5.5/high',
@@ -233,5 +234,5 @@ test('dry-run clamps oversized limits to explicit ceilings', () => {
 
 test('dry-run treats positive sub-unit limits as invalid defaults', () => {
   const result = runDryRun({ maxTasks: 0.5, maxCandidates: 0.9, maxFindings: 0.1 })
-  assert.deepEqual(result.limits, { maxTasks: 8, maxCandidates: 30, maxFindings: 20, maxAuditCandidates: 30 })
+  assert.deepEqual(result.limits, { maxTasks: 64, maxCandidates: 30, maxFindings: 20, maxAuditCandidates: 30 })
 })

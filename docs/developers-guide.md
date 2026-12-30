@@ -529,11 +529,8 @@ The workflow itself no longer performs an agent-mediated record phase and has no
 destination from its trusted `repo-root`/`state-root` and ignores any
 state-file path in workflow output.
 
-Successful partial-coverage results are the exception to automatic recording.
-If files were truncated or a finder pack was refused or downgraded, the
-workflow emits `recordWithheld` with coverage counts and omits `recordInput`.
-The CLI treats that as an intentional, successful unrecorded result and does
-not append review history; a later run therefore reviews the same head again.
+Planning, admission and shard failures leave the head unrecorded. Require a
+completed result for every shard before auditing or emitting `recordInput`.
 
 `--telemetry` is the only supported live-progress mode. It starts ODW in the
 background, follows `odw logs <run-id> --follow`, writes that stream to
@@ -746,15 +743,18 @@ planning to build bounded Flex evidence packs, not per-kind model routing.
 `buildFlexFinderPlan()` in `task-graph.ts` groups changed files by coarse kind
 (`source`, `tests`, `config`, `docs`, in that fixed order for determinism),
 chunks each group into homogeneous packs of at most `transactionMaxFiles`
-files, and caps the total at `maxLunaFlexCalls` packs. Every admitted pack is
+files, and counts the resulting shards. The smaller of `maxLunaFlexCalls`
+(default 16) and `maxTasks` (default 64) sets the effective cap. Each pack is
 dispatched to the same host-selected Luna Flex lane (`gpt-5.6-luna`, high
 reasoning by default; `luna-medium` and `luna-low` are pre-registered
-de-escalation roles); there is no per-kind model assignment on this route.
-Files beyond the pack cap are recorded as `truncatedFiles` rather than silently
-dropped. Deterministic host code (`candidates.ts::compactForAudit()`) then
-deduplicates, severity-orders, and caps the resulting candidates at
-`maxAuditCandidates` before the single Terra Flex audit call (`gpt-5.6-terra`,
-high reasoning) returns one verdict per candidate.
+de-escalation roles); there is no per-kind model assignment on this route. The
+workflow returns `metrics.requiredShards` and `metrics.shardCap`. It rejects
+overflow at planning with `metrics.truncatedFiles`, and rejects insufficient
+budgets at admission, both before dispatch. Deterministic host code
+(`candidates.ts::compactForAudit()`) then deduplicates, severity-orders, and
+caps the resulting candidates at `maxAuditCandidates` before the single Terra
+Flex audit call (`gpt-5.6-terra`, high reasoning) returns one verdict per
+candidate.
 
 After reconciliation, `assembleSarif()` copies immutable Luna evidence and
 attaches Terra decisions by stable candidate identifier. It also records gate
@@ -928,3 +928,19 @@ returns without a valid verdict for every candidate fails closed with
 `stage: "audit"` so nothing is recorded. Preserve the original error or refusal
 text in each case. Fan-out review calls retain their separate null-slot
 handling; the audit call retains its separate verdict-completeness handling.
+
+## Checkpoint protocol
+
+The CLI requests a planning pass from ODW. The host fingerprints semantic
+arguments, schema, generated workflow, adapter configuration and the ordered
+prompts. An invocation-local socket bridges the same ODW graph to a single
+journal writer. It validates schema and assignment, flushes a replacement
+journal before dispatch and after validation, and checks the exact audit
+request and verdict IDs. Only ODW reconciles and compacts the candidate union.
+A checksum detects accidental corruption within the trusted host.
+
+The 25-pack synthetic Ishiban replay in `tests/checkpoint.test.mjs` forces
+three timeouts and an audit timeout. Recovery needs 28 finder dispatches across
+three invocations, avoiding 47 of 75 naive dispatches. The two audit attempts
+are charged separately. Each entry records elapsed milliseconds and estimated
+USD. The fake provider bills nothing.

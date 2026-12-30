@@ -111,6 +111,7 @@ export const workflowArgsSchema = z.looseObject({
   base: stringArgumentField,
   budgetGbp: numericArgumentField,
   config: stringArgumentField,
+  checkpointPlan: optionalParsed(z.boolean()),
   dryRun: optionalParsed(z.boolean()),
   flexAttempts: numericArgumentField,
   flexInitialBackoffSeconds: numericArgumentField,
@@ -154,6 +155,8 @@ export interface WorkflowConfig {
   readonly configArg: string
   /** Whether the workflow should short-circuit with the dry-run contract instead of calling agents. */
   readonly dryRun: boolean
+  /** Request the plan without dispatching a provider. */
+  readonly checkpointPlan: boolean
   /** Number of Flex attempts per model call, a positive integer no greater than 6 and defaulting to 3. */
   readonly flexAttempts: number
   /** Initial Flex retry backoff in seconds, a positive integer no greater than 300. */
@@ -405,6 +408,7 @@ export function resolveWorkflowConfig(value: JsonValue | WorkflowArgs | undefine
     // GBP 0.10 (USD 0.127), which refused every pack; see its 2026-08-13 amendment.
     budgetGbp: boundedNumber(args.budgetGbp, 0.15, 0.01, 10),
     configArg: nonBlankString(args.config, ''),
+    checkpointPlan: args.checkpointPlan === true,
     dryRun: args.dryRun === true,
     // ADR 002 Flex retry and timeout budget (M5). This slice reduces the ADR's
     // default flexAttempts from 6 to 3 so the worst-case review wall clock fits
@@ -421,8 +425,8 @@ export function resolveWorkflowConfig(value: JsonValue | WorkflowArgs | undefine
     maxAuditCandidates: positiveLimit(args.maxAuditCandidates, 30, 100),
     maxCandidates: positiveLimit(args.maxCandidates, 30, 1000),
     maxFindings: positiveLimit(args.maxFindings, 20, 200),
-    maxLunaFlexCalls: positiveLimit(args.maxLunaFlexCalls, 4, 16),
-    maxTasks: positiveLimit(args.maxTasks, 8, 64),
+    maxLunaFlexCalls: positiveLimit(args.maxLunaFlexCalls, 16, 64),
+    maxTasks: positiveLimit(args.maxTasks, 64, 64),
     perCallTimeoutSeconds: boundedInteger(args.perCallTimeoutSeconds, 300, 30, 900),
     policyValid: policy.valid,
     // The host-prepared range is parsed by preparedReviewSchema and checked

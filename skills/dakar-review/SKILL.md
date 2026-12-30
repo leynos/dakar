@@ -5,7 +5,7 @@ description:
   branch using the dakar-review CLI. Use when asked to review a branch with
   Dakar, run or tune dakar-review, replay a pinned Dakar evaluation, choose a
   review budget, or interpret Dakar output (SARIF, findings, admission
-  refusals, Luna downgrades, deferrals, or withheld recording).
+  refusals, Luna downgrades, deferrals, or incomplete coverage).
 ---
 
 # dakar-review
@@ -59,32 +59,21 @@ dakar-review \
 The admission controller reserves the audit call's worst case (about USD 0.106
 at default token bounds under the 2026-08-13 pricing table) before admitting
 any finder pack, and each finder pack's worst case is about USD 0.0043. The
-default `--budget-gbp 0.15` (USD 0.1905) covers the default caps — four packs
-of five files plus the audit reserve — with ample retry headroom. A budget too
-small for even one pack fails with a "zero coverage" error rather than
-reporting a hollow pass, so a lowered budget or raised caps must keep the
-arithmetic in balance:
+default `--budget-gbp 0.15` (USD 0.1905) admits 16 initial shards and the
+audit. Retries need additional headroom. Real charges can exceed estimates.
 
-- Approximate rule: `budgetUsd >= 0.106 + packs x 0.0043`, with
-  `packs = ceil(changedFiles / transactionMaxFiles)` capped at
-  `maxLunaFlexCalls`. GBP converts at the pricing table's snapshot (1.27).
-- The default budget suffices for up to 20 changed files at the default caps;
-  no flag is needed for ordinary branch reviews.
-- For larger diffs, raise coverage and budget together, for example
-  `--budget-gbp 0.3 --max-luna-calls 8 --transaction-max-files 10` for up to 80
-  files. Packs group files by task kind (source, tests, config, docs), so real
-  coverage can fall short of the arithmetic maximum — always verify
-  `metrics.truncatedFiles` afterwards.
-- The budget bounds admission estimates, not the provider's bill: on large or
-  cold-cache runs, real reported usage can exceed the ledger estimate because
-  the default `--adapter-overhead-tokens 13000` undermodels `pi`'s first-call
-  cache writes. Raise it towards `28000` for honest admission on large runs.
+Dakar assigns five files per shard by default, rounding up separately for
+source, tests, config and docs. Check `flexLimits.shardCap` in dry runs and
+`metrics.requiredShards` against `metrics.shardCap` on live results. The cap is
+the smaller of `--max-luna-calls` (16) and `--max-tasks` (64).
 
-Check coverage after every run: `metrics.truncatedFiles` lists files that were
-never packed, `admissionRefusals` lists packs the budget refused, and
-`lunaDowngrades` lists packs whose retries were exhausted. A successful run
-with any of these is not recorded to review history (`recordWithheld` replaces
-`recordInput`), so the same head is reviewed again next time.
+- On a planning failure inspect `metrics.truncatedFiles`. Raise the limiting
+  cap up to 64, increase `--transaction-max-files` or split the range.
+- On an admission failure allow for all shards and the audit. For example,
+  `--max-luna-calls 24 --budget-gbp 0.3` allows 24 initial shards at default
+  token bounds. Neither planning nor admission failures spend model budget.
+- On a review failure inspect `lunaDowngrades` and retry. Incomplete coverage
+  never records the head or produces a passing review.
 
 ## Choose the finder reasoning effort
 
@@ -120,10 +109,10 @@ direct file inspection when `mcp` is unavailable.
 - `metrics.ledger` itemizes every admitted call with its worst-case estimate;
   `metrics.spentUsd` and `metrics.budgetUsd` show the admission trail.
 - Failure stages: `config`/`prepare` (host-side, before ODW), `admission`
-  (budget refused the audit reserve), `audit` (invalid audit output,
-  fail-closed), `deferred` (audit retries exhausted; space out the retry —
-  finder spend is re-paid), `record` (history append failed; `recordInput` is
-  preserved for manual recovery).
+  (budget refused the full plan), `audit` (invalid audit output, fail-closed),
+  `deferred` (audit retries exhausted; space out the retry — finder spend is
+  re-paid), `record` (history append failed; `recordInput` is preserved for
+  manual recovery).
 - `skipped: true` means the branch head was already reviewed; nothing ran.
 
 ## Review history and trial runs

@@ -33,6 +33,10 @@ export interface FlexFinderConfig {
 
 /** Carries the bounded finder packs and explicit files outside the plan. */
 export interface FlexFinderPlan {
+  /** Shards needed for all changed files before either limit applies. */
+  requiredShards: number
+  /** Effective upper bound after combining both caller limits. */
+  shardCap: number
   /** Bounded, deterministic finder packs ready for dispatch. */
   packs: ReviewTask[]
   /** Changed files left outside the coverage window and thus not packed. */
@@ -200,7 +204,7 @@ export function buildTaskGraph(prepared: PreparedReview, config: TaskGraphConfig
  * cross-cutting review-summary task is dropped on this route because the Terra
  * issue-set audit subsumes it. Files beyond the `cap x transactionMaxFiles`
  * coverage window are not packed and are returned as `truncatedFiles` so the
- * host can record the partial-coverage bound in metrics.
+ * host can reject an incomplete plan before dispatch.
  *
  * @param prepared - Trusted prepare result containing the reviewed changed files.
  * @param config - Luna call cap, per-pack file cap, lane, and finding limit.
@@ -253,7 +257,7 @@ export function buildFlexFinderPlan(
       verificationPolicy: 'verify-all',
     }),
   )
-  return { packs, truncatedFiles }
+  return { packs, truncatedFiles, requiredShards: orderedChunks.length, shardCap: effectiveCap }
 }
 
 /**
