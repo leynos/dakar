@@ -62,8 +62,25 @@ test('taskPrompt limits review commands to the assigned files', () => {
 
   assert.match(prompt, /Changed files for this task: src\/a\.ts, src\/file with spaces\.ts/u)
   assert.match(prompt, /diff 'base-sha\.\.head-sha' -- 'src\/a\.ts' 'src\/file with spaces\.ts'/u)
-  assert.match(prompt, /Inspect only the changed range and files assigned to this task\./u)
+  assert.match(prompt, /Review every assigned file/u)
+  assert.match(prompt, /Report candidates only on assigned changed paths/u)
+  assert.match(prompt, /filesInspected\. Exclude supporting reads/u)
+  assert.doesNotMatch(prompt, /Inspect only the changed range/u)
   assert.ok(prompt.indexOf('Instructions:') < prompt.indexOf('Task id: source-1'))
+})
+
+test('finders trace and challenge cross-file concerns even without context tools', () => {
+  const prompt = taskPrompt(
+    { taskId: 'docs-1', kind: 'docs', files: ['usage.md'], maxFindings: 2 },
+    { reviewBase: 'before', headCommit: 'after' },
+    CONTEXT,
+  )
+  assert.match(prompt, /concrete input or state through the base and head revisions/u)
+  assert.match(prompt, /smallest relevant caller, implementation, test, configuration or example elsewhere in this repository/u)
+  assert.match(prompt, /guards, alternate handling or documented intent/u)
+  assert.match(prompt, /Omit disproved concerns/u)
+  assert.match(prompt, /trigger, expected and actual behaviour and corrective action/u)
+  assert.match(prompt, /Cite the assigned change and any supporting evidence/u)
 })
 
 test('taskPrompt receives only policy instructions matching its evidence pack', () => {
