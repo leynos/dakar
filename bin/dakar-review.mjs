@@ -11,7 +11,7 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import nodePath from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -311,6 +311,7 @@ function attachReportedUsage(output) {
 }
 
 const OPTION_SPECS = new Map([
+  ['prepare-tools', { key: 'prepareTools', value: true }],
   ['checkpoint', { key: 'checkpoint', value: true }],
   ['resume', { key: 'resume', value: true }],
   ['repo-root', { key: 'repoRoot', value: true }],
@@ -421,6 +422,9 @@ function parseArgs(argv) {
     const consumed = consumeOptionValue(argv, index, option)
     parsed[option.spec.key] = consumed.value
     index = consumed.nextIndex
+  }
+  if (parsed.prepareTools !== undefined && !['required', 'optional'].includes(parsed.prepareTools)) {
+    throw new TypeError('--prepare-tools must be required or optional')
   }
   if (parsed.changeDistribution !== undefined && !['path', 'context', 'graph'].includes(parsed.changeDistribution)) {
     throw new TypeError('--change-distribution must be path, context or graph')
@@ -1110,6 +1114,7 @@ function usage() {
 Run Dakar's routed review workflow and print the workflow result.
 
 Options:
+  --prepare-tools <mode>     Offline language preparation (required or optional)
   --checkpoint <name>        Start a named resumable review
   --resume <name>            Resume an exact review with its cumulative budget
   --repo-root <path>          Git checkout to review (default: cwd)
@@ -1271,6 +1276,31 @@ function readTrustedGateConfig(configPath, repoRoot, reviewBase) {
   return readFileSync(configPath, 'utf8')
 }
 
+/** Probe two read-only workers for each applicable offline toolchain. */
+function prepareTools(options, repoRoot, args) {
+  const stateHome = process.env.XDG_STATE_HOME
+  const state = options.stateRoot || (stateHome && nodePath.isAbsolute(stateHome) ? stateHome : nodePath.join(homedir(), '.local/state'))
+  const result = spawnSync('python3', ['-I', nodePath.join(packageRoot, 'scripts/prepare-tools.py'), repoRoot,
+    args.prepared.reviewBase, args.prepared.headCommit, nodePath.resolve(state)], {
+    encoding: 'utf8', timeout: 125_000, killSignal: 'SIGKILL', cwd: packageRoot,
+    env: { PATH: process.env.PATH, HOME: homedir(), RUSTUP_HOME: process.env.RUSTUP_HOME },
+  })
+  let report
+  try {
+    if (result.status === 0) report = JSON.parse(result.stdout)
+  } catch {
+    report = undefined
+  }
+  report ??= { ready: false, error: result.error?.code || 'Worker preparation failed' }
+  options.preparation = { ...report, mode: options.prepareTools, degraded: !report.ready }
+  process.stderr.write('dakar-review: preparation ' + JSON.stringify(options.preparation) + '\n')
+  if (report.ready) {
+    args.contextGuidance += '\nRead-only tool snapshot at ' + JSON.stringify(report.root) +
+      '. Use relative project paths below it for inspection only. Never execute untrusted build products. Verify all source claims against the original Git range.'
+  }
+  return report.ready || options.prepareTools === 'optional'
+}
+
 /**
  * Complete the host-side preflight required before a live ODW review.
  *
@@ -1303,6 +1333,10 @@ function prepareLiveReview(options, repoRoot, workflowArgs, format) {
   workflowArgs.prepared.deterministicGates = deterministicGates
   if (deterministicGates.some((gate) => gate.blocking && gate.status !== 'passed')) {
     printWorkflowOutput(blockingGateResult(deterministicGates, workflowArgs.config, workflowArgs.prepared), format)
+    return 1
+  }
+  if (options.prepareTools && !prepareTools(options, repoRoot, workflowArgs)) {
+    printWorkflowOutput({ ok: false, stage: 'preparation', preparation: options.preparation, error: 'Required tooling unavailable' }, format)
     return 1
   }
   // Every routing policy clamps to the live deterministic-flex-v1 lane
@@ -1412,7 +1446,7 @@ async function launchOdw(options, workflowArgs, format) {
   if (outcome.status !== undefined) return outcome.status
   // Reported usage is attached and folded into recordInput before recording by
   // finalizeWorkflowResult; nothing further to enrich here.
-  const output = outcome.output
+  const output = options.preparation ? { ...outcome.output, preparation: options.preparation } : outcome.output
   printWorkflowOutput(output, format)
   return output.ok === false ? 1 : 0
 }

@@ -16,7 +16,7 @@ var __export = (target, all) => {
 // bin/dakar-review.mjs
 import { spawn, spawnSync as spawnSync4 } from "node:child_process";
 import { readFileSync as readFileSync4, rmSync as rmSync2, writeFileSync as writeFileSync5 } from "node:fs";
-import { tmpdir as tmpdir3 } from "node:os";
+import { homedir as homedir2, tmpdir as tmpdir3 } from "node:os";
 import nodePath4 from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -11247,6 +11247,7 @@ function attachReportedUsage(output) {
   return annotateReportedUsage(output, lines, totals);
 }
 var OPTION_SPECS = /* @__PURE__ */ new Map([
+  ["prepare-tools", { key: "prepareTools", value: true }],
   ["checkpoint", { key: "checkpoint", value: true }],
   ["resume", { key: "resume", value: true }],
   ["repo-root", { key: "repoRoot", value: true }],
@@ -11326,6 +11327,9 @@ function parseArgs(argv) {
     const consumed = consumeOptionValue(argv, index, option);
     parsed[option.spec.key] = consumed.value;
     index = consumed.nextIndex;
+  }
+  if (parsed.prepareTools !== void 0 && !["required", "optional"].includes(parsed.prepareTools)) {
+    throw new TypeError("--prepare-tools must be required or optional");
   }
   if (parsed.changeDistribution !== void 0 && !["path", "context", "graph"].includes(parsed.changeDistribution)) {
     throw new TypeError("--change-distribution must be path, context or graph");
@@ -11740,6 +11744,7 @@ function usage() {
 Run Dakar's routed review workflow and print the workflow result.
 
 Options:
+  --prepare-tools <mode>     Offline language preparation (required or optional)
   --checkpoint <name>        Start a named resumable review
   --resume <name>            Resume an exact review with its cumulative budget
   --repo-root <path>          Git checkout to review (default: cwd)
@@ -11856,6 +11861,37 @@ function readTrustedGateConfig(configPath, repoRoot, reviewBase) {
   }
   return readFileSync4(configPath, "utf8");
 }
+function prepareTools(options, repoRoot, args) {
+  const stateHome = process.env.XDG_STATE_HOME;
+  const state = options.stateRoot || (stateHome && nodePath4.isAbsolute(stateHome) ? stateHome : nodePath4.join(homedir2(), ".local/state"));
+  const result = spawnSync4("python3", [
+    "-I",
+    nodePath4.join(packageRoot, "scripts/prepare-tools.py"),
+    repoRoot,
+    args.prepared.reviewBase,
+    args.prepared.headCommit,
+    nodePath4.resolve(state)
+  ], {
+    encoding: "utf8",
+    timeout: 125e3,
+    killSignal: "SIGKILL",
+    cwd: packageRoot,
+    env: { PATH: process.env.PATH, HOME: homedir2(), RUSTUP_HOME: process.env.RUSTUP_HOME }
+  });
+  let report;
+  try {
+    if (result.status === 0) report = JSON.parse(result.stdout);
+  } catch {
+    report = void 0;
+  }
+  report ??= { ready: false, error: result.error?.code || "Worker preparation failed" };
+  options.preparation = { ...report, mode: options.prepareTools, degraded: !report.ready };
+  process.stderr.write("dakar-review: preparation " + JSON.stringify(options.preparation) + "\n");
+  if (report.ready) {
+    args.contextGuidance += "\nRead-only tool snapshot at " + JSON.stringify(report.root) + ". Use relative project paths below it for inspection only. Never execute untrusted build products. Verify all source claims against the original Git range.";
+  }
+  return report.ready || options.prepareTools === "optional";
+}
 function prepareLiveReview(options, repoRoot, workflowArgs, format) {
   const preparation = prepareReview(options, repoRoot, workflowArgs.config);
   if (preparation.status !== void 0) return preparation.status;
@@ -11873,6 +11909,10 @@ function prepareLiveReview(options, repoRoot, workflowArgs, format) {
   workflowArgs.prepared.deterministicGates = deterministicGates;
   if (deterministicGates.some((gate) => gate.blocking && gate.status !== "passed")) {
     printWorkflowOutput(blockingGateResult(deterministicGates, workflowArgs.config, workflowArgs.prepared), format);
+    return 1;
+  }
+  if (options.prepareTools && !prepareTools(options, repoRoot, workflowArgs)) {
+    printWorkflowOutput({ ok: false, stage: "preparation", preparation: options.preparation, error: "Required tooling unavailable" }, format);
     return 1;
   }
   if (!process.env.OPENAI_API_KEY) {
@@ -11948,7 +11988,7 @@ async function launchOdw(options, workflowArgs, format) {
     }
   }
   if (outcome.status !== void 0) return outcome.status;
-  const output = outcome.output;
+  const output = options.preparation ? { ...outcome.output, preparation: options.preparation } : outcome.output;
   printWorkflowOutput(output, format);
   return output.ok === false ? 1 : 0;
 }
