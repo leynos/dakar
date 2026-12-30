@@ -10767,7 +10767,7 @@ function clampLikeConfig(value, fallback, min, max) {
 var packageRoot = nodePath3.resolve(nodePath3.dirname(fileURLToPath(import.meta.url)), "..");
 var workflowPath = nodePath3.join(packageRoot, "workflows", "dakar-review.js");
 var odwConfigPath = nodePath3.join(packageRoot, "odw.config.json");
-var piAgentDir = nodePath3.join(packageRoot, "adapters", "pi");
+var piAgentDir = process.env.DAKAR_RUNTIME_PI_DIR || nodePath3.join(packageRoot, "adapters", "pi");
 function writeDerivedOdwConfig(perCallTimeoutSeconds = DEFAULT_PER_CALL_TIMEOUT_SECONDS) {
   const baseConfig = JSON.parse(readFileSync3(odwConfigPath, "utf8"));
   const derived2 = deriveOdwConfig(baseConfig, perCallTimeoutSeconds);

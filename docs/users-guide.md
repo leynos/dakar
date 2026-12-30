@@ -7,6 +7,10 @@ result.
 
 ## Installing the CLI
 
+For a checkout-independent release, see
+[Standalone installation](#standalone-installation). The following instructions
+describe linked development installs.
+
 Install Dakar's review command from a checkout with the canonical installer:
 
 <!-- tested-example: users-guide-install-cli -->
@@ -20,25 +24,26 @@ checkout path and exposes `dakar-review`. Installing through Bun directly is
 unsupported because Bun links a local package's executable back into its
 checkout, while Node resolves runtime dependencies from that checkout. The
 package remains private; the command is meant for local or git-based
-installation, not npm publication. `install.sh` accepts no install arguments;
-run `./install.sh --help` for its short usage text. On each repeated installer
-run, `install.sh` first executes `bun remove -g dakar` before reinstalling,
-preventing an interrupted installation from leaving duplicate `dakar` entries
-while keeping the shared Bun lockfile and other global packages intact.
-Installer runs are serialized by an installer-owned `.dakar-install.lock`
-directory under Bun's configured global installation root. The lock is acquired
-before dependency restoration and held through both global mutations, from
-`bun remove -g dakar` through `bun install -g "$script_dir"`. While waiting,
-the installer reports the stable operation, lock state, and elapsed time on
-stderr, with an immediate diagnostic and periodic updates while another
-installer holds the lock; acquisition failures are reported there as well. The
-default lock wait is 300 seconds. Set `DAKAR_INSTALL_LOCK_WAIT_SECONDS` to a
-positive base-10 integer without a leading zero to override that limit for
-automation or tests. An invalid value is rejected before lock acquisition. On
-timeout, `install.sh` exits non-zero and reports `operation=global-install`, a
-`lock=timeout` state, the elapsed time, and the exact lock path, together with
-manual-recovery guidance. Exit cleanup removes the lock on successful, failed,
-and handled HUP, INT, or TERM exits.
+installation. For a linked development install use `--linked` or no arguments
+and run `./install.sh --help` for its short usage text. On each repeated
+installer run, `install.sh` first executes `bun remove -g dakar` before
+reinstalling, preventing an interrupted installation from leaving duplicate
+`dakar` entries while keeping the shared Bun lockfile and other global packages
+intact. Installer runs are serialized by an installer-owned
+`.dakar-install.lock` directory under Bun's configured global installation
+root. The lock is acquired before dependency restoration and held through both
+global mutations, from `bun remove -g dakar` through
+`bun install -g "$script_dir"`. While waiting, the installer reports the stable
+operation, lock state, and elapsed time on stderr, with an immediate diagnostic
+and periodic updates while another installer holds the lock; acquisition
+failures are reported there as well. The default lock wait is 300 seconds. Set
+`DAKAR_INSTALL_LOCK_WAIT_SECONDS` to a positive base-10 integer without a
+leading zero to override that limit for automation or tests. An invalid value
+is rejected before lock acquisition. On timeout, `install.sh` exits non-zero
+and reports `operation=global-install`, a `lock=timeout` state, the elapsed
+time, and the exact lock path, together with manual-recovery guidance. Exit
+cleanup removes the lock on successful, failed, and handled HUP, INT, or TERM
+exits.
 
 An existing lock is not automatically reclaimed. If the wait diagnostics show
 no progress, first confirm that no installer process is still running and use
@@ -704,3 +709,34 @@ until removed. Treat this as sensitive local evidence. After a crash verify the
 PID in the adjacent `.json.lock` and confirm all workers have stopped before
 removing a stale lock. Remove obsolete journals only when no process uses them.
 Never import a journal from an untrusted source.
+
+## Standalone installation
+
+From a trusted checkout run
+`./install.sh --standalone --profile luna6 --codex --claude`. Only committed
+HEAD files enter the release. Both skill switches are optional. Use Linux with
+Python 3, Git, tar, npm, Node, coreutils, ODW and pi on PATH. Export
+`OPENAI_API_KEY` when running a live review. No key is copied. Put
+`~/.local/bin` first on PATH or set absolute `DAKAR_BIN_HOME`. From any
+repository run `dakar-review --inspect` and `dakar-review --base main`. Corpus
+evaluation scripts require a source checkout.
+
+The default profile follows the pinned source. The luna6 profile selects GPT-6
+Luna high and GPT-6.1 Terra high on Flex. The installer rebuilds the catalogue,
+planner and admission table with matching identities. The existing conservative
+rate assumptions remain estimates. Upgrades via `./install.sh --standalone`
+retain the active profile. Select `--profile default` to reset it. Use
+`dakar-review --rollback` to swap versions or `dakar-review --uninstall` to
+remove managed links. Configuration, history and release directories survive
+removal.
+
+Absolute XDG overrides replace the defaults. User policy remains under
+`~/.config/dakar`. Versioned releases, adapters and skills live under
+`~/.local/share/dakar`. Codex and Claude discover them through their user skill
+directories. Each invocation gets private workers, pi configuration and a Cargo
+target under `~/.local/state/dakar/worktrees`. Run records and history share
+the state root. Disposable npm downloads use `~/.cache/dakar/npm` unless npm
+has an explicit cache override. An advisory lock beside the release pointer
+releases on exit. After interruption rerun the installer. Reclaim abandoned
+staging directories, old releases and review directories only after checking
+for active processes and preserving the current and rollback versions.

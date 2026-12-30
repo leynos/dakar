@@ -29,7 +29,7 @@ retrieve changed Markdown, including `AGENTS.md`, until roadmap item 2.3.5.
   (`bun add -g @earendil-works/pi-coding-agent`).
 - `OPENAI_API_KEY` exported for live runs. The CLI warns on stderr but does
   not fail if it is unset; the finder calls then fail instead.
-- Install the CLI from a Dakar checkout with `./install.sh`, or run
+- Install from a Dakar checkout with `./install.sh --standalone`, or run
   `node bin/dakar-review.mjs` directly from the checkout.
 
 ## Quick start
@@ -138,11 +138,11 @@ specified in ADR 0004 but not yet applied to prompts.
 ## Replaying pinned evaluations
 
 The repository pins evaluation fixtures (open estate pull requests, with base
-and head SHAs) in `scripts/live-corpus.json`; the fixture commits are also
-tagged on each remote as `dakar-eval/pr-<n>-base` and `dakar-eval/pr-<n>-head`
-so they survive branch rebases. Replay one with the harness, which clones,
-verifies the pinned SHAs, isolates state, and injects the key from
-`~/dakar-api-key.txt`:
+and head SHAs) in `scripts/live-corpus.json`; the source-only fixture commits
+are also tagged on each remote as `dakar-eval/pr-<n>-base` and
+`dakar-eval/pr-<n>-head` so they survive branch rebases. Replay one with the
+harness, which clones, verifies the pinned SHAs, isolates state, and injects
+the key from `~/dakar-api-key.txt`:
 
 ```bash
 node scripts/live-review-harness.mjs \

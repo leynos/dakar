@@ -39,3 +39,12 @@ item 2.3.2; until then only the root file reaches the workflow.
 Installations, command-line options, review budgets, review-history state, and
 the workflow result shape are unchanged. The warnings appear only on standard
 error, so scripts that parse standard output are unaffected.
+
+## Move from Bun to a standalone command
+
+Keep the checkout and existing command available. Follow the
+[standalone instructions](users-guide.md#standalone-installation), then check
+`dakar-review --inspect` and PATH ordering before retiring the old Bun link with
+`bun remove -g dakar`. Move conflicting commands or skill directories aside
+explicitly, including stale links. The installer refuses to overwrite unrelated
+entries. Use `./install.sh --linked` for checkout-based development.

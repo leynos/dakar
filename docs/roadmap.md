@@ -516,3 +516,5 @@ wire contract. Live df12-build traffic then doubles as the comparison corpus
 
 - [x] #51. Require complete shard coverage and resume validated packs or
   the audit under one cumulative admission budget.
+
+- [x] #50. Publish pinned, switchable user releases with XDG state isolation.
