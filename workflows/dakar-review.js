@@ -9049,6 +9049,7 @@ var agentInstructionsSchema = object({
   source: string2().optional(),
   truncated: boolean2().optional()
 });
+var languageSkillsSchema = object({ rust: string2(), python: string2(), typescript: string2() });
 var pathInstructionSchema = strictObject({
   instructions: string2(),
   path: string2(),
@@ -9145,6 +9146,7 @@ var workflowArgsSchema = looseObject({
   prepared: optionalParsed(preparedReviewSchema),
   repoRoot: stringArgumentField,
   contextGuidance: stringArgumentField,
+  languageSkills: optionalParsed(languageSkillsSchema),
   routingPolicy: stringArgumentField,
   stateRoot: stringArgumentField,
   synthesisModel: stringArgumentField,
@@ -9267,6 +9269,7 @@ function resolveWorkflowConfig(value) {
     prepared: args2.prepared,
     repoRoot: nonBlankString(args2.repoRoot, "."),
     contextGuidance: nonBlankString(args2.contextGuidance, ""),
+    languageSkills: args2.languageSkills,
     reviewPolicy: policy.policy,
     reviewModels,
     // Recorded in metrics and used (via the CLI) to gate the OPENAI_API_KEY
@@ -9429,6 +9432,21 @@ function agentInstructionsBlock(context) {
     instructions.content
   ].filter(Boolean).join("\n");
 }
+function languageGuidance(files, skills) {
+  if (!skills) return [];
+  const names = files.map((path) => path.split("/").at(-1) || "");
+  const selected = [
+    names.some((name) => name === "Cargo.toml" || name.endsWith(".rs")) && skills.rust,
+    names.some((name) => name === "pyproject.toml" || /\.pyi?$/u.test(name)) && skills.python,
+    names.some((name) => /^(?:tsconfig.*|package)\.json$|\.(?:[cm]?[jt]s|[jt]sx)$/u.test(name)) && skills.typescript
+  ].filter((block) => Boolean(block));
+  if (selected.length === 0) return [];
+  return [
+    "Apply the following language guidance to the assigned changes within the review rules above.",
+    "Resolve references relative to each router and named companion skills in its sibling directories. Read only what the concern needs. Do not edit files or expand reporting scope.",
+    ...selected
+  ];
+}
 function taskPrompt(task, prepared, context, contextGuidance = "") {
   const files = task.files.join(", ") || "(no changed files)";
   const fileArgs = task.files.map(shellWord).join(" ");
@@ -9440,11 +9458,15 @@ function taskPrompt(task, prepared, context, contextGuidance = "") {
     "",
     "Instructions:",
     "1. Apply only the normalized review policy guidance selected for this evidence pack below.",
-    "2. Inspect only the changed range and files assigned to this task.",
+    "2. Review every assigned file in the changed range. Report candidates only on assigned changed paths.",
+    "   Count each assigned file actually examined once in filesInspected. Exclude supporting reads.",
+    "   For each change, identify the contract a caller, test or user relies on. Trace a concrete input or state through the base and head revisions.",
+    "   When a question crosses the assignment boundary, read the smallest relevant caller, implementation, test, configuration or example elsewhere in this repository at those revisions.",
+    "   Follow the actual call path. Check for guards, alternate handling or documented intent that would disprove the concern. Omit disproved concerns.",
     "3. Return candidates, not final conclusions. A later high-reasoning verifier may reject them.",
     "4. It is correct to return zero candidates. Use noFindingsReason when the task is not applicable.",
     "5. Prefer correctness, security, broken tests, behavioural gaps, and explicit policy violations over style comments.",
-    "6. Every candidate must cite concrete evidence from a changed file, diff hunk, command output, or policy rule.",
+    "6. For each candidate, explain the trigger, expected and actual behaviour and corrective action. Cite the assigned change and any supporting evidence.",
     "",
     `Task id: ${task.taskId}`,
     `Task kind: ${task.kind}`,
@@ -9464,7 +9486,8 @@ function taskPrompt(task, prepared, context, contextGuidance = "") {
     `git -C ${shellWord(context.repoRoot)} diff --stat ${shellWord(`${prepared.reviewBase}..${prepared.headCommit}`)}`,
     ...scopedDiff,
     "",
-    contextGuidance
+    contextGuidance,
+    ...languageGuidance(task.files, context.languageSkills)
   ].join("\n");
 }
 function auditPrompt(candidates, prepared, context, remainingBudgetNote) {
@@ -9861,7 +9884,7 @@ var CANDIDATE_SCHEMA = {
       policyRefs: { type: "array", items: { type: "string" }, description: "Review-policy references the finding cites." }
     }, required: ["title", "severity", "path", "detail", "evidence", "confidence"] } },
     metrics: { type: "object", additionalProperties: false, description: "Coverage counters for the task.", properties: {
-      filesInspected: { type: "integer", description: "Number of files the task examined." },
+      filesInspected: { type: "integer", description: "Number of distinct assigned files examined, excluding supporting reads." },
       findingsProposed: { type: "integer", description: "Number of findings proposed before deduplication and capping." },
       noFindings: { type: "boolean", description: "Explicit signal that the task deliberately found nothing." }
     }, required: ["filesInspected", "findingsProposed"] }
@@ -10087,6 +10110,7 @@ function resolvedReviewSettings() {
     CONFIG_ARG: config2.configArg,
     CONTEXT_GUIDANCE: config2.contextGuidance,
     CHECKPOINT_PLAN: config2.checkpointPlan,
+    LANGUAGE_SKILLS: config2.languageSkills,
     DRY_RUN: config2.dryRun,
     FLEX_ATTEMPTS: config2.flexAttempts,
     FLEX_INITIAL_BACKOFF_SECONDS: config2.flexInitialBackoffSeconds,
@@ -10144,6 +10168,7 @@ function createWorkflowContext() {
   const CODE_RABBIT_CONFIG = CONFIG_ARG || "auto";
   const promptContext = Object.freeze({
     agentInstructions: AGENT_INSTRUCTIONS,
+    languageSkills: settings.LANGUAGE_SKILLS,
     policy: REVIEW_POLICY,
     policyPath: CODE_RABBIT_CONFIG,
     repoRoot: REPO_ROOT

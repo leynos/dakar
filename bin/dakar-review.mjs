@@ -16,6 +16,7 @@ import nodePath from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { runCheckpoint } from '../scripts/checkpoint-review.mjs'
+import { loadLanguageSkills } from '../scripts/language-skills.mjs'
 import { deriveOdwConfig } from '../scripts/odw-config.mjs'
 import { addContextGuidance, CONTEXT_WARMUP_BOUNDARY, warmReviewedContextIndex } from '../scripts/context-warmup.mjs'
 import { createGitReader, loadRootInstructions } from '../scripts/instruction-discovery.mjs'
@@ -524,6 +525,8 @@ function buildWorkflowArgs(options, repoRoot, reader) {
     policy: resolvedConfig.policy,
     repoRoot,
   }
+  const skills = loadLanguageSkills(process.env.DAKAR_LANGUAGE_SKILLS_DIR, repoRoot)
+  if (skills) workflowArgs.languageSkills = skills
   addContextGuidance(workflowArgs, repoRoot)
   if (agentInstructions) {
     workflowArgs.agentInstructions = agentInstructions

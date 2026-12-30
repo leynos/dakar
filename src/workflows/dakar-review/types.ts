@@ -130,6 +130,8 @@ export interface WorkflowArgs {
   repoRoot?: string
   /** Optional host-translated, domain-neutral context guidance for finder prompts. */
   contextGuidance?: string
+  /** Optional operator-provided router text, selected per finder assignment. */
+  languageSkills?: LanguageSkills
   /** Raw live routing policy identifier; constrained to a known value before use. */
   routingPolicy?: JsonValue
   /** Raw XDG state root argument used to locate review-history state. */
@@ -357,6 +359,8 @@ export interface Discarded {
 
 /** Bundles trusted repository, policy, and instruction data for prompt builders. */
 export interface PromptContext {
+  /** Optional language guidance used only by finder prompts. */
+  languageSkills?: LanguageSkills
   /** Trusted-base instructions to weave into every prompt built from this context. */
   agentInstructions: AgentInstructions | null
   /** Resolved, normalized review policy shared across prompts. */
@@ -366,6 +370,11 @@ export interface PromptContext {
   /** Repository root shared across prompts. */
   repoRoot: string
 }
+
+/**
+ * Complete router blocks read by the CLI from the operator's skill directory.
+ */
+export type LanguageSkills = Readonly<Record<'rust' | 'python' | 'typescript', string>>
 
 /** Records one refused model call and why admission control rejected it. */
 export interface AdmissionRefusal {

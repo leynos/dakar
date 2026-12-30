@@ -25,6 +25,7 @@ const agentInstructionsSchema = z.object({
   source: z.string().optional(),
   truncated: z.boolean().optional(),
 })
+const languageSkillsSchema = z.object({ rust: z.string(), python: z.string(), typescript: z.string() })
 const pathInstructionSchema = z.strictObject({
   instructions: z.string(),
   path: z.string(),
@@ -130,6 +131,7 @@ export const workflowArgsSchema = z.looseObject({
   prepared: optionalParsed(preparedReviewSchema),
   repoRoot: stringArgumentField,
   contextGuidance: stringArgumentField,
+  languageSkills: optionalParsed(languageSkillsSchema),
   routingPolicy: stringArgumentField,
   stateRoot: stringArgumentField,
   synthesisModel: stringArgumentField,
@@ -189,6 +191,8 @@ export interface WorkflowConfig {
   readonly repoRoot: string
   /** Optional host-translated context capability guidance for finder prompts. */
   readonly contextGuidance: string
+  /** Operator-supplied language routers for finder tasks. */
+  readonly languageSkills?: WorkflowArgs['languageSkills']
   /** Validated, normalized review policy governing scope, tone, and custom checks. */
   readonly reviewPolicy: Readonly<NormalizedReviewPolicy>
   /** Validated review model specifications, falling back to `DEFAULT_REVIEW_MODELS` when none are configured. */
@@ -434,6 +438,7 @@ export function resolveWorkflowConfig(value: JsonValue | WorkflowArgs | undefine
     prepared: args.prepared,
     repoRoot: nonBlankString(args.repoRoot, '.'),
     contextGuidance: nonBlankString(args.contextGuidance, ''),
+    languageSkills: args.languageSkills,
     reviewPolicy: policy.policy,
     reviewModels,
     // Recorded in metrics and used (via the CLI) to gate the OPENAI_API_KEY

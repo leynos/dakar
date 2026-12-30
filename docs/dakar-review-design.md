@@ -288,6 +288,17 @@ documentation tasks route to smaller agents. A summary task scans the whole
 change set for cross-cutting risks. The high-reasoning verifier remains the
 gate before synthesis.
 
+Optional language guidance comes from a trusted host catalogue. The CLI
+resolves fixed router paths before launching the workflow. Assignment basenames
+select router text without giving changed files control over which host paths
+are read. The audit remains independent of this guidance.
+
+A finder owns the changed paths in its pack. To check a contract, it can follow
+a caller or consult a test, definition or example in another pack or an
+unchanged file. It traces a concrete scenario across the reviewed revisions and
+checks whether a guard or documented behaviour rules out the concern.
+Supporting evidence leaves path ownership and coverage counts unchanged.
+
 The finder prompt should ask for candidates that a deterministic tool is
 unlikely to catch. A deterministic policy violation can still appear when no
 configured gate covers it, but the audit should not let spelling, formatting,
