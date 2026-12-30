@@ -998,3 +998,29 @@ positives separately. Check exact anchors, severity, time, usage and admission
 independently of reference overlap. A separate integration finder would require
 another reservation and independent evidence of improved recall. It is excluded
 from the default plan.
+
+## Offline worker experiment
+
+Run `bash tests/prepare-tools.sh` with the prerequisites in the
+[user's guide](users-guide.md#offline-tooling-preparation). The test exercises
+cold and repeated mixed builds, two simultaneous read-only workers, a corrupted
+generated file, a changed head and a missing lock. Required failure must
+precede adapter invocation. Git evidence remains in the original repository.
+The isolated build reads raw committed blobs. The build namespace gets its own
+network, temporary home, private source tree and toolchain. The probes remount
+that tree read-only. The normal adapter sees the absolute snapshot as a
+supporting path. This option does not sandbox arbitrary commands subsequently
+chosen by a reviewer.
+
+A four-shard offline comparison on Ibara used deterministic providers.
+Unprepared, cold and warm wall times were 3.96, 6.70 and 3.59 seconds. User
+plus system CPU was 1.21, 5.32 and 4.63 seconds, with peak RSS 107024, 180736
+and 179488 KiB respectively. No model charges occurred. Admission estimates
+were USD 0.015631, 0.015670 and 0.015670. The 9652 KiB tree took 3279 ms to
+prepare and 510 ms to recheck with zero measured lock wait. A private target
+copy requested with automatic reflinks took 10 ms and reported 9540 KiB, equal
+to the original. Cargo reported a fresh build at the original source path in
+100 ms. This does not establish physical block sharing or portability after
+source relocation. Prefer one stable inspection tree and no worker rebuilds.
+Never share a global writable target. Repeat on larger real projects before
+enabling by default.

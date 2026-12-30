@@ -522,3 +522,6 @@ wire contract. Live df12-build traffic then doubles as the comparison corpus
 - [x] #52. Add independently selectable contract prompts and pinned
   behavioural regression cases.
 - [ ] Decide whether to promote either prompt after paired adjudication.
+
+- [x] #47. Prepare pinned, offline inspection trees and verify language
+  readiness before dispatch on supported Linux hosts.

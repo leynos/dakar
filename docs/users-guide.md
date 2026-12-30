@@ -803,3 +803,32 @@ finder. Assignment, admission and verdict checks remain host responsibilities.
 Use `--contract-audit` independently to adjudicate by observable failure. Both
 flags default off. Neither creates another model lane, changes compaction or
 expands ownership.
+
+## Offline tooling preparation
+
+Use `--prepare-tools required` to stop before dispatch if any applicable
+project fails, or `--prepare-tools optional` to report degraded readiness and
+continue with ordinary Git evidence. The default skips this experiment.
+Blocking deterministic checks still run first. A dry run does no builds.
+
+On Linux install Python 3.11 or newer, Git, Bubblewrap, prlimit and du, plus
+rustup with a selected toolchain, uv with system Python, or Node and npm as
+appropriate. The host selects fixed offline recipes for Cargo.lock, uv.lock and
+package-lock.json. Nested projects use the nearest locked workspace. Vendored
+and local dependencies work offline. Downloads, personal dependency caches and
+credentials are unavailable. Unsupported or unavailable dependencies need a
+compatible lock and offline sources.
+
+The JSON `preparation` report gives worker probes, versions, cache status,
+paths, timing, CPU and peak child memory. Treat the snapshot as read-only
+inspection material. Its absolute path survives copied workspaces. Always
+verify the original range with Git. Build products are untrusted. Language
+servers and graph indexing have separate readiness states.
+
+Under the review state root, `dakar/worktrees/prepared` holds one directory per
+repository, range, platform, toolchain and recipe fingerprint. Stop users
+before removing obsolete entries or interrupted trees without a ready marker. A
+repeat verifies the tree and probes again. Locks release on process exit.
+Preparation has a 120-second deadline, a 55-second command ceiling, 45 CPU
+seconds per process, an 8 GiB address-space limit, 256 MiB per output file and
+two Cargo jobs. Use a quota-limited state volume for an aggregate disk limit.
