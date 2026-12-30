@@ -11263,6 +11263,8 @@ var OPTION_SPECS = /* @__PURE__ */ new Map([
   // forwards these to their WorkflowArgs keys; resolveWorkflowConfig owns the
   // bounds, so no validation is duplicated here beyond the numeric parse.
   ["budget-gbp", { key: "budgetGbp", value: true, number: true }],
+  ["contract-finder", { key: "contractFinder", value: false }],
+  ["contract-audit", { key: "contractAudit", value: false }],
   ["change-distribution", { key: "changeDistribution", value: true }],
   ["max-luna-calls", { key: "maxLunaFlexCalls", value: true, number: true }],
   ["transaction-max-files", { key: "transactionMaxFiles", value: true, number: true }],
@@ -11390,6 +11392,8 @@ function buildWorkflowArgs(options, repoRoot, reader2) {
   }
   for (const [optionKey, workflowKey] of [
     ["base", "base"],
+    ["contractFinder", "contractFinder"],
+    ["contractAudit", "contractAudit"],
     ["changeDistribution", "changeDistribution"],
     ["head", "head"],
     ["stateRoot", "stateRoot"],
@@ -11758,6 +11762,8 @@ Options:
 
 Review tuning (bounds enforced by the workflow; the CLI only forwards):
   --budget-gbp <n>                   Hard admission budget in GBP (default: 0.15)
+  --contract-finder                 Experiment with cross-boundary witnesses
+  --contract-audit                  Experiment with failure-based adjudication
   --change-distribution <mode>       path (default), context or graph
   --max-luna-calls <n>               Automatic shard cap (default: 16, maximum: 64)
   --transaction-max-files <n>        Maximum files per finder pack (default: 5)

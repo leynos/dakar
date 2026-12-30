@@ -149,6 +149,8 @@ function resolvedReviewSettings() {
     CONTEXT_GUIDANCE: config.contextGuidance,
     CHECKPOINT_PLAN: config.checkpointPlan,
     LANGUAGE_SKILLS: config.languageSkills,
+    CONTRACT_FINDER: config.contractFinder,
+    CONTRACT_AUDIT: config.contractAudit,
     DRY_RUN: config.dryRun,
     CHANGE_DISTRIBUTION: config.changeDistribution,
     FLEX_ATTEMPTS: config.flexAttempts,
@@ -217,6 +219,8 @@ function createWorkflowContext() {
   const promptContext: PromptContext = Object.freeze({
     agentInstructions: AGENT_INSTRUCTIONS,
     languageSkills: settings.LANGUAGE_SKILLS,
+    contractFinder: settings.CONTRACT_FINDER,
+    contractAudit: settings.CONTRACT_AUDIT,
     policy: REVIEW_POLICY,
     policyPath: CODE_RABBIT_CONFIG,
     repoRoot: REPO_ROOT,

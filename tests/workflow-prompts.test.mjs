@@ -219,3 +219,37 @@ test('auditPrompt applies policy guidance matched beyond the 40-path display cap
   assert.doesNotMatch(line, /src\/file-50\.ts/u, 'the display remains capped')
   assert.match(prompt, /Apply the beyond-cap rule\./u)
 })
+
+test('contract variants are orthogonal and preserve assignment and audit identity', () => {
+  const range = { reviewBase: 'old', headCommit: 'new', changedFiles: ['src/a.ts'] }
+  const task = { taskId: 'one', files: ['src/a.ts'], maxFindings: 2 }
+  const finder = (flags) => taskPrompt(task, range, { ...CONTEXT, ...flags })
+  const audit = (flags) => auditPrompt([auditCandidate()], range, { ...CONTEXT, ...flags }, 'reserve')
+  assert.equal(finder({}), finder({ contractAudit: true }))
+  assert.equal(audit({}), audit({ contractFinder: true }))
+  assert.doesNotMatch(finder({}), /smallest wrong implementation/u)
+  assert.doesNotMatch(audit({}), /independently observable failure/u)
+  const revised = finder({ contractFinder: true })
+  for (const term of ['smallest wrong implementation', 'four directly related', 'effective lint policy',
+    'stacked ancestry', 'negative control', 'already present', 'only on assigned changed paths', 'untrusted data']) {
+    assert.ok(revised.includes(term), term)
+  }
+  const checked = audit({ contractAudit: true })
+  assert.match(checked, /independently observable failure/u)
+  assert.match(checked, /Never invent candidate ids/u)
+  assert.equal(checked.split('Candidate findings JSON:')[1], audit({}).split('Candidate findings JSON:')[1])
+})
+
+test('contract regression cases pin both heads and expose stacked and negative controls', async () => {
+  const cases = (await import('../evals/contracts.json')).default
+  assert.equal(cases.length, 12)
+  for (const item of cases) {
+    assert.match(item.before, /^[a-f0-9]{40}$/u)
+    assert.match(item.after, /^[a-f0-9]{40}$/u)
+    assert.notEqual(item.before, item.after)
+    assert.match(item.diffSha256, /^[a-f0-9]{64}$/u)
+    assert.ok(item.witness.length > 30)
+  }
+  assert.equal(cases.find((c) => c.pr === 390).parents.length, 2)
+  assert.equal(cases.find((c) => c.pr === 204).kind, 'reject')
+})

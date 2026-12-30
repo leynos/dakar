@@ -518,3 +518,7 @@ wire contract. Live df12-build traffic then doubles as the comparison corpus
   the audit under one cumulative admission budget.
 
 - [x] #50. Publish pinned, switchable user releases with XDG state isolation.
+
+- [x] #52. Add independently selectable contract prompts and pinned
+  behavioural regression cases.
+- [ ] Decide whether to promote either prompt after paired adjudication.
