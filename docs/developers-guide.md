@@ -979,3 +979,22 @@ review with `--change-distribution graph`, then confirm that
 route keeps the original response schema. Direct ODW callers must supply a
 matching prepared packet to opt in. Rebuild both generated artefacts after
 changing shared relation scores.
+
+## Contract regression cases
+
+`evals/contracts.json` pins source ranges, corrective parents, the SHA-256 of
+each binary Git diff and a sanitized witness. Compare the old and new heads
+against the same PR base. Confirm the failure before counting a hit and reject
+the same claim on the corrected head. For Ishiban #204 the recommended removal
+itself is the negative control. For Ghost Nyan #27 the later history rewrote
+the feedback head. The pair starts at the corresponding metadata commit on the
+reader-test lineage. For Velocetty #390 compare both parents before attributing
+documentation changes.
+
+Run baseline, finder only, then both switches. Replay the identical candidate
+list for audit comparisons. Keep the policy, assignments and model settings
+constant. Score behavioural findings, coverage, policy, duplicates and false
+positives separately. Check exact anchors, severity, time, usage and admission
+independently of reference overlap. A separate integration finder would require
+another reservation and independent evidence of improved recall. It is excluded
+from the default plan.

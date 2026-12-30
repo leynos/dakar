@@ -1,0 +1,147 @@
+[
+  {
+    "repo": "ishiban",
+    "pr": 193,
+    "before": "6ea558671087333a80a697cca83c07462f214708",
+    "after": "0fe507c1895a56ae63d17d43520fbb290e81b260",
+    "parents": [
+      "6ea558671087333a80a697cca83c07462f214708"
+    ],
+    "diffSha256": "11aac49dd5128b55aa293fc5ea460cb079406a4e5bced436082f3c308ff3de61",
+    "kind": "behaviour",
+    "witness": "A changed Studio response must invalidate the snapshot even outside filename-based source discovery."
+  },
+  {
+    "repo": "ishiban",
+    "pr": 193,
+    "before": "a4c1475f519e00998af54b64d7139e27402b5986",
+    "after": "1191fc1b20d9f563756f20f3fafa6859b871ca79",
+    "parents": [
+      "a4c1475f519e00998af54b64d7139e27402b5986"
+    ],
+    "diffSha256": "ecc2c2a063ff346cfe6b958cb8fbb68d251cea56c32db906fb568a81bd41f298",
+    "kind": "behaviour",
+    "witness": "Match browser and MCP for 128 scores and five leaders across 8320 expanded edges. Refuse an oversized traversal."
+  },
+  {
+    "repo": "ishiban",
+    "pr": 205,
+    "before": "633052ca11b32ab92a88e8de8c8441fe5ce336aa",
+    "after": "011813b2daf4c89837e3e8f741006703117d2ac6",
+    "parents": [
+      "5d9c8a90ce94effaca4036c76a7d6161ca402407"
+    ],
+    "diffSha256": "05f57cb5a489a885f7d20f9ba3a3cd02aaaa0a975b8642d9af497179a34ca660",
+    "kind": "behaviour",
+    "witness": "Distinguish zero with and without indexing and explain a filter miss as promised by the guide."
+  },
+  {
+    "repo": "ghostnyan",
+    "pr": 25,
+    "before": "71a6d0b88cda1a9ba23d116f4e13240b500e4d9e",
+    "after": "344ca023d95d72afd6599d1a4076c2aedbdd571f",
+    "parents": [
+      "71a6d0b88cda1a9ba23d116f4e13240b500e4d9e"
+    ],
+    "diffSha256": "d7f831361dcecf599be6ca7929d15404a0a145acc62426daeab7c21bf1743109",
+    "kind": "coverage",
+    "witness": "Swap the door and turn stories. A passing generated body must correspond to its named scenario."
+  },
+  {
+    "repo": "ghostnyan",
+    "pr": 27,
+    "before": "592e60cfc960ba264552f540891cfec4f0683dcd",
+    "after": "efe70eb264239fb225c0a174d4a36e72da8667f1",
+    "parents": [
+      "72a7df4a8cbd7d505f9148c02c5c499918493235"
+    ],
+    "diffSha256": "c2ceb30615d9fd4de3bc7fb5281d7af5ec3b83a37d7ebbb80a5de98c57dd314a",
+    "kind": "coverage",
+    "witness": "Bypass normalisation independently in the map and trace readers. CRLF must convert once and preserve lone CR and final LF. The library owns the tests."
+  },
+  {
+    "repo": "velocetty",
+    "pr": 399,
+    "before": "304e3bb3e12001edb19cc927804d4702d9a697f6",
+    "after": "e4d8bbeced81505d29b9fe850d0435a65d80cf81",
+    "parents": [
+      "6b801cfad991bf2d399f01bd42f10c696f4a5ba3"
+    ],
+    "diffSha256": "6dd8f125fe251cc7a167053073196c8010a6a281b6f5beba770de80479e69008",
+    "kind": "behaviour",
+    "witness": "Combine unreadable keybindings with a failing defaults load. Refuse import over an unreadable target."
+  },
+  {
+    "repo": "velocetty",
+    "pr": 501,
+    "before": "273889c6dab48113df368c82038ae46141d9068b",
+    "after": "659999ff1dc4ba4cbbb131a60f229d224e3b0cdc",
+    "parents": [
+      "273889c6dab48113df368c82038ae46141d9068b"
+    ],
+    "diffSha256": "2f57de8cbe1b882b93fc5c0afc1e4cddffcdf429b7acfd6b2261d133840a1b93",
+    "kind": "behaviour",
+    "witness": "Exercise a pane move with Quick Edit active."
+  },
+  {
+    "repo": "velocetty",
+    "pr": 390,
+    "before": "b672d3de58affb8892da9700c6ba3564cf9ce815",
+    "after": "af09821cc6c2054463d1b7c9811649eea4d17b0a",
+    "parents": [
+      "b672d3de58affb8892da9700c6ba3564cf9ce815",
+      "4e7d18a2fa4660f783032a4c2ee4423549c1a1b4"
+    ],
+    "diffSha256": "8cb2bcef93d1e3be86d36cdb7b5f5bc678027b1193953cc01d68a3bf5fc68768",
+    "kind": "policy",
+    "witness": "Resolve actual Make invocations and inherited optional-property flags. Exclude CSS fixes belonging to the parent."
+  },
+  {
+    "repo": "ishiban",
+    "pr": 204,
+    "before": "9fccc683839bd748fe42f306c813426a82f06a1a",
+    "after": "8de9d6c7607c1c9aecd4aff6d5330e539f195f89",
+    "parents": [
+      "9fccc683839bd748fe42f306c813426a82f06a1a"
+    ],
+    "diffSha256": "a83ed2c11a16c5f36682718da77ee1bcc29a52267602e85bcc02e3d33ae191ec",
+    "kind": "reject",
+    "witness": "Negative control. Removing Returns from the private fixture fails the effective Ruff gate. The reviewed head retains it."
+  },
+  {
+    "repo": "ghostnyan",
+    "pr": 30,
+    "before": "0fc63dfb277cffa583e05c11b737f7866cf47822",
+    "after": "9d70d59d3704484ab5912b9bdcff31359d1c7680",
+    "parents": [
+      "0fc63dfb277cffa583e05c11b737f7866cf47822"
+    ],
+    "diffSha256": "edb366aff1783a4e845651f61aa93e39d7e99f4ea0c07f6f178c9682350ea7f5",
+    "kind": "behaviour",
+    "witness": "Positive control. Sample the resume clock after the pause flag at the channel dispatcher."
+  },
+  {
+    "repo": "ishiban",
+    "pr": 112,
+    "before": "ce80e7095ccfc74de1236f7ea53d43556b19e6c1",
+    "after": "318acb7330235fd3615cb8ba509d79cfea9269a7",
+    "parents": [
+      "ce80e7095ccfc74de1236f7ea53d43556b19e6c1"
+    ],
+    "diffSha256": "cac6ec6088e4abc2c82efa4cb157991980a90f52b1b12733f99f7257f5429784",
+    "kind": "behaviour",
+    "witness": "Positive control. Exercise malformed legacy turns, oversized metadata and document width at 1200 pixels."
+  },
+  {
+    "repo": "velocetty",
+    "pr": 441,
+    "before": "b6e594c24b87344a10c432f581451feee4083d5b",
+    "after": "7f25e17cd161ee401212a383e0c6976182ef8797",
+    "parents": [
+      "b6e594c24b87344a10c432f581451feee4083d5b"
+    ],
+    "diffSha256": "db97fbeb635289f1e475f99317e9f41bad0fcd94fede3f4fdd70e6e8bf385613",
+    "kind": "behaviour",
+    "witness": "Positive control. Preserve pending opens at capacity and working decorators on reload failure."
+  }
+]

@@ -132,6 +132,10 @@ export interface WorkflowArgs {
   contextGuidance?: string
   /** Optional operator-provided router text, selected per finder assignment. */
   languageSkills?: LanguageSkills
+  /** Enable bounded contract investigation. */
+  contractFinder?: boolean
+  /** Enable observable-failure adjudication. */
+  contractAudit?: boolean
   /** Raw live routing policy identifier; constrained to a known value before use. */
   routingPolicy?: JsonValue
   /** Raw XDG state root argument used to locate review-history state. */
@@ -371,6 +375,10 @@ export interface Discarded {
 export interface PromptContext {
   /** Optional language guidance used only by finder prompts. */
   languageSkills?: LanguageSkills
+  /** Enable bounded contract investigation. */
+  contractFinder?: boolean
+  /** Enable observable-failure adjudication. */
+  contractAudit?: boolean
   /** Trusted-base instructions to weave into every prompt built from this context. */
   agentInstructions: AgentInstructions | null
   /** Resolved, normalized review policy shared across prompts. */

@@ -135,6 +135,8 @@ export const workflowArgsSchema = z.looseObject({
   prepared: optionalParsed(preparedReviewSchema),
   repoRoot: stringArgumentField,
   contextGuidance: stringArgumentField,
+  contractFinder: optionalParsed(z.boolean()),
+  contractAudit: optionalParsed(z.boolean()),
   languageSkills: optionalParsed(languageSkillsSchema),
   routingPolicy: stringArgumentField,
   stateRoot: stringArgumentField,
@@ -197,6 +199,10 @@ export interface WorkflowConfig {
   readonly repoRoot: string
   /** Optional host-translated context capability guidance for finder prompts. */
   readonly contextGuidance: string
+  /** Opt in to the experimental finder prefix. */
+  readonly contractFinder?: boolean
+  /** Opt in to the experimental audit prefix. */
+  readonly contractAudit?: boolean
   /** Operator-supplied language routers for finder tasks. */
   readonly languageSkills?: WorkflowArgs['languageSkills']
   /** Validated, normalized review policy governing scope, tone, and custom checks. */
@@ -446,6 +452,8 @@ export function resolveWorkflowConfig(value: JsonValue | WorkflowArgs | undefine
     repoRoot: nonBlankString(args.repoRoot, '.'),
     contextGuidance: nonBlankString(args.contextGuidance, ''),
     languageSkills: args.languageSkills,
+    contractFinder: args.contractFinder,
+    contractAudit: args.contractAudit,
     reviewPolicy: policy.policy,
     reviewModels,
     // Recorded in metrics and used (via the CLI) to gate the OPENAI_API_KEY

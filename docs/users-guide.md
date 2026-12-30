@@ -793,3 +793,13 @@ the locations. Missing isolation, a timeout, invalid data, or
 budget and shard cap still apply. A reviewer can consult a related file as
 evidence. Only its assigned reviewer can report a finding against it. Reviewers
 using the index must report each assigned file index exactly once.
+
+## Contract review experiments
+
+Enable `--contract-finder` to trace production boundaries and look for tests
+that can pass with an incorrect implementation. The prompt limits supporting
+reads to four directly related files per question. This is guidance to the
+finder. Assignment, admission and verdict checks remain host responsibilities.
+Use `--contract-audit` independently to adjudicate by observable failure. Both
+flags default off. Neither creates another model lane, changes compaction or
+expands ownership.

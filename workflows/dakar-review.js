@@ -9337,6 +9337,8 @@ var workflowArgsSchema = looseObject({
   prepared: optionalParsed(preparedReviewSchema),
   repoRoot: stringArgumentField,
   contextGuidance: stringArgumentField,
+  contractFinder: optionalParsed(boolean2()),
+  contractAudit: optionalParsed(boolean2()),
   languageSkills: optionalParsed(languageSkillsSchema),
   routingPolicy: stringArgumentField,
   stateRoot: stringArgumentField,
@@ -9462,6 +9464,8 @@ function resolveWorkflowConfig(value) {
     repoRoot: nonBlankString(args2.repoRoot, "."),
     contextGuidance: nonBlankString(args2.contextGuidance, ""),
     languageSkills: args2.languageSkills,
+    contractFinder: args2.contractFinder,
+    contractAudit: args2.contractAudit,
     reviewPolicy: policy.policy,
     reviewModels,
     // Recorded in metrics and used (via the CLI) to gate the OPENAI_API_KEY
@@ -9655,6 +9659,13 @@ function taskPrompt(task, prepared, context, contextGuidance = "") {
     "   For each change, identify the contract a caller, test or user relies on. Trace a concrete input or state through the base and head revisions.",
     "   When a question crosses the assignment boundary, read the smallest relevant caller, implementation, test, configuration or example elsewhere in this repository at those revisions.",
     "   Follow the actual call path. Check for guards, alternate handling or documented intent that would disprove the concern. Omit disproved concerns.",
+    ...context.contractFinder ? [
+      "For a changed interface, follow one production path through its caller, adapter and consumer. Compare representations, defaults, limits, validation, failures and lifecycle at the exact base and head.",
+      "Read at most four directly related supporting files per boundary question, read-only. Stop when settled. Use an index only for leads, verify with Git and exclude unchanged base defects, unrelated issues and fixes already present.",
+      "Find the smallest wrong implementation that still passes. Match story names, generated bodies, input and assertions to the production entry point. Give a distinguishing mutation or negative control.",
+      "Combine failures. Trace cancellation, delayed or repeated events, stale state, concurrency and cleanup. Verify module ownership, targets, feature flags, effective lint policy and stacked ancestry before advising a change.",
+      "In detail, distinguish a demonstrated defect, plausible defect with a concrete witness, missing regression coverage or policy/documentation discrepancy. Group one invariant, rank by impact and proof regardless of test location. Anchor to assigned edits and cite supporting reads separately in evidence."
+    ] : [],
     "3. Return candidates, not final conclusions. A later high-reasoning verifier may reject them.",
     "4. It is correct to return zero candidates. Use noFindingsReason when the task is not applicable.",
     "5. Prefer correctness, security, broken tests, behavioural gaps, and explicit policy violations over style comments.",
@@ -9715,6 +9726,10 @@ function auditPrompt(candidates, prepared, context, remainingBudgetNote) {
     "5. Reject performative or tryhard findings; you are not rewarded for issue volume.",
     "6. Assign an optional clusterId string to related findings so they group into one remediation unit.",
     "7. State explicitly in the summary when no actionable issue remains.",
+    ...context.contractAudit ? [
+      "What independently observable failure does each proposed change prevent? Which other candidates share that failure? Verify a concrete witness or applicable policy for test-only or style advice and distinguish missing proof from runtime failure.",
+      "Check exact revisions and ownership. Reject unrelated, stale or already fixed claims. Cluster shared symptoms and retain corroborated medium and high impact ahead of noise. A clean audit says nothing about recall beyond supplied candidates."
+    ] : [],
     "8. Return exactly one verdict per candidate id below. Never invent candidate ids; every candidateId must come from the supplied list.",
     "9. Use only these statuses: accepted, duplicate, out_of_scope, not_applicable, insufficient_evidence, speculative, tool_false_positive, severity_downgraded, needs_human.",
     "10. For severity_downgraded, acceptedSeverity must be strictly less severe than the candidate severity.",
@@ -10322,6 +10337,8 @@ function resolvedReviewSettings() {
     CONTEXT_GUIDANCE: config2.contextGuidance,
     CHECKPOINT_PLAN: config2.checkpointPlan,
     LANGUAGE_SKILLS: config2.languageSkills,
+    CONTRACT_FINDER: config2.contractFinder,
+    CONTRACT_AUDIT: config2.contractAudit,
     DRY_RUN: config2.dryRun,
     CHANGE_DISTRIBUTION: config2.changeDistribution,
     FLEX_ATTEMPTS: config2.flexAttempts,
@@ -10381,6 +10398,8 @@ function createWorkflowContext() {
   const promptContext = Object.freeze({
     agentInstructions: AGENT_INSTRUCTIONS,
     languageSkills: settings.LANGUAGE_SKILLS,
+    contractFinder: settings.CONTRACT_FINDER,
+    contractAudit: settings.CONTRACT_AUDIT,
     policy: REVIEW_POLICY,
     policyPath: CODE_RABBIT_CONFIG,
     repoRoot: REPO_ROOT
