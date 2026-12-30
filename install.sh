@@ -7,11 +7,19 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 case "${1:-}" in
+  --standalone|--inspect|--rollback|--uninstall )
+    exec python3 "$script_dir/scripts/install-release.py" "$@"
+    ;;
+  --linked )
+    shift
+    test "$#" -eq 0 || exit 2
+    ;;
   "" )
     ;;
   -h|--help )
     printf '%s\n' "Usage: ./install.sh"
     printf '%s\n' "Install dakar-review globally with Bun."
+    printf "%s\n" "Use --standalone [--profile luna6] [--codex] [--claude] for a pinned release, --linked for development, or --inspect, --rollback, --uninstall."
     exit 0
     ;;
   * )

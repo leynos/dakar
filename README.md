@@ -37,6 +37,10 @@ ______________________________________________________________________
 
 ### Installation
 
+For a checkout-independent release, run
+`./install.sh --standalone --profile luna6 --codex --claude`. For a linked
+development install use the following commands.
+
 <!-- tested-example: readme-install-cli -->
 ```bash
 ./install.sh   # installs dakar-review globally with Bun

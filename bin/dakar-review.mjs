@@ -122,7 +122,7 @@ function clampLikeConfig(value, fallback, min, max) {
 const packageRoot = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.url)), '..')
 const workflowPath = nodePath.join(packageRoot, 'workflows', 'dakar-review.js')
 const odwConfigPath = nodePath.join(packageRoot, 'odw.config.json')
-const piAgentDir = nodePath.join(packageRoot, 'adapters', 'pi')
+const piAgentDir = process.env.DAKAR_RUNTIME_PI_DIR || nodePath.join(packageRoot, 'adapters', 'pi')
 
 /**
  * Write a per-run ODW config that stamps the per-call timeout on the pi Flex
