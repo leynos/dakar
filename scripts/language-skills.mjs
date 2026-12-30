@@ -3,9 +3,25 @@
  *
  * @module
  */
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
 import nodePath from 'node:path'
 import { isRepositoryRelativePath } from './repository-paths.mjs'
+
+/**
+ * Prefer an explicit override, including the empty string to opt out.
+ * Only discover installed skills in the operator's XDG data directory.
+ *
+ * @param {NodeJS.ProcessEnv} env - Host environment.
+ * @returns {string | undefined} Trusted catalogue location, if installed.
+ */
+export function languageSkillsDirectory(env) {
+  if (env.DAKAR_LANGUAGE_SKILLS_DIR !== undefined) return env.DAKAR_LANGUAGE_SKILLS_DIR
+  const data = env.XDG_DATA_HOME
+  const base = data && nodePath.isAbsolute(data) ? data : nodePath.join(homedir(), '.local', 'share')
+  const directory = nodePath.join(base, 'dakar', 'language-skills')
+  return existsSync(directory) ? directory : undefined
+}
 
 /**
  * Read the three pinned router entry points from a trusted skills installation.

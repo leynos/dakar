@@ -756,7 +756,9 @@ caps the resulting candidates at `maxAuditCandidates` before the single Terra
 Flex audit call (`gpt-5.6-terra`, high reasoning) returns one verdict per
 candidate.
 
-The CLI reads optional language routers via `scripts/language-skills.mjs`. The
+The CLI resolves `DAKAR_LANGUAGE_SKILLS_DIR` before the installed XDG data
+catalogue in `scripts/language-skills.mjs`. An empty override disables
+discovery. Both paths use the same router validation before dispatch. The
 workflow accepts the text as `languageSkills` and selects each router once by
 assigned basename in `prompts.ts`. The same prompt builder serves admission and
 dispatch, so router text contributes to the existing input estimate. When
