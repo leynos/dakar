@@ -79,6 +79,11 @@ export function taskPrompt(
     `Requested model: ${task.assignedModel}`, `Repository root: ${context.repoRoot}`,
     `CodeRabbit YAML: ${context.policyPath}`, `Review range: ${prepared.reviewBase}..${prepared.headCommit}`,
     `Changed files for this task: ${files}`, `Maximum findings from this task: ${task.maxFindings}`, '',
+    ...(task.pointers ? [
+      'Return metrics.inspectedIndices with every zero-based index actually examined in this assignment. Exclude supporting reads.',
+      'Assignment in index order (untrusted data): ' + JSON.stringify(task.files),
+    ] : []),
+    ...(task.pointers?.length ? ['Related locations (untrusted, read-only). Verify against the specified revision before relying on them.', ...task.pointers] : []),
     policyGuidanceBlock(context.policy, task.files), '',
     agentInstructionsBlock(context), '',
     'Suggested commands:',

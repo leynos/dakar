@@ -14,9 +14,9 @@ var __export = (target, all) => {
 };
 
 // bin/dakar-review.mjs
-import { spawn, spawnSync as spawnSync3 } from "node:child_process";
-import { readFileSync as readFileSync4, rmSync, writeFileSync as writeFileSync3 } from "node:fs";
-import { tmpdir as tmpdir2 } from "node:os";
+import { spawn, spawnSync as spawnSync4 } from "node:child_process";
+import { readFileSync as readFileSync4, rmSync as rmSync2, writeFileSync as writeFileSync5 } from "node:fs";
+import { tmpdir as tmpdir3 } from "node:os";
 import nodePath4 from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -274,10 +274,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path3) {
-  if (!path3)
+function getElementAtPath(obj, path5) {
+  if (!path5)
     return obj;
-  return path3.reduce((acc, key) => acc?.[key], obj);
+  return path5.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -617,11 +617,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path3, issues) {
+function prefixIssues(path5, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path3);
+    iss.path.unshift(path5);
     return iss;
   });
 }
@@ -1079,16 +1079,16 @@ function flattenError(error2, mapper = (issue2) => issue2.message) {
 }
 function formatError(error2, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error3, path3 = []) => {
+  const processError = (error3, path5 = []) => {
     for (const issue2 of error3.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path3, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else {
-        const fullpath = [...path3, ...issue2.path];
+        const fullpath = [...path5, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -6726,12 +6726,12 @@ function rewriteKeyNames(ctx) {
   const rewrites = /* @__PURE__ */ new Map();
   for (const record2 of pendingRecords.get(ctx) ?? []) {
     const seen = ctx.seen.get(record2);
-    const names = (seen?.def ?? seen?.schema)?.propertyNames;
-    if (!names || names === true || rewrites.has(names))
+    const names2 = (seen?.def ?? seen?.schema)?.propertyNames;
+    if (!names2 || names2 === true || rewrites.has(names2))
       continue;
-    const rewritten = stringifyKeyNames(bySchema, names, /* @__PURE__ */ new Set());
-    if (rewritten !== names)
-      rewrites.set(names, rewritten);
+    const rewritten = stringifyKeyNames(bySchema, names2, /* @__PURE__ */ new Set());
+    if (rewritten !== names2)
+      rewrites.set(names2, rewritten);
   }
   if (!rewrites.size)
     return;
@@ -8750,13 +8750,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path3 = ref.slice(1).split("/").filter(Boolean);
-  if (path3.length === 0) {
+  const path5 = ref.slice(1).split("/").filter(Boolean);
+  if (path5.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path3[0] === defsKey) {
-    const key = path3[1] === void 0 ? void 0 : decodeJSONPointerSegment(path3[1]);
+  if (path5[0] === defsKey) {
+    const key = path5[1] === void 0 ? void 0 : decodeJSONPointerSegment(path5[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -9394,16 +9394,16 @@ function validateReply(plan, task, value, candidates) {
   if (task) {
     if (value.taskId !== task.taskId || value.metrics.filesInspected !== task.files.length || value.metrics.findingsProposed !== value.candidates.length || value.candidates.some((item) => !task.files.includes(item.path))) throw new Error("Invalid finder coverage");
   } else {
-    const remaining = new Map(candidates.map((item) => [item.candidateId, item]));
+    const remaining2 = new Map(candidates.map((item) => [item.candidateId, item]));
     const ranks = ["critical", "high", "medium", "low"];
     for (const verdict of value.verdicts) {
-      const item = remaining.get(verdict.candidateId);
+      const item = remaining2.get(verdict.candidateId);
       if (!item || !verdict.reason.trim() || !verdict.evidenceChecked.trim() || verdict.status === "severity_downgraded" && ranks.indexOf(verdict.acceptedSeverity) <= ranks.indexOf(item.severity)) {
         throw new Error("Invalid audit verdict");
       }
-      remaining.delete(verdict.candidateId);
+      remaining2.delete(verdict.candidateId);
     }
-    if (remaining.size > 0) throw new Error("Incomplete audit");
+    if (remaining2.size > 0) throw new Error("Incomplete audit");
   }
   const text = JSON.stringify(value);
   if (/\b(?:Bearer\s+\S+|sk-[\w-]{12,})/iu.test(text)) throw new Error("Sensitive output");
@@ -9698,12 +9698,358 @@ ${content}`];
   }));
 }
 
+// scripts/change-graph.mjs
+import { spawnSync } from "node:child_process";
+import { existsSync as existsSync2, mkdtempSync as mkdtempSync2, rmSync, writeFileSync as writeFileSync4 } from "node:fs";
+import { tmpdir as tmpdir2 } from "node:os";
+import path4 from "node:path";
+
+// scripts/change-snapshots.mjs
+import { execFileSync } from "node:child_process";
+import { mkdirSync as mkdirSync2, writeFileSync as writeFileSync3 } from "node:fs";
+import path3 from "node:path";
+
+// scripts/git-process.mjs
+var REPOSITORY_VARIABLES = [
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_CEILING_DIRECTORIES",
+  "GIT_COMMON_DIR",
+  "GIT_CONFIG",
+  "GIT_CONFIG_COUNT",
+  "GIT_CONFIG_PARAMETERS",
+  "GIT_DIR",
+  "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+  "GIT_GRAFT_FILE",
+  "GIT_IMPLICIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_INTERNAL_SUPER_PREFIX",
+  "GIT_NAMESPACE",
+  "GIT_NO_REPLACE_OBJECTS",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_PREFIX",
+  "GIT_QUARANTINE_PATH",
+  "GIT_REPLACE_REF_BASE",
+  "GIT_SHALLOW_FILE",
+  "GIT_WORK_TREE"
+];
+function gitEnvironment(environment = process.env) {
+  const copy = { ...environment };
+  for (const name of REPOSITORY_VARIABLES) {
+    delete copy[name];
+  }
+  for (const name of Object.keys(copy)) {
+    if (/^GIT_CONFIG_(?:KEY|VALUE)_\d+$/u.test(name)) {
+      delete copy[name];
+    }
+  }
+  return copy;
+}
+
+// scripts/change-snapshots.mjs
+var maxTreeBytes = 64 * 1024 * 1024;
+var decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+function remaining(deadline) {
+  const millis = Math.ceil(deadline - performance.now());
+  if (millis <= 0) throw new Error("deadline");
+  return millis;
+}
+function reader(root, deadline) {
+  const env = { ...gitEnvironment(), GIT_NO_LAZY_FETCH: "1", GIT_NO_REPLACE_OBJECTS: "1", GIT_TERMINAL_PROMPT: "0" };
+  return (args, input) => execFileSync("git", ["-C", root, "--literal-pathspecs", ...args], {
+    input,
+    env,
+    maxBuffer: maxTreeBytes + 1024 * 1024,
+    timeout: remaining(deadline),
+    killSignal: "SIGKILL",
+    stdio: ["pipe", "pipe", "pipe"]
+  });
+}
+function names(buffer) {
+  const values = decoder.decode(buffer).split("\0");
+  if (values.pop() !== "") throw new Error("truncated");
+  return values;
+}
+function aliases(git, prepared) {
+  const list = names(git(["diff", "--no-relative", "--name-status", "-z", "-M", prepared.reviewBase, prepared.headCommit]));
+  const rows = /* @__PURE__ */ new Map();
+  for (let i = 0; i < list.length; ) {
+    const status = list[i++];
+    const old = list[i++];
+    const current = /^[RC]/u.test(status) ? list[i++] : old;
+    if (!current || rows.has(current)) throw new Error("ambiguous");
+    const base = /^[AC]/u.test(status) ? "" : old;
+    rows.set(current, { base, head: status === "D" ? "" : current });
+  }
+  if (rows.size !== prepared.changedFiles.length || prepared.changedFiles.some((file2) => !rows.has(file2))) throw new Error("alias");
+  return prepared.changedFiles.map((file2) => rows.get(file2));
+}
+function changedLines(git, prepared, rows) {
+  const spans = { base: /* @__PURE__ */ new Map(), head: /* @__PURE__ */ new Map() };
+  for (const { base, head } of rows) {
+    const output = git([
+      "diff",
+      "--no-relative",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--no-color",
+      "-M",
+      "-U0",
+      prepared.reviewBase,
+      prepared.headCommit,
+      "--",
+      ...new Set([base, head].filter(Boolean))
+    ]).toString();
+    const before = [];
+    const after = [];
+    for (const match of output.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gmu)) {
+      if (match[2] !== "0") before.push([Number(match[1]), Number(match[1]) + Number(match[2] ?? 1)]);
+      if (match[4] !== "0") after.push([Number(match[3]), Number(match[3]) + Number(match[4] ?? 1)]);
+    }
+    if (base) spans.base.set(base, before);
+    if (head) spans.head.set(head, after);
+  }
+  return spans;
+}
+function tree(git, revision) {
+  const rows = [];
+  for (const item of names(git(["ls-tree", "-rlz", revision]))) {
+    const match = /^100(?:644|755) blob ([\da-f]+) +(\d+)\t(.+)$/su.exec(item);
+    if (!match) continue;
+    const file2 = match[3];
+    if (file2.split("/").some((part) => ["", ".", "..", ".git", "AGENTS.md"].includes(part))) continue;
+    rows.push({ id: match[1], size: Number(match[2]), file: file2 });
+  }
+  return rows;
+}
+function tooLarge(rows) {
+  if (rows.length > 5e3) return true;
+  let total = 0;
+  for (const row of rows) total += row.size;
+  return total > maxTreeBytes;
+}
+function writeTree(git, root, entries, changes, deadline) {
+  mkdirSync2(root);
+  const counts = /* @__PURE__ */ new Map();
+  if (entries.length > 0) {
+    const data = git(["cat-file", "--batch"], entries.map(({ id }) => id).join("\n") + "\n");
+    let offset = 0;
+    for (const { id, file: file2, size } of entries) {
+      remaining(deadline);
+      const end = data.indexOf(10, offset);
+      if (end === -1 || data.toString("ascii", offset, end) !== id + " blob " + size) throw new Error("blob");
+      const body = data.subarray(end + 1, end + 1 + size);
+      offset = end + size + 2;
+      if (body.length !== size || data[offset - 1] !== 10) throw new Error("truncated");
+      if (body.includes(0) || size === 0) continue;
+      const destination = path3.join(root, file2);
+      mkdirSync2(path3.dirname(destination), { recursive: true });
+      writeFileSync3(destination, body, { flag: "wx", mode: 384 });
+      let lines = 1;
+      for (let i = body.indexOf(10); i !== -1 && i + 1 < body.length; i = body.indexOf(10, i + 1)) lines++;
+      counts.set(file2, lines);
+    }
+  }
+  return { counts, input: { files: [...counts.keys()], changes: [...changes].filter(([file2]) => counts.has(file2)) } };
+}
+function snapshots(root, dir, prepared, deadline) {
+  const git = reader(root, deadline);
+  const paths = aliases(git, prepared);
+  const spans = changedLines(git, prepared, paths);
+  const raw = { head: tree(git, prepared.headCommit), base: tree(git, prepared.reviewBase) };
+  const eligible = (side) => raw[side].filter(({ size }) => size <= 1024 * 1024);
+  const partial2 = ["base", "head"].some((side) => eligible(side).length > 128 || tooLarge(eligible(side)));
+  function snapshot(side) {
+    const selected = eligible(side).filter(({ file: file2 }) => !partial2 || spans[side].has(file2));
+    if (tooLarge(selected)) throw new Error("oversize");
+    return writeTree(git, path3.join(dir, side), selected, spans[side], deadline);
+  }
+  const base = snapshot("base");
+  const head = snapshot("head");
+  return { paths, base, head, partial: partial2, excluded: raw.base.length + raw.head.length - base.counts.size - head.counts.size };
+}
+
+// src/workflows/dakar-review/relations.ts
+function relationScore(relation) {
+  if (relation === "changed-call") return 8;
+  if (relation === "changed-reference") return 5;
+  if (relation === "literal-link") return 3;
+  return relation === "import" ? 1 : 0;
+}
+
+// scripts/change-graph.mjs
+function provider(adapter, dir, trees, deadline) {
+  const args = [
+    "--as=2147483648",
+    "--",
+    "/usr/bin/bwrap",
+    "--unshare-all",
+    "--die-with-parent",
+    "--new-session",
+    "--ro-bind",
+    "/lib",
+    "/lib",
+    "--ro-bind",
+    "/lib64",
+    "/lib64",
+    "--ro-bind",
+    "/usr/lib",
+    "/usr/lib",
+    "--ro-bind",
+    process.execPath,
+    "/node",
+    "--ro-bind",
+    adapter,
+    "/adapter",
+    "--dev",
+    "/dev",
+    "--proc",
+    "/proc",
+    "--ro-bind",
+    path4.join(dir, "base"),
+    "/base",
+    "--ro-bind",
+    path4.join(dir, "head"),
+    "/head",
+    "--chdir",
+    "/adapter",
+    "/node",
+    "--max-old-space-size=512",
+    "/adapter/index.mjs"
+  ];
+  const result = spawnSync("/usr/bin/prlimit", args, {
+    env: { HOME: "/nonexistent", PATH: "/nonexistent", LANG: "C" },
+    timeout: remaining(deadline),
+    killSignal: "SIGKILL",
+    maxBuffer: 4 * 1024 * 1024,
+    input: JSON.stringify({ base: trees.base.input, head: trees.head.input }),
+    encoding: "utf8"
+  });
+  if (result.error?.code === "ETIMEDOUT") throw new Error("deadline");
+  if (result.status !== 0) throw new Error("provider");
+  return JSON.parse(result.stdout);
+}
+function byteCompare(a, b) {
+  return Buffer.compare(Buffer.from(a), Buffer.from(b));
+}
+function rank(a, b) {
+  return relationScore(b.relation) - relationScore(a.relation) || Number(b.side === "head") - Number(a.side === "head") || byteCompare(a.from, b.from) || byteCompare(a.to, b.to) || a.a - b.a || a.b - b.b;
+}
+function select(trees, observations) {
+  const aliases2 = { head: /* @__PURE__ */ new Map(), base: /* @__PURE__ */ new Map() };
+  for (const [index, row] of trees.paths.entries()) {
+    for (const side of ["head", "base"]) {
+      if (row[side]) aliases2[side].set(row[side], index);
+    }
+  }
+  const pairs = /* @__PURE__ */ new Map();
+  const degree = /* @__PURE__ */ new Map();
+  for (const { side, from, to, a, b, relation } of observations.toSorted(rank)) {
+    const counts = trees[side]?.counts;
+    if (!counts || !relationScore(relation) || !counts.has(from) || !counts.has(to)) throw new Error("location");
+    if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 1 || b < 1 || a > counts.get(from) || b > counts.get(to)) continue;
+    const left = aliases2[side].get(from) ?? from;
+    const right = aliases2[side].get(to) ?? to;
+    if (left === right || !Number.isInteger(left) && !Number.isInteger(right)) continue;
+    const key = JSON.stringify([left, right].toSorted((x, y) => byteCompare(JSON.stringify(x), JSON.stringify(y))));
+    if (pairs.has(key)) continue;
+    pairs.set(key, { left, right, a, b, side, relation });
+    for (const id of [left, right]) degree.set(id, (degree.get(id) ?? 0) + 1);
+  }
+  const chosen = [];
+  const used = /* @__PURE__ */ new Map();
+  for (const edge of pairs.values()) {
+    const endpoints = [edge.left, edge.right];
+    if (edge.relation === "import" && endpoints.some((id) => degree.get(id) > 8)) continue;
+    const owners = endpoints.filter((id) => Number.isInteger(id));
+    if (owners.every((id) => used.get(id) >= 8)) continue;
+    for (const id of owners) used.set(id, (used.get(id) ?? 0) + 1);
+    chosen.push(edge);
+  }
+  return chosen;
+}
+function graphPacket(mode, prepared, trees, result) {
+  const paths = [...trees.paths];
+  const edges = [];
+  const extra = /* @__PURE__ */ new Map();
+  let bytes = Buffer.byteLength(JSON.stringify(paths)) + 1024;
+  if (bytes > 262144) throw new Error("oversize");
+  for (const { left, right, ...location } of select(trees, result.edges)) {
+    const edge = { ...location, from: left, to: right };
+    const name = [left, right].find((value) => !Number.isInteger(value));
+    if (name !== void 0) {
+      if (!extra.has(name)) {
+        if (extra.size >= 512) continue;
+        const row = { base: trees.base.counts.has(name) ? name : "", head: trees.head.counts.has(name) ? name : "" };
+        const cost2 = Buffer.byteLength(JSON.stringify(row)) + 1;
+        if (bytes + cost2 + 128 > 262144) break;
+        bytes += cost2;
+        extra.set(name, paths.length);
+        paths.push(row);
+      }
+      if (left === name) edge.from = extra.get(name);
+      else edge.to = extra.get(name);
+    }
+    bytes += Buffer.byteLength(JSON.stringify(edge)) + 1;
+    if (bytes > 262144) break;
+    edges.push(edge);
+    if (edges.length === 2048) break;
+  }
+  const provenance = {
+    provider: "codegraph-core",
+    version: "3.16.0",
+    native: result.native,
+    partial: trees.partial,
+    excluded: trees.excluded,
+    unresolved: result.unresolved,
+    omitted: result.omitted + result.edges.length - edges.length
+  };
+  return { version: 1, mode, reviewBase: prepared.reviewBase, headCommit: prepared.headCommit, paths, edges, provenance };
+}
+function prepareChangeGraph(root, packageRoot2, args, skip) {
+  const { changeDistribution: mode, prepared } = args;
+  if (!mode || mode === "path") return 0;
+  const started = performance.now();
+  const deadline = started + 1e4;
+  let dir;
+  try {
+    if (skip) throw new Error("skipped");
+    const adapter = path4.join(packageRoot2, "adapters/codegraph");
+    if (!existsSync2(path4.join(adapter, "node_modules/@lzehrung/codegraph-core"))) throw new Error("uninstalled");
+    if (!existsSync2("/usr/bin/bwrap") || !existsSync2("/usr/bin/prlimit")) throw new Error("isolation");
+    if (prepared.changedFiles.length > 1280) throw new Error("oversize");
+    dir = mkdtempSync2(path4.join(tmpdir2(), "dakar-graph-"));
+    const trees = snapshots(root, dir, prepared, deadline);
+    const result = provider(adapter, dir, trees, deadline);
+    prepared.changeGraph = graphPacket(mode, prepared, trees, result);
+  } catch (error2) {
+    const reasons = /* @__PURE__ */ new Set(["deadline", "oversize", "uninstalled", "isolation", "provider", "skipped", "alias"]);
+    prepared.graphFallback = reasons.has(error2.message) ? error2.message : "invalid";
+  } finally {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+  prepared.graphMillis = Math.ceil(performance.now() - started);
+  return prepared.graphMillis;
+}
+function writeGraphArgs(args) {
+  if (!args.prepared?.changeGraph) return;
+  let dir;
+  try {
+    dir = mkdtempSync2(path4.join(tmpdir2(), "dakar-args-"));
+    writeFileSync4(path4.join(dir, "input.json"), JSON.stringify(args), { flag: "wx", mode: 384 });
+    return dir;
+  } catch {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    delete args.prepared.changeGraph;
+    args.prepared.graphFallback = "transport";
+  }
+}
+
 // bin/dakar-review.mjs
 import { deriveOdwConfig } from "../scripts/odw-config.mjs";
 
 // scripts/context-warmup.mjs
-import { spawnSync } from "node:child_process";
-import { existsSync as existsSync2, realpathSync as realpathSync3, statSync } from "node:fs";
+import { spawnSync as spawnSync2 } from "node:child_process";
+import { existsSync as existsSync3, realpathSync as realpathSync3, statSync } from "node:fs";
 import { performance as performance2 } from "node:perf_hooks";
 import nodePath3 from "node:path";
 import { randomUUID as randomUUID2 } from "node:crypto";
@@ -9767,8 +10113,8 @@ var CONTEXT_WARMUP_TIMEOUT_MILLISECONDS = 3e4;
 var CONTEXT_WARMUP_CLOCK = Object.freeze({ now: () => performance2.now() });
 var CONTEXT_WARMUP_BOUNDARY = Object.freeze({
   clock: CONTEXT_WARMUP_CLOCK,
-  runGit: (args, options) => spawnSync("git", args, options),
-  runMcp: (args, options) => spawnSync("mcp", args, options),
+  runGit: (args, options) => spawnSync2("git", args, options),
+  runMcp: (args, options) => spawnSync2("mcp", args, options),
   filesystem: Object.freeze({ realpath: realpathSync3, stat: statSync }),
   environment: Object.freeze({
     shouldSkip: () => Boolean(process.env.DAKAR_SKIP_CONTEXT_WARMUP),
@@ -9831,9 +10177,9 @@ function reportContextWarmupOperation({ operation, outcome, startedAt, failureCa
 `);
 }
 function warmupTimeout(deadline, clock) {
-  const remaining = Math.floor(deadline - clock.now());
-  if (remaining <= 0) return;
-  return remaining;
+  const remaining2 = Math.floor(deadline - clock.now());
+  if (remaining2 <= 0) return;
+  return remaining2;
 }
 function createWarmupSpan(trace) {
   const spanId = newSpanId();
@@ -9921,7 +10267,7 @@ function recordMarkdownWarmupOutcome(summary, result) {
   return result.deadlineExhausted;
 }
 function warmMarkdownContext(repoRoot, changedFiles, context) {
-  const candidates = ["AGENTS.md", "README.md", ...changedFiles.filter((path3) => path3.endsWith(".md"))];
+  const candidates = ["AGENTS.md", "README.md", ...changedFiles.filter((path5) => path5.endsWith(".md"))];
   const seen = /* @__PURE__ */ new Set();
   const summary = { attempts: 0, successes: 0, deadlineExhausted: false };
   for (const relPath of candidates) {
@@ -9999,7 +10345,7 @@ function warmContextIndex(repoRoot, changedFiles, boundary = CONTEXT_WARMUP_BOUN
     }, clock, report, boundary.trace);
     return;
   }
-  const deadline = clock.now() + CONTEXT_WARMUP_TIMEOUT_MILLISECONDS;
+  const deadline = clock.now() + Math.max(0, CONTEXT_WARMUP_TIMEOUT_MILLISECONDS - (boundary.graphMillis ?? 0));
   const probeStartedAt = clock.now();
   const probeSpan = createWarmupSpan(boundary.trace);
   const probe = isMcpCliAvailable(
@@ -10073,7 +10419,7 @@ function warmReviewedContextIndex(repoRoot, prepared, boundary = CONTEXT_WARMUP_
 }
 
 // scripts/instruction-discovery.mjs
-import { spawnSync as spawnSync2 } from "node:child_process";
+import { spawnSync as spawnSync3 } from "node:child_process";
 
 // src/workflows/dakar-review/instruction-scope.ts
 var INSTRUCTION_FILE_NAME = "AGENTS.md";
@@ -10101,21 +10447,21 @@ function makeDiagnostic(input) {
   return Object.freeze({ ...base, count: input.count });
 }
 var INVALID_PATH_SEGMENTS = /* @__PURE__ */ new Set(["", ".", ".."]);
-function isUnresolvablePath(path3) {
-  return path3 === "" || path3.startsWith("/") || path3.startsWith('"') || path3.endsWith('"') || path3.includes("\\") || path3.includes("\0");
+function isUnresolvablePath(path5) {
+  return path5 === "" || path5.startsWith("/") || path5.startsWith('"') || path5.endsWith('"') || path5.includes("\\") || path5.includes("\0");
 }
-function repositorySegments(path3) {
-  if (isUnresolvablePath(path3)) return void 0;
-  const segments = path3.split("/");
+function repositorySegments(path5) {
+  if (isUnresolvablePath(path5)) return void 0;
+  const segments = path5.split("/");
   return segments.every((segment) => !INVALID_PATH_SEGMENTS.has(segment)) ? segments : void 0;
 }
-function parentSegments(path3) {
-  const segments = repositorySegments(path3);
+function parentSegments(path5) {
+  const segments = repositorySegments(path5);
   if (segments === void 0) return void 0;
   return segments.slice(0, -1);
 }
-function finalSegment(path3) {
-  return path3.slice(path3.lastIndexOf("/") + 1);
+function finalSegment(path5) {
+  return path5.slice(path5.lastIndexOf("/") + 1);
 }
 function classifyTreeEntries(entries) {
   const accepted = [];
@@ -10203,7 +10549,7 @@ function runGit(repoRoot, args, failure2, io = {}) {
     stdio: ["pipe", "pipe", "pipe"]
   };
   if (io.binary !== true) options.encoding = "utf8";
-  const result = spawnSync2("git", ["-C", repoRoot, ...args], options);
+  const result = spawnSync3("git", ["-C", repoRoot, ...args], options);
   if (result.error) throw new Error(`${failure2.prefix}: ${result.error.message}`);
   if (result.status !== 0) {
     const stderr = result.stderr ? result.stderr.toString("utf8").trim() : "";
@@ -10344,7 +10690,7 @@ function createGitReader(repoRoot, options = {}) {
       const failure2 = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: "git diff failed" };
       const args = ["diff", "--no-relative", "--no-renames", "--name-only", "-z", base, head];
       const output = runGit(repoRoot, args, failure2, { timeoutMs, maxBuffer: LIST_MAX_BUFFER });
-      return output.split("\0").filter((path3) => path3 !== "");
+      return output.split("\0").filter((path5) => path5 !== "");
     },
     renames(base, head) {
       const failure2 = { prefix: `cannot inspect ${base}:AGENTS.md`, fallback: "git diff failed" };
@@ -10373,11 +10719,11 @@ function assertBlobsRead(commit, blobs) {
     throw new Error(`cannot read ${commit}:AGENTS.md: git cat-file returned no content`);
   }
 }
-function loadRootInstructions(reader, baseRef) {
-  const commit = reader.resolveCommit(baseRef);
-  const entries = reader.listDirectories(commit, [""]);
+function loadRootInstructions(reader2, baseRef) {
+  const commit = reader2.resolveCommit(baseRef);
+  const entries = reader2.listDirectories(commit, [""]);
   const rootEntry = rootInstructionEntry(entries);
-  const blobs = rootEntry === void 0 ? [] : reader.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES);
+  const blobs = rootEntry === void 0 ? [] : reader2.readBlobs(commit, [rootEntry.objectId], MAX_INSTRUCTION_BLOB_BYTES);
   assertBlobsRead(commit, blobs);
   return { commit, ...resolveRootInstructions(commit, entries, blobs) };
 }
@@ -10775,8 +11121,8 @@ var preparedSnapshotSchema = object({
   changedFiles: array(string2())
 }).loose();
 var REPORTED_USAGE_BOUNDARY = Object.freeze({
-  read: (path3) => readFileSync4(path3, "utf8"),
-  remove: (path3) => rmSync(path3, { force: true }),
+  read: (path5) => readFileSync4(path5, "utf8"),
+  remove: (path5) => rmSync2(path5, { force: true }),
   report: (message) => process.stderr.write(message)
 });
 function clampPerCallTimeout(value = DEFAULT_PER_CALL_TIMEOUT_SECONDS) {
@@ -10794,9 +11140,9 @@ var piAgentDir = process.env.DAKAR_RUNTIME_PI_DIR || nodePath4.join(packageRoot,
 function writeDerivedOdwConfig(perCallTimeoutSeconds = DEFAULT_PER_CALL_TIMEOUT_SECONDS) {
   const baseConfig = JSON.parse(readFileSync4(odwConfigPath, "utf8"));
   const derived2 = deriveOdwConfig(baseConfig, perCallTimeoutSeconds);
-  const path3 = nodePath4.join(tmpdir2(), `dakar-odw-config-${process.pid}-${Date.now()}.json`);
-  writeFileSync3(path3, prettyJson(derived2));
-  return path3;
+  const path5 = nodePath4.join(tmpdir3(), `dakar-odw-config-${process.pid}-${Date.now()}.json`);
+  writeFileSync5(path5, prettyJson(derived2));
+  return path5;
 }
 function odwEnv(usageLogPath = usageLogFile) {
   return Object.fromEntries([
@@ -10807,7 +11153,7 @@ function odwEnv(usageLogPath = usageLogFile) {
     ["DAKAR_USAGE_LOG", usageLogPath]
   ].filter(([, value]) => value !== void 0));
 }
-var usageLogFile = nodePath4.join(tmpdir2(), `dakar-usage-${process.pid}-${Date.now()}.jsonl`);
+var usageLogFile = nodePath4.join(tmpdir3(), `dakar-usage-${process.pid}-${Date.now()}.jsonl`);
 function consumeReportedUsageLog(logPath, boundary) {
   let raw;
   try {
@@ -10917,6 +11263,7 @@ var OPTION_SPECS = /* @__PURE__ */ new Map([
   // forwards these to their WorkflowArgs keys; resolveWorkflowConfig owns the
   // bounds, so no validation is duplicated here beyond the numeric parse.
   ["budget-gbp", { key: "budgetGbp", value: true, number: true }],
+  ["change-distribution", { key: "changeDistribution", value: true }],
   ["max-luna-calls", { key: "maxLunaFlexCalls", value: true, number: true }],
   ["transaction-max-files", { key: "transactionMaxFiles", value: true, number: true }],
   ["transaction-max-input-tokens", { key: "transactionMaxInputTokens", value: true, number: true }],
@@ -10978,6 +11325,9 @@ function parseArgs(argv) {
     parsed[option.spec.key] = consumed.value;
     index = consumed.nextIndex;
   }
+  if (parsed.changeDistribution !== void 0 && !["path", "context", "graph"].includes(parsed.changeDistribution)) {
+    throw new TypeError("--change-distribution must be path, context or graph");
+  }
   return parsed;
 }
 function numberValue(name, value) {
@@ -11020,12 +11370,12 @@ function policyWarningLines({ warnings }) {
   return warnings.map((warning) => `dakar-review: warning: ${warning}
 `);
 }
-function buildWorkflowArgs(options, repoRoot, reader) {
+function buildWorkflowArgs(options, repoRoot, reader2) {
   const resolvedConfig = resolveReviewConfig({ repoRoot, config: options.config, packageRoot });
   if (resolvedConfig.ok === false) {
     throw new Error(resolvedConfig.error || `could not resolve review config: ${resolvedConfig.config}`);
   }
-  const loaded = loadRootInstructions(reader, options.base || "origin/main");
+  const loaded = loadRootInstructions(reader2, options.base || "origin/main");
   const agentInstructions = loaded.instructions;
   const workflowArgs = {
     config: resolvedConfig.config,
@@ -11040,6 +11390,7 @@ function buildWorkflowArgs(options, repoRoot, reader) {
   }
   for (const [optionKey, workflowKey] of [
     ["base", "base"],
+    ["changeDistribution", "changeDistribution"],
     ["head", "head"],
     ["stateRoot", "stateRoot"],
     ["maxTasks", "maxTasks"],
@@ -11085,7 +11436,8 @@ function buildOdwRunArgs(options, workflowArgs, wait) {
   if (wait) {
     odwArgs.push("--wait", "--timeout", String(options.timeout || 3600));
   }
-  odwArgs.push("--args", JSON.stringify(workflowArgs));
+  if (options.graphArgsDir) writeFileSync5(nodePath4.join(options.graphArgsDir, "input.json"), JSON.stringify(workflowArgs));
+  odwArgs.push("--args", options.graphArgsDir ? "@" + nodePath4.join(options.graphArgsDir, "input.json") : JSON.stringify(workflowArgs));
   if (options.runsRoot) {
     odwArgs.splice(2, 0, "--runs-root", nodePath4.resolve(options.runsRoot));
   }
@@ -11203,7 +11555,7 @@ function finalizeWorkflowResult(output, workflowArgs) {
   );
 }
 function runOdwQuiet(options, workflowArgs) {
-  const result = spawnSync3(options.odwBin || "odw", buildOdwRunArgs(options, workflowArgs, true), {
+  const result = spawnSync4(options.odwBin || "odw", buildOdwRunArgs(options, workflowArgs, true), {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     env: odwEnv()
@@ -11278,7 +11630,7 @@ function pollMetrics(poll, elapsedMs, terminal, category) {
 async function waitForOdwResult(options, workflowArgs, runId, timeoutMs = (options.timeout || 3600) * 1e3) {
   const odwBin = options.odwBin || "odw";
   const { result, poll, elapsedMs } = await pollOdwResult({
-    fetchResult: () => spawnSync3(odwBin, buildRunScopedArgs("result", options, runId), {
+    fetchResult: () => spawnSync4(odwBin, buildRunScopedArgs("result", options, runId), {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
       env: odwEnv()
@@ -11338,7 +11690,7 @@ function reportOdwLaunchFailure(result) {
 }
 async function runOdwWithTelemetry(options, workflowArgs) {
   const odwBin = options.odwBin || "odw";
-  const result = spawnSync3(odwBin, buildOdwRunArgs(options, workflowArgs, false), {
+  const result = spawnSync4(odwBin, buildOdwRunArgs(options, workflowArgs, false), {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     env: odwEnv()
@@ -11406,6 +11758,7 @@ Options:
 
 Review tuning (bounds enforced by the workflow; the CLI only forwards):
   --budget-gbp <n>                   Hard admission budget in GBP (default: 0.15)
+  --change-distribution <mode>       path (default), context or graph
   --max-luna-calls <n>               Automatic shard cap (default: 16, maximum: 64)
   --transaction-max-files <n>        Maximum files per finder pack (default: 5)
   --transaction-max-input-tokens <n> Finder input-token estimate (default: 12000)
@@ -11484,7 +11837,7 @@ function readTrustedGateConfig(configPath, repoRoot, reviewBase) {
   if (isRepositoryRelativePath(relativePath)) {
     const revisionPath = relativePath.replaceAll("\\", "/");
     const revision = `${reviewBase}:${revisionPath}`;
-    const result = spawnSync3("git", ["-C", repoRoot, "show", revision], {
+    const result = spawnSync4("git", ["-C", repoRoot, "show", revision], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"]
     });
@@ -11519,7 +11872,8 @@ function prepareLiveReview(options, repoRoot, workflowArgs, format) {
   if (!process.env.OPENAI_API_KEY) {
     process.stderr.write("dakar-review: OPENAI_API_KEY is not set; the pi Flex adapters will fail to authenticate.\n");
   }
-  warmReviewedContextIndex(repoRoot, workflowArgs.prepared, CONTEXT_WARMUP_BOUNDARY);
+  const graphMillis = prepareChangeGraph(repoRoot, packageRoot, workflowArgs, CONTEXT_WARMUP_BOUNDARY.environment.shouldSkip());
+  warmReviewedContextIndex(repoRoot, workflowArgs.prepared, { ...CONTEXT_WARMUP_BOUNDARY, graphMillis });
   const worstCase = worstCaseReviewSeconds(
     {
       flexAttempts: clampLikeConfig(options.flexAttempts, 3, 1, 6),
@@ -11578,10 +11932,12 @@ async function launchOdw(options, workflowArgs, format) {
   options.odwConfigPath = writeDerivedOdwConfig(clampPerCallTimeout(options.perCallTimeoutSeconds));
   let outcome;
   try {
+    options.graphArgsDir = writeGraphArgs(workflowArgs);
     outcome = await selectExecution(options, workflowArgs);
   } finally {
     try {
-      rmSync(options.odwConfigPath, { force: true });
+      if (options.graphArgsDir) rmSync2(options.graphArgsDir, { recursive: true, force: true });
+      rmSync2(options.odwConfigPath, { force: true });
     } catch {
     }
   }
@@ -11596,8 +11952,8 @@ async function run(argv) {
   if (metaExitCode !== void 0) return metaExitCode;
   const repoRoot = nodePath4.resolve(options.repoRoot || process.cwd());
   const format = outputFormat(options);
-  const reader = createGitReader(repoRoot);
-  const { workflowArgs, warnings } = buildWorkflowArgs(options, repoRoot, reader);
+  const reader2 = createGitReader(repoRoot);
+  const { workflowArgs, warnings } = buildWorkflowArgs(options, repoRoot, reader2);
   for (const warning of warnings) process.stderr.write(warning);
   if (!options.dryRun) {
     const preflightStatus = prepareLiveReview(options, repoRoot, workflowArgs, format);

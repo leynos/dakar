@@ -151,6 +151,11 @@ knob controls.
   `0.1` setting because, at pricing table 2026-07-18, the reserve-first audit
   left less than one finder pack's worst case inside that old benchmark (see
   the ADR's 2026-08-13 amendment).
+- `--change-distribution path|context|graph` selects how related files
+  reach reviewers. The default `path` keeps the existing assignments. `context`
+  adds up to two read-only locations per shard. `graph` can also exchange files
+  between shards of the same kind, keeping every shard's size and the review's
+  call count. See [related changes](#related-changes).
 - `--max-luna-calls <number>` caps automatic Luna shard allocation at 16 by
   default. Raise it to at most 64 for larger reviews.
 - `--transaction-max-files <number>` sets the maximum files per finder pack. The
@@ -768,3 +773,23 @@ has an explicit cache override. An advisory lock beside the release pointer
 releases on exit. After interruption rerun the installer. Reclaim abandoned
 staging directories, old releases and review directories only after checking
 for active processes and preserving the current and rollback versions.
+
+## Related changes
+
+For the optional local index, run
+`npm ci --prefix adapters/codegraph --ignore-scripts` in the trusted Dakar
+checkout. Use Linux with Node 22.16 or newer, Bubblewrap, and util-linux
+`prlimit`. The host needs permission to start an isolated user namespace. Run
+`dakar-review --change-distribution graph` with your usual range options. The
+CLI reads committed Git blobs for both revisions. Larger repositories supply
+changed files only. A missing relationship cannot establish that a caller or
+test is absent.
+
+Inspect `metrics.distribution` in the JSON result. `requested` and `effective`
+show the selected modes. `fallback` explains a change, for example
+`uninstalled` for a missing helper or `pointers-removed` when admission drops
+the locations. Missing isolation, a timeout, invalid data, or
+`DAKAR_SKIP_CONTEXT_WARMUP=1` restores path planning. The existing review
+budget and shard cap still apply. A reviewer can consult a related file as
+evidence. Only its assigned reviewer can report a finding against it. Reviewers
+using the index must report each assigned file index exactly once.

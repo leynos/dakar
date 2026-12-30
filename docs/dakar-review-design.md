@@ -673,3 +673,22 @@ runtime dependency to the shipped workflow or CLI. `npm run docs:check` runs
 - [df12-build ODW compilation](https://github.com/leynos/df12-build/blob/main/docs/odw-compilation-and-compile-time-testing.md)
 - [esbuild API](https://esbuild.github.io/api/)
 - [Node.js TypeScript support](https://nodejs.org/api/typescript.html)
+
+## Optional graph distribution
+
+Before interactive context warmup, the CLI may spend up to ten seconds of the
+shared deadline preparing a graph from the pinned base and head. The
+[related-change design](design/related-change-distribution.md) describes the
+packet and planner. The host validates locations against Git blobs. The
+workflow checks range identity and path coverage, then simulates admission
+before dispatch. Graph mode reduces the sum of weights crossing shards using
+same-kind exchanges. Context mode keeps ownership fixed. Invalid packets
+restore the original plan. Additional context confers no reporting rights.
+
+The result includes `metrics.distribution`. For an accepted packet, `before` and
+`after` count weighted crossing edges, `swaps` counts exchanges and `pointers`
+counts locations offered to reviewers. `partial` marks changed-only indexing.
+`excluded`, `unresolved`, and `omitted` record excluded regular files,
+unresolved observations, and discarded records. `native` counts native parser
+uses across both trees. These diagnostics measure the available evidence and
+assignment, independently of reviewer accuracy.
