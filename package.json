@@ -8,7 +8,8 @@
     "dakar-review": "./bin/dakar-review.bundle.mjs"
   },
   "dependencies": {
-    "js-yaml": "4.3.1"
+    "js-yaml": "4.3.1",
+    "zod": "4.6.7"
   },
   "scripts": {
     "docs:check": "npm run docs:examples:check && typedoc --options typedoc.json",
@@ -40,7 +41,6 @@
     "oxlint": "1.82.0",
     "oxlint-tsgolint": "7.0.2004",
     "typedoc": "0.28.20",
-    "typescript": "6.0.3",
-    "zod": "4.6.7"
+    "typescript": "6.0.3"
   }
 }

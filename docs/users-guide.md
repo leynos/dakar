@@ -109,11 +109,8 @@ checkout being reviewed.
   `origin/main`.
 - `--head <ref>` selects the head ref to review. The default is `HEAD`.
 - `--state-root <path>` overrides the review-history root.
-- `--max-tasks <number>` caps the planned review tasks. Under the
-  `deterministic-flex-v1` route it composes with `--max-luna-calls`: the
-  effective finder-pack cap is the smaller of the two, so
-  `--max-tasks 1 --max-luna-calls 4` dispatches at most one finder pack. See
-  the review-tuning flags below.
+- `--max-tasks <number>` sets a second shard cap (default and maximum 64).
+  The lower of this and `--max-luna-calls` applies.
 - `--max-candidates <number>` and `--max-findings <number>` override the
   workflow limits described below.
 - `--synthesis-model <model>` and `--synthesis-reasoning <level>` are
@@ -149,9 +146,8 @@ knob controls.
   `0.1` setting because, at pricing table 2026-07-18, the reserve-first audit
   left less than one finder pack's worst case inside that old benchmark (see
   the ADR's 2026-08-13 amendment).
-- `--max-luna-calls <number>` caps the Luna Flex finder calls. The default is
-  `4`. It composes with `--max-tasks`: the effective finder-pack cap is the
-  smaller of the two.
+- `--max-luna-calls <number>` caps automatic Luna shard allocation at 16 by
+  default. Raise it to at most 64 for larger reviews.
 - `--transaction-max-files <number>` sets the maximum files per finder pack. The
   default is `5`.
 - `--transaction-max-input-tokens <number>` and
@@ -430,16 +426,13 @@ fields are:
   the finder fan-out and the audit call.
 - `admissionRefusals`: finder packs the budget controller refused before
   dispatch, each with a reason and its estimated worst-case cost.
-- `lunaDowngrades`: finder packs whose Flex retries were exhausted; the
-  review continues with the surviving candidates rather than failing.
+- `lunaDowngrades` identifies failed shards after retries. Any failure stops
+  the review before audit.
 - `metrics`: counts for tasks, candidates, accepted and discarded findings,
   model assignments, the cost ledger, and audit-routing tallies (see "Cost,
   budget, and the ledger" below).
 - `recordInput`: the deterministic data the CLI records to review history;
   present only until the CLI has appended it.
-- `recordWithheld`: the reason and coverage counts when truncated, refused,
-  or downgraded finder coverage makes a successful review ineligible for
-  recording; `recordInput` is absent in this case.
 - `recorded`: stamped by the CLI, not the workflow, after a successful
   append: `{ ok, stateFile, headCommit, recordedBy: "dakar-review" }`.
 
@@ -512,10 +505,9 @@ reviewed again on the next run because the history file was not updated. The
 destination is always derived from the CLI's trusted `repo-root`/`state-root`,
 never from workflow-supplied data.
 
-A successful partial-coverage result is not appended. If files were truncated
-or a finder pack was refused or downgraded, the result contains
-`recordWithheld` rather than `recordInput`; the CLI leaves review history
-unchanged. The same head remains eligible and is reviewed again on a later run.
+A shard reporting fewer inspected files than assigned fails the review.
+Incomplete coverage leaves history unchanged. Retry the same head after
+addressing the reported limit or failed shard.
 
 ## Routing and limits
 
@@ -524,24 +516,31 @@ The workflow groups changed files into bounded finder evidence packs
 `maxLunaFlexCalls` packs. Each admitted pack is reviewed by the Luna Flex lane
 (`gpt-5.6-luna`, high reasoning by default since the 2026-08-13 Flex repricing,
 de-escalating to the pre-registered `pi-luna-flex-medium` or `pi-luna-flex`
-adapters when `lunaReasoning` is set to `medium` or `low`). Files beyond the
-`maxLunaFlexCalls x transactionMaxFiles` coverage window are not packed and are
-listed in `metrics.truncatedFiles`. Deterministic host code then deduplicates
-and severity-orders the resulting candidates and caps them at
-`maxAuditCandidates`; the surviving set goes to a single Terra Flex audit call
-(`gpt-5.6-terra`, high reasoning) that returns one verdict per candidate.
-Findings that survive the audit are accepted; the rest are discarded with a
-reason.
+adapters when `lunaReasoning` is set to `medium` or `low`). Dakar rounds up the
+shard count separately for source, tests, configuration and documentation. For
+example, 21 source files and one test need six shards at five files per shard.
+`metrics.requiredShards` and `metrics.shardCap` report demand and the effective
+cap. A dry run exposes `flexLimits.shardCap`. If demand exceeds the cap,
+`stage: "plan"` lists overflow paths in `metrics.truncatedFiles`. If the budget
+cannot admit every shard and the audit, `stage: "admission"` explains the
+shortfall. Neither failure starts a model call. Raise the limiting flag,
+increase the files per shard or split the range.
+
+Deterministic host code then deduplicates and severity-orders the resulting
+candidates and caps them at `maxAuditCandidates`; the surviving set goes to a
+single Terra Flex audit call (`gpt-5.6-terra`, high reasoning) that returns one
+verdict per candidate. Findings that survive the audit are accepted; the rest
+are discarded with a reason.
 
 The following optional limits are supported:
 
-- `maxTasks`: maximum planned finder tasks, default `8`.
+- `maxTasks`: maximum planned finder tasks, default `64`.
 - `maxCandidates`: maximum candidates kept after normalization, default `30`.
 - `maxFindings`: maximum accepted findings in the final result, default `20`.
 - `maxAuditCandidates`: maximum candidates sent to the single audit call,
   default `30`; candidates beyond the cap are discarded with reason
   `over_audit_cap`.
-- `maxLunaFlexCalls`: maximum finder evidence packs, default `4`.
+- `maxLunaFlexCalls`: maximum finder evidence packs, default `16`.
 - `transactionMaxFiles`: maximum files per finder pack, default `5`.
 - `budgetGbp`: per-review admission budget applied to estimated costs, default
   `0.15`, converted to USD through the pricing table's `usdPerGbp` snapshot.
@@ -587,7 +586,7 @@ when actual token use is higher (see "Retries, downgrades, and deferral" below).
 Because admission refuses any finder pack beyond the ordinary budget, a gate
 reviewing a large task branch may need to raise `--budget-gbp` to admit more
 finder packs and so cover the full diff. The default budget covers the default
-caps (four initial finder packs plus the audit reserve); it does not guarantee
+caps (16 initial finder packs plus the audit reserve); it does not guarantee
 retry headroom when those calls reach their maximum caps. Reviews that raise
 `--max-luna-calls` or the token bounds must raise the budget in step, and
 should lift it only for the runs that warrant the extra coverage.
@@ -620,17 +619,16 @@ budget before it runs and charged when admitted, so retries can stop for either
 of two reasons: exhausting the attempt count, or the remaining budget refusing
 the next attempt.
 
-A finder pack that exhausts its retries — or whose next retry the budget
-refuses — downgrades: it is recorded in `lunaDowngrades` and
-`metrics.lunaDowngradeCount`, and the review continues with the surviving
-candidates. An audit call that exhausts its retries, or whose next retry the
-budget refuses, defers the whole review instead: the result is `ok: false`,
-`stage: "deferred"`, no `recordInput` is present, and the CLI exits non-zero
-without recording anything, so the head remains unreviewed. A budget-refused
-retry keeps estimated admitted spend within the configured budget; provider-
-reported charges can still exceed that estimate when actual token use is
-higher. The deferral or downgrade reason names the budget so operators can
-distinguish it from a capacity exhaustion.
+If a shard exhausts its retries or the budget refuses a retry, Dakar reports
+`lunaDowngrades` and `metrics.lunaDowngradeCount`, fails at `stage: "review"`
+and skips the audit. An audit call that exhausts its retries, or whose next
+retry the budget refuses, defers the whole review instead: the result is
+`ok: false`, `stage: "deferred"`, no `recordInput` is present, and the CLI
+exits non-zero without recording anything, so the head remains unreviewed. A
+budget-refused retry keeps estimated admitted spend within the configured
+budget; provider- reported charges can still exceed that estimate when actual
+token use is higher. The deferral or downgrade reason names the budget so
+operators can distinguish it from a capacity exhaustion.
 
 The dry run reports `reservedAuditChainUsd` alongside `reservedAuditUsd`: the
 former is the audit's chain-level worst case (one attempt's reserve times
@@ -681,3 +679,28 @@ change at release level.
 If `origin/main` is not available, pass a different `base`. If prepare reports
 that the workspace is not a git repository, pass `repoRoot` as an absolute path
 to the real checkout.
+
+## Recover an interrupted review
+
+Start with `dakar-review --base main --checkpoint topic --flex-attempts 1`.
+After an incomplete run, repeat the range and policy options with
+`--resume topic --per-call-timeout 900` in place of `--checkpoint topic`. The
+host validates saved replies and retries missing transient or uncertain work,
+including a failed audit. Permanent failures need investigation and a fresh
+name. Changing the range, policy, models, evidence, packing or workflow
+requires a fresh review. Splitting a pack invalidates the plan.
+
+Inspect JSON `checkpoint.slots`, `reused` and `entries`. Each dispatch, even a
+timeout or an unknown outcome, commits an admission estimate before launch.
+Refusals cost zero. The cumulative `committedUsd` includes retries and
+preserves capacity for the audit. Increase the limit explicitly with
+`--budget-gbp`. Estimates cannot guarantee an invoice limit. An incomplete run
+exits unsuccessfully and cannot advance review history.
+
+Keep the private state root outside the reviewed tree. Under
+`$XDG_STATE_HOME/dakar/checkpoints` (default
+`~/.local/state/dakar/checkpoints`), the named JSON retains findings and paths
+until removed. Treat this as sensitive local evidence. After a crash verify the
+PID in the adjacent `.json.lock` and confirm all workers have stopped before
+removing a stale lock. Remove obsolete journals only when no process uses them.
+Never import a journal from an untrusted source.

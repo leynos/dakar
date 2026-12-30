@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import nodePath from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { runCheckpoint } from '../scripts/checkpoint-review.mjs'
 import { deriveOdwConfig } from '../scripts/odw-config.mjs'
 import { addContextGuidance, CONTEXT_WARMUP_BOUNDARY, warmReviewedContextIndex } from '../scripts/context-warmup.mjs'
 import { createGitReader, loadRootInstructions } from '../scripts/instruction-discovery.mjs'
@@ -308,6 +309,8 @@ function attachReportedUsage(output) {
 }
 
 const OPTION_SPECS = new Map([
+  ['checkpoint', { key: 'checkpoint', value: true }],
+  ['resume', { key: 'resume', value: true }],
   ['repo-root', { key: 'repoRoot', value: true }],
   ['config', { key: 'config', value: true }],
   ['base', { key: 'base', value: true }],
@@ -614,6 +617,9 @@ function buildRunScopedArgs(command, options, runId, extraArgs = []) {
  */
 function printWorkflowOutput(output, format) {
   if (format === 'markdown') {
+    if (output.reportMarkdown && output.metrics?.shardCap !== undefined) {
+      process.stdout.write(`Review shards: ${output.metrics.requiredShards} required (cap ${output.metrics.shardCap}).\n\n`)
+    }
     process.stdout.write(`${output.reportMarkdown || prettyJson(output)}\n`)
   } else {
     process.stdout.write(`${prettyJson(output)}\n`)
@@ -769,7 +775,7 @@ function finalizeWorkflowResult(output, workflowArgs) {
   output = usage.output
   // A dry run never records: there is no prepared snapshot to validate against
   // and no completed head to append.
-  if (!usage.ok || workflowArgs.dryRun) return output
+  if (!usage.ok || workflowArgs.dryRun || workflowArgs.checkpointPlan) return output
   output = copyReportedMetricsToRecordInput(output)
   return recordReview(
     output,
@@ -1090,12 +1096,14 @@ function usage() {
 Run Dakar's routed review workflow and print the workflow result.
 
 Options:
+  --checkpoint <name>        Start a named resumable review
+  --resume <name>            Resume an exact review with its cumulative budget
   --repo-root <path>          Git checkout to review (default: cwd)
   --config <path>             CodeRabbit YAML path, relative to repo root
   --base <ref>                Base ref for first review (default: origin/main)
   --head <ref>                Head ref to review (default: HEAD)
   --state-root <path>         Isolated review-history root
-  --max-tasks <n>             Maximum planned review tasks
+  --max-tasks <n>             Secondary shard cap (default and maximum: 64)
   --max-candidates <n>        Maximum candidates sent to verification
   --max-findings <n>          Maximum accepted findings
   --synthesis-model <model>   Synthesis model (default: gpt-5.5)
@@ -1110,7 +1118,7 @@ Options:
 
 Review tuning (bounds enforced by the workflow; the CLI only forwards):
   --budget-gbp <n>                   Hard admission budget in GBP (default: 0.15)
-  --max-luna-calls <n>               Maximum Luna Flex finder calls (default: 4)
+  --max-luna-calls <n>               Automatic shard cap (default: 16, maximum: 64)
   --transaction-max-files <n>        Maximum files per finder pack (default: 5)
   --transaction-max-input-tokens <n> Finder input-token estimate (default: 12000)
   --transaction-max-output-tokens <n> Finder output-token estimate (default: 2000)
@@ -1340,6 +1348,25 @@ function outputFormat(options) {
   return format
 }
 
+/** Plan once without spend, then delegate retry accounting to the host. */
+async function selectExecution(options, workflowArgs) {
+  if (options.dryRun || !(options.checkpoint || options.resume)) {
+    return options.telemetry ? runOdwWithTelemetry(options, workflowArgs) : runOdwQuiet(options, workflowArgs)
+  }
+  try {
+    const planned = runOdwQuiet(options, { ...workflowArgs, checkpointPlan: true })
+    if (!planned.output?.tasks) return planned
+    const output = await runCheckpoint({
+      options, args: workflowArgs, plan: planned.output, packageRoot, env: odwEnv(),
+      runArgs: buildOdwRunArgs(options, { ...workflowArgs, flexAttempts: 1 }, true),
+      extract: extractJson,
+    })
+    return { output: finalizeWorkflowResult(output, workflowArgs) }
+  } catch (error) {
+    return { output: { ok: false, stage: 'checkpoint', error: error instanceof SyntaxError ? 'Invalid checkpoint JSON' : error.message } }
+  }
+}
+
 /**
  * Launch ODW after preflight and emit its final workflow result.
  *
@@ -1354,9 +1381,7 @@ async function launchOdw(options, workflowArgs, format) {
   options.odwConfigPath = writeDerivedOdwConfig(clampPerCallTimeout(options.perCallTimeoutSeconds))
   let outcome
   try {
-    outcome = options.telemetry
-      ? await runOdwWithTelemetry(options, workflowArgs)
-      : runOdwQuiet(options, workflowArgs)
+    outcome = await selectExecution(options, workflowArgs)
   } finally {
     try {
       rmSync(options.odwConfigPath, { force: true })

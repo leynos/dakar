@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+/** Simulate finder timeouts and return exact audit verdicts. @module */
+import fs from 'node:fs'
+const s=fs.readFileSync(0,'utf8')
+const id=s.match(/^Task id: (.+)$/m)?.[1]
+fs.appendFileSync(process.env.CALLS,(id||'audit')+'\n')
+if (new RegExp(process.env.FAIL_IDS).test(id||'audit')) { console.error('timeout'); process.exit(1) }
+if(id){
+const path=s.match(/^Changed files for this task: (.+)$/m)[1]
+console.log(JSON.stringify({taskId:id,summary:'checked',metrics:{filesInspected:1,findingsProposed:1},candidates:[{path,title:'test '+id,detail:'detail',evidence:'test',confidence:'high',severity:'high',line:1}]}))
+}else{
+const v=JSON.parse(s.split('Candidate findings JSON:\n')[1].split('\n\nChanged files:')[0])
+console.log(JSON.stringify({verdicts:v.map(({candidateId})=>({candidateId,status:'accepted',reason:'yes',evidenceChecked:'detail'}))}))
+}
