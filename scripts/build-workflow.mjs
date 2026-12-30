@@ -21,6 +21,8 @@ const RUNTIME_MODULES = [
   'admission.ts',
   'candidates.ts',
   'config.ts',
+  'distribution.ts',
+  'relations.ts',
   'main.ts',
   'model-routing.ts',
   'pricing.ts',

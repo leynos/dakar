@@ -35,6 +35,22 @@ export const CANDIDATE_SCHEMA = {
   required: ['taskId', 'summary', 'candidates', 'metrics'],
 }
 
+/** Require explicit owner indices for an enriched task. @internal */
+export const GRAPH_CANDIDATE_SCHEMA = {
+  ...CANDIDATE_SCHEMA,
+  properties: {
+    ...CANDIDATE_SCHEMA.properties,
+    metrics: {
+      ...CANDIDATE_SCHEMA.properties.metrics,
+      properties: {
+        ...CANDIDATE_SCHEMA.properties.metrics.properties,
+        inspectedIndices: { type: 'array', items: { type: 'integer' }, description: 'Zero-based indices of assigned files examined, exactly once each.' },
+      },
+      required: [...CANDIDATE_SCHEMA.properties.metrics.required, 'inspectedIndices'],
+    },
+  },
+}
+
 /** Enumerates the per-candidate verdict fields shared by the item and audit schemas. */
 const VERDICT_PROPERTIES = {
   candidateId: { type: 'string', description: 'Identifier of the candidate this verdict decides.' },

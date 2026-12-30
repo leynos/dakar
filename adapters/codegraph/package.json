@@ -1,0 +1,13 @@
+{
+  "name": "dakar-codegraph",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "dependencies": {
+    "@lzehrung/codegraph-core": "3.16.0",
+    "smol-toml": "1.7.0"
+  }
+}

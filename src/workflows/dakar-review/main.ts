@@ -14,6 +14,7 @@ import {
   normalizeCandidates,
   SEVERITY_RANK,
 } from './candidates.ts'
+import { covered, distributeChanges } from './distribution.ts'
 import { admit } from './admission.ts'
 import { resolveWorkflowConfig } from './config.ts'
 import { flexLaneRole, lunaFlexLaneRole, modelName } from './model-routing.ts'
@@ -26,7 +27,7 @@ import {
   projectFindingsFromSarif,
   renderSarifMarkdown,
 } from './sarif.ts'
-import { AUDIT_SCHEMA, CANDIDATE_SCHEMA, VERDICT_SCHEMA } from './schemas.ts'
+import { AUDIT_SCHEMA, CANDIDATE_SCHEMA, GRAPH_CANDIDATE_SCHEMA, VERDICT_SCHEMA } from './schemas.ts'
 import { buildFlexFinderPlan, defaultTaskGraph } from './task-graph.ts'
 import type { FlexRetryConfig } from './retry.ts'
 import type {
@@ -149,6 +150,7 @@ function resolvedReviewSettings() {
     CHECKPOINT_PLAN: config.checkpointPlan,
     LANGUAGE_SKILLS: config.languageSkills,
     DRY_RUN: config.dryRun,
+    CHANGE_DISTRIBUTION: config.changeDistribution,
     FLEX_ATTEMPTS: config.flexAttempts,
     FLEX_INITIAL_BACKOFF_SECONDS: config.flexInitialBackoffSeconds,
     FLEX_JITTER_SECONDS: config.flexJitterSeconds,
@@ -252,6 +254,7 @@ function dryRunResult(context: WorkflowContext) {
   return {
     ok: true,
     dryRun: true,
+    changeDistribution: context.CHANGE_DISTRIBUTION,
     workflowVersion: WORKFLOW_VERSION,
     config: CODE_RABBIT_CONFIG,
     repoRoot: REPO_ROOT,
@@ -425,8 +428,13 @@ function admitFinderPacks(context: WorkflowContext, prepared: PreparedReview, pa
   const admissionState = { budgetUsd: BUDGET_USD, reservedAuditUsd: RESERVED_AUDIT_USD, spentUsd: 0 }
   const admissionRefusals: AdmissionRefusal[] = []
   const admittedPacks: ReviewTask[] = []
+  const prompts = new Map<string, string>()
+  let oversized = false
   for (const pack of packs) {
-    const promptChars = taskPrompt(pack, prepared, promptContext, FINDER_CONTEXT_GUIDANCE).length
+    const prompt = taskPrompt(pack, prepared, promptContext, FINDER_CONTEXT_GUIDANCE)
+    prompts.set(pack.taskId, prompt)
+    const promptChars = prompt.length
+    if (Math.ceil(promptChars / 4) > TRANSACTION_MAX_INPUT_TOKENS) oversized = true
     const inputTokens = Math.min(Math.ceil(promptChars / 4), TRANSACTION_MAX_INPUT_TOKENS) + ADAPTER_OVERHEAD_TOKENS
     const worstCaseUsd = estimateWorstCaseUsd(PRICING_TABLE, {
       model: LUNA_LANE.model,
@@ -454,7 +462,7 @@ function admitFinderPacks(context: WorkflowContext, prepared: PreparedReview, pa
     })
     admittedPacks.push(pack)
   }
-  return { admissionState, admissionRefusals, admittedPacks, ledger }
+  return { admissionState, admissionRefusals, admittedPacks, ledger, prompts, oversized }
 }
 
 /** Carries admitted finder packs and their shared, retry-charged budget ledger. */
@@ -462,8 +470,8 @@ type FinderAdmission = ReturnType<typeof admitFinderPacks>
 
 /** Dispatch admitted packs concurrently with their existing durable retry identities. */
 async function dispatchFinderPacks(context: WorkflowContext, prepared: PreparedReview, state: FinderAdmission) {
-  const { REPO_ROOT, RETRY_CONFIG, FINDER_CONTEXT_GUIDANCE, promptContext } = context
-  const { admittedPacks, ledger, admissionState } = state
+  const { REPO_ROOT, RETRY_CONFIG } = context
+  const { admittedPacks, ledger, admissionState, prompts } = state
   phase('Review')
   // Each admitted pack runs through the Flex retry helper, which reissues the same
   // durable call across attempts. Every ADMITTED retry is charged against the
@@ -483,12 +491,12 @@ async function dispatchFinderPacks(context: WorkflowContext, prepared: PreparedR
           RETRY_CONFIG,
           `${REPO_ROOT}:${prepared.headCommit}:${task.taskId}`,
           () =>
-            agent<CandidateResult | null>(taskPrompt(task, prepared, promptContext, FINDER_CONTEXT_GUIDANCE), {
+            agent<CandidateResult | null>(prompts.get(task.taskId) ?? '', {
               label: task.taskId,
               phase: 'Review',
               adapter: task.adapter,
               model: task.model,
-              schema: CANDIDATE_SCHEMA,
+              schema: task.pointers ? GRAPH_CANDIDATE_SCHEMA : CANDIDATE_SCHEMA,
             }),
           // A finder retry keeps the 'luna-transaction' inequality (its worst
           // case plus the standing audit reservation) because the audit has not
@@ -520,6 +528,10 @@ function collectFinderOutcome(entry: FinderOutcome, state: FinderCollection) {
   if (ledgerEntry) ledgerEntry.attempts = outcome.attempts
   if (hasFlexValue(outcome)) {
     const inspected = outcome.value.metrics.filesInspected
+    if (task.pointers && (inspected !== task.files.length || !covered(outcome.value.metrics.inspectedIndices, task.files.length))) {
+      lunaDowngrades.push({ taskId: task.taskId, reason: 'Incomplete or duplicate graph owner indices.', attempts: outcome.attempts })
+      return
+    }
     if (inspected < task.files.length) {
       lunaDowngrades.push({
         taskId: task.taskId,
@@ -1101,8 +1113,31 @@ async function liveReviewResult(context: WorkflowContext, prepared: PreparedRevi
   const plan = planFinderPacks(context, prepared)
   if (plan.terminal) return plan.terminal
   const { requiredShards, shardCap } = plan
-  const result = await runCoveredPlan(context, prepared, deterministicGates, plan)
-  return { ...result, metrics: { ...result.metrics, requiredShards, shardCap } }
+  const selected = selectDistribution(context, prepared, plan.packs)
+  const result = await runCoveredPlan(context, prepared, deterministicGates, { ...plan, packs: selected.packs }, selected.admission)
+  return { ...result, metrics: { ...result.metrics, requiredShards, shardCap, distribution: selected.metrics } }
+}
+
+/** Simulate complete alternatives on independent ledgers before any dispatch. */
+function selectDistribution(context: WorkflowContext, prepared: PreparedReview, packs: ReviewTask[]) {
+  const requested = context.CHANGE_DISTRIBUTION
+  const extractionMillis = prepared.graphMillis ?? 0
+  const refined = distributeChanges(prepared, packs, requested, context.TRANSACTION_MAX_INPUT_TOKENS)
+  if (refined) {
+    const choices = [refined.packs]
+    if (refined.metrics.pointers) choices.push(refined.packs.map((pack) => ({ ...pack, pointers: [] })))
+    for (const choice of choices) {
+      const admission = admitFinderPacks(context, prepared, choice)
+      if (admission.oversized || admission.admissionRefusals.length > 0) continue
+      const dropped = choice !== refined.packs
+      const metrics = { requested, effective: requested, extractionMillis, ...refined.metrics,
+        pointers: dropped ? 0 : refined.metrics.pointers, fallback: dropped ? 'pointers-removed' : '' }
+      return { packs: choice, admission, metrics }
+    }
+  }
+  const reason = refined ? 'admission' : prepared.graphFallback ?? 'invalid'
+  const metrics = { requested, effective: 'path', extractionMillis, fallback: requested === 'path' ? '' : reason }
+  return { packs, admission: admitFinderPacks(context, prepared, packs), metrics }
 }
 
 /** Reserve the whole plan before spending on any shard. */
@@ -1111,12 +1146,12 @@ async function runCoveredPlan(
   prepared: PreparedReview,
   deterministicGates: DeterministicGateResult[],
   plan: ReturnType<typeof buildFlexFinderPlan>,
+  admission: FinderAdmission,
 ) {
   const { packs, truncatedFiles } = plan
   const taskGraph = packs
   const reserveFailure = auditReserveFailure(context, prepared)
   if (reserveFailure) return reserveFailure
-  const admission = admitFinderPacks(context, prepared, packs)
   if (admission.admissionRefusals.length > 0) {
     return {
       ok: false,

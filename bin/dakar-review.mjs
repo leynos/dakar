@@ -17,6 +17,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { runCheckpoint } from '../scripts/checkpoint-review.mjs'
 import { loadLanguageSkills } from '../scripts/language-skills.mjs'
+import { prepareChangeGraph, writeGraphArgs } from '../scripts/change-graph.mjs'
 import { deriveOdwConfig } from '../scripts/odw-config.mjs'
 import { addContextGuidance, CONTEXT_WARMUP_BOUNDARY, warmReviewedContextIndex } from '../scripts/context-warmup.mjs'
 import { createGitReader, loadRootInstructions } from '../scripts/instruction-discovery.mjs'
@@ -326,6 +327,7 @@ const OPTION_SPECS = new Map([
   // forwards these to their WorkflowArgs keys; resolveWorkflowConfig owns the
   // bounds, so no validation is duplicated here beyond the numeric parse.
   ['budget-gbp', { key: 'budgetGbp', value: true, number: true }],
+  ['change-distribution', { key: 'changeDistribution', value: true }],
   ['max-luna-calls', { key: 'maxLunaFlexCalls', value: true, number: true }],
   ['transaction-max-files', { key: 'transactionMaxFiles', value: true, number: true }],
   ['transaction-max-input-tokens', { key: 'transactionMaxInputTokens', value: true, number: true }],
@@ -417,6 +419,9 @@ function parseArgs(argv) {
     const consumed = consumeOptionValue(argv, index, option)
     parsed[option.spec.key] = consumed.value
     index = consumed.nextIndex
+  }
+  if (parsed.changeDistribution !== undefined && !['path', 'context', 'graph'].includes(parsed.changeDistribution)) {
+    throw new TypeError('--change-distribution must be path, context or graph')
   }
   return parsed
 }
@@ -533,6 +538,7 @@ function buildWorkflowArgs(options, repoRoot, reader) {
   }
   for (const [optionKey, workflowKey] of [
     ['base', 'base'],
+    ['changeDistribution', 'changeDistribution'],
     ['head', 'head'],
     ['stateRoot', 'stateRoot'],
     ['maxTasks', 'maxTasks'],
@@ -587,7 +593,8 @@ function buildOdwRunArgs(options, workflowArgs, wait) {
   if (wait) {
     odwArgs.push('--wait', '--timeout', String(options.timeout || 3600))
   }
-  odwArgs.push('--args', JSON.stringify(workflowArgs))
+  if (options.graphArgsDir) writeFileSync(nodePath.join(options.graphArgsDir, 'input.json'), JSON.stringify(workflowArgs))
+  odwArgs.push('--args', options.graphArgsDir ? '@' + nodePath.join(options.graphArgsDir, 'input.json') : JSON.stringify(workflowArgs))
   if (options.runsRoot) {
     odwArgs.splice(2, 0, '--runs-root', nodePath.resolve(options.runsRoot))
   }
@@ -1121,6 +1128,7 @@ Options:
 
 Review tuning (bounds enforced by the workflow; the CLI only forwards):
   --budget-gbp <n>                   Hard admission budget in GBP (default: 0.15)
+  --change-distribution <mode>       path (default), context or graph
   --max-luna-calls <n>               Automatic shard cap (default: 16, maximum: 64)
   --transaction-max-files <n>        Maximum files per finder pack (default: 5)
   --transaction-max-input-tokens <n> Finder input-token estimate (default: 12000)
@@ -1299,7 +1307,8 @@ function prepareLiveReview(options, repoRoot, workflowArgs, format) {
   if (!process.env.OPENAI_API_KEY) {
     process.stderr.write('dakar-review: OPENAI_API_KEY is not set; the pi Flex adapters will fail to authenticate.\n')
   }
-  warmReviewedContextIndex(repoRoot, workflowArgs.prepared, CONTEXT_WARMUP_BOUNDARY)
+  const graphMillis = prepareChangeGraph(repoRoot, packageRoot, workflowArgs, CONTEXT_WARMUP_BOUNDARY.environment.shouldSkip())
+  warmReviewedContextIndex(repoRoot, workflowArgs.prepared, { ...CONTEXT_WARMUP_BOUNDARY, graphMillis })
   // Advisory guard: an outer wait shorter than the retry schedule's worst
   // case can kill a healthy run before the workflow's own deferral logic
   // fires. The knob bounds mirror resolveWorkflowConfig's defaults.
@@ -1384,9 +1393,11 @@ async function launchOdw(options, workflowArgs, format) {
   options.odwConfigPath = writeDerivedOdwConfig(clampPerCallTimeout(options.perCallTimeoutSeconds))
   let outcome
   try {
+    options.graphArgsDir = writeGraphArgs(workflowArgs)
     outcome = await selectExecution(options, workflowArgs)
   } finally {
     try {
+      if (options.graphArgsDir) rmSync(options.graphArgsDir, { recursive: true, force: true })
       rmSync(options.odwConfigPath, { force: true })
     } catch {
       // A leftover temp file is harmless.

@@ -316,8 +316,11 @@ function commitList(repoRoot, baseCommit, headCommit) {
  * @returns {string[]} changed file paths.
  */
 function changedFiles(repoRoot, baseCommit, headCommit) {
-  const output = git(repoRoot, ['diff', '--name-only', `${baseCommit}..${headCommit}`])
-  return output ? output.split('\n').filter(Boolean).toSorted() : []
+  const output = execFileSync('git', ['-C', repoRoot, 'diff', '--no-relative', '--name-only', '-z', '-M', baseCommit, headCommit],
+    { maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
+  const names = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(output).split('\0')
+  if (names.pop() !== '' || new Set(names).size !== names.length || names.includes('')) throw new Error('Invalid changed paths')
+  return names.toSorted()
 }
 
 /**

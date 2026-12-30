@@ -958,3 +958,24 @@ three timeouts and an audit timeout. Recovery needs 28 finder dispatches across
 three invocations, avoiding 47 of 75 naive dispatches. The two audit attempts
 are charged separately. Each entry records elapsed milliseconds and estimated
 USD. The fake provider bills nothing.
+
+## Optional change graph
+
+The [related-change design](design/related-change-distribution.md) describes
+the exchange algorithm. The helper is a separately locked Node package. Install
+it with `npm ci --prefix adapters/codegraph --ignore-scripts` in the Dakar
+checkout. The lock includes `smol-toml`, used by the indexer at runtime. The
+Linux launcher requires `/usr/bin/bwrap`, `/usr/bin/prlimit`, `/lib`, `/lib64`,
+and `/usr/lib`. It exposes the runtime, adapter and private snapshots
+read-only, clears credentials, and isolates networking. It never installs a
+dependency during review. The workflow still has no runtime dependencies.
+
+Run
+`bun test tests/change-distribution.test.mjs tests/change-graph-host.test.mjs`
+for planner properties and host fixtures. For an end-to-end check, run a pinned
+review with `--change-distribution graph`, then confirm that
+`metrics.distribution.effective` is `graph` and that every task reports
+`metrics.inspectedIndices` covering its zero-based assignment. The default path
+route keeps the original response schema. Direct ODW callers must supply a
+matching prepared packet to opt in. Rebuild both generated artefacts after
+changing shared relation scores.

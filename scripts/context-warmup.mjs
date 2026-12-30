@@ -465,7 +465,7 @@ function warmContextIndex(repoRoot, changedFiles, boundary = CONTEXT_WARMUP_BOUN
     }, clock, report, boundary.trace)
     return
   }
-  const deadline = clock.now() + CONTEXT_WARMUP_TIMEOUT_MILLISECONDS
+  const deadline = clock.now() + Math.max(0, CONTEXT_WARMUP_TIMEOUT_MILLISECONDS - (boundary.graphMillis ?? 0))
   const probeStartedAt = clock.now()
   const probeSpan = createWarmupSpan(boundary.trace)
   const probe = isMcpCliAvailable(
