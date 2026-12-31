@@ -1,4 +1,4 @@
-.PHONY: check fmt check-fmt docs-check lint biome-lint oxlint-lint typecheck markdownlint nixie test spelling \
+.PHONY: check fmt check-fmt docs-check lint biome-lint oxlint-lint typecheck markdownlint nixie test spelling yamllint actionlint \
 	workflow-build workflow-freshness workflow-check proofs proofs-if-available review-rules review-schema-fixtures
 
 REVIEW_RULES ?= examples/df12-code-review.yaml
@@ -46,7 +46,7 @@ check-fmt:
 		xargs -0 -r sh -c 'for file do test "$$(tail -c 1 "$$file")" = "" || { printf "%s: missing final newline\n" "$$file"; exit 1; }; done' sh
 	$(MDTABLEFIX) --check $(MDTABLEFIX_SELECT) $(MDTABLEFIX_RULES)
 
-lint: biome-lint oxlint-lint markdownlint nixie docs-check review-rules review-schema-fixtures
+lint: biome-lint oxlint-lint markdownlint nixie docs-check review-rules review-schema-fixtures yamllint actionlint
 
 # Recipes read these from the environment: the rules path is never spliced
 # into shell syntax, and the npm scripts run the uv selected above.
@@ -123,3 +123,15 @@ workflow-freshness:
 
 workflow-check: workflow-freshness
 	@npm run cli:freshness
+
+YAMLLINT := $(UV) tool run --python 3.14 --from yamllint==1.38.0 yamllint
+ACTIONLINT ?= actionlint
+
+# yamllint reads `.yamllint.yml`, which extends `.yamllint-estate.yml`, and
+# resolves that path against the working directory, so it runs from the root.
+yamllint: ## Lint every tracked YAML file strictly
+	git ls-files --cached -- '*.yml' '*.yaml' >/dev/null
+	git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --
+
+actionlint: ## Lint the GitHub Actions workflows, including their shell scripts
+	$(ACTIONLINT)

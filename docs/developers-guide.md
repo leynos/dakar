@@ -125,6 +125,10 @@ installs on demand into the isolated `proofs/` package, so it never enters the
 root install or the shipped CLI. CI's `proofs` job downloads the pinned Dafny
 archive, verifies its SHA-256, and rejects a stale generated model.
 
+`make lint` also runs `yamllint --strict` over every tracked YAML file, with
+the same pinned `yamllint`, and `actionlint` over the workflows; put actionlint
+and ShellCheck on `PATH`.
+
 The `make lint` gate also runs `make review-rules` against
 `examples/df12-code-review.yaml`. Pinned yamllint checks YAML syntax, duplicate
 keys, indentation, and whitespace. Pinned check-jsonschema then validates the
@@ -133,7 +137,7 @@ file twice: against the upstream
 the file stays importable by CodeRabbit, and against Dakar's own
 `schemas/dakar-review-policy.schema.json`. Both tool versions are pinned in the
 `package.json` scripts, which run the `uv` that the Makefile selects. Long
-lines inside review prompts are allowed by `.yamllint.yaml`.
+lines inside review prompts are allowed by a directive at the top of the file.
 
 Every run of these gates needs network access, not only the first. The
 check-jsonschema tool caches the CodeRabbit schema but still contacts the

@@ -1,3 +1,5 @@
+# Review prompts and fixtures hold long lines that are read verbatim.
+# yamllint disable rule:line-length
 reviews:
   pre_merge_checks:
     custom_checks: [{instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}, {instructions: x}]
