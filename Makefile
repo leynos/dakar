@@ -8,14 +8,23 @@ MD_FILES := $(shell git ls-files '*.md')
 # Explicit bin/ and scripts/ entries, then every tracked test module via a glob
 # so a newly added test cannot silently escape the node --check pre-flight.
 NODE_MODULES := bin/dakar-review.mjs bin/dakar-review.bundle.mjs scripts/build-cli.mjs scripts/build-workflow.mjs scripts/check-tested-examples.mjs scripts/coderabbit-clone.mjs scripts/coderabbit-github.mjs scripts/coderabbit-comments.mjs scripts/coderabbit-corpus.mjs scripts/coderabbit-record-store.mjs scripts/coderabbit-candidates.mjs scripts/coderabbit-record-builder.mjs scripts/coderabbit-round-record.mjs scripts/coderabbit-rounds-cli.mjs scripts/git-process.mjs scripts/github-graphql.mjs scripts/instruction-discovery.mjs scripts/live-review-harness.mjs scripts/odw-config.mjs scripts/odw-result-poll.mjs scripts/review-config.mjs scripts/review-policy.mjs scripts/review-policy-schema.mjs scripts/review-state.mjs scripts/rounds-table.mjs scripts/tag-policy.mjs scripts/tested-examples.mjs $(shell git ls-files 'tests/*.test.mjs' 'tests/helpers/*.mjs')
+# Every uv call goes through the vendored helper, which cleans the environment,
+# uses the global uv cache, runs offline first and goes online at most once. See
+# https://github.com/leynos/shared-actions/tree/main/uv_gate for the contract.
+# Called directly: typos-config-builder at a release tag, which the spelling
+# baseline requires.
+UV_GATE ?= python3 scripts/uv_gate.py
 UV ?= $(if $(wildcard $(HOME)/.local/bin/uv),$(HOME)/.local/bin/uv,uv)
+# The helper finds uv on PATH, so a caller's UV=/path/to/uv is honoured by putting
+# that uv's directory first on PATH for every recipe.
+export PATH := $(if $(findstring /,$(UV)),$(patsubst %/,%,$(dir $(UV))):)$(PATH)
 # The spelling builder runs directly, at its release tag, because the spelling
 # baseline requires that form and the vendored `scripts/uv_gate.py` helper
 # accepts only a full commit. The helper is byte for byte the shared-actions
 # copy; the cache locations are uv's own, with no override here.
 TYPOS_CONFIG_BUILDER_VERSION ?= v0.1.3
-TYPOS_CONFIG_BUILDER = $(UV) tool run --python 3.14 --from \
-	"git+https://github.com/leynos/typos-config-builder.git@$(TYPOS_CONFIG_BUILDER_VERSION)" \
+TYPOS_CONFIG_BUILDER = uv tool run --python 3.14 --from \
+	'git+https://github.com/leynos/typos-config-builder.git@$(TYPOS_CONFIG_BUILDER_VERSION)' \
 	typos-config-builder
 
 # The kernel proof is verified only against this pinned prover. CI installs the
@@ -124,7 +133,7 @@ workflow-freshness:
 workflow-check: workflow-freshness
 	@npm run cli:freshness
 
-YAMLLINT := $(UV) tool run --python 3.14 --from yamllint==1.38.0 yamllint
+YAMLLINT := $(UV_GATE) tool --python 3.14 --from yamllint==1.38.0 -- yamllint
 ACTIONLINT ?= actionlint
 
 # yamllint reads `.yamllint.yml`, which extends `.yamllint-estate.yml`, and
