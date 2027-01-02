@@ -15,7 +15,7 @@ var __export = (target, all) => {
 
 // bin/dakar-review.mjs
 import { spawn, spawnSync as spawnSync3 } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath3 from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -7334,11 +7334,11 @@ var piAgentDir = nodePath3.join(packageRoot, "adapters", "pi");
 function writeDerivedOdwConfig(perCallTimeoutSeconds = DEFAULT_PER_CALL_TIMEOUT_SECONDS) {
   const baseConfig = JSON.parse(readFileSync(odwConfigPath, "utf8"));
   const derived2 = deriveOdwConfig(baseConfig, perCallTimeoutSeconds);
-  const path = nodePath3.join(tmpdir(), `dakar-odw-config-${process.pid}-${Date.now()}.json`);
+  const path = nodePath3.join(runDirectory(), "odw-config.json");
   writeFileSync(path, prettyJson(derived2));
   return path;
 }
-function odwEnv(usageLogPath = usageLogFile) {
+function odwEnv(usageLogPath = usageLogFile()) {
   return Object.fromEntries([
     ...Object.entries(process.env),
     ["PI_CODING_AGENT_DIR", piAgentDir],
@@ -7347,7 +7347,14 @@ function odwEnv(usageLogPath = usageLogFile) {
     ["DAKAR_USAGE_LOG", usageLogPath]
   ].filter(([, value]) => value !== void 0));
 }
-var usageLogFile = nodePath3.join(tmpdir(), `dakar-usage-${process.pid}-${Date.now()}.jsonl`);
+var runDirectoryPath;
+function runDirectory() {
+  runDirectoryPath ??= mkdtempSync(nodePath3.join(tmpdir(), "dakar-run-"));
+  return runDirectoryPath;
+}
+function usageLogFile() {
+  return nodePath3.join(runDirectory(), "usage.jsonl");
+}
 function consumeReportedUsageLog(logPath, boundary) {
   let raw;
   try {
@@ -7433,7 +7440,7 @@ function annotateReportedUsage(output, lines, totals) {
   return { output: annotated, ok: true };
 }
 function attachReportedUsage(output) {
-  const result = consumeReportedUsageLog(usageLogFile, REPORTED_USAGE_BOUNDARY);
+  const result = consumeReportedUsageLog(usageLogFile(), REPORTED_USAGE_BOUNDARY);
   reportUsageLogOutcome(result, REPORTED_USAGE_BOUNDARY.report);
   const { lines } = result;
   if (lines.length === 0) return { output, ok: true };
@@ -7853,7 +7860,7 @@ async function recoverOdwResultAfterLogTimeout(options, workflowArgs, runId) {
   } catch (error2) {
     process.stderr.write(`${prettyJson(resultFailureEnvelope("odw-logs", runId, error2))}
 `);
-    return { status: 1 };
+    return { status: 1, stillRunning: true };
   }
 }
 function reportOdwLaunchFailure(result) {
@@ -7906,7 +7913,7 @@ async function runOdwWithTelemetry(options, workflowArgs) {
   } catch (error2) {
     process.stderr.write(`${prettyJson(resultFailureEnvelope("odw-result", runId, error2))}
 `);
-    return { status: 1 };
+    return { status: 1, stillRunning: true };
   }
 }
 function usage() {
@@ -8082,16 +8089,22 @@ function outputFormat(options) {
   if (!["json", "markdown"].includes(format)) throw new Error("--format must be json or markdown");
   return format;
 }
-async function launchOdw(options, workflowArgs, format) {
-  options.odwConfigPath = writeDerivedOdwConfig(clampPerCallTimeout(options.perCallTimeoutSeconds));
-  let outcome;
+function removeRunFiles({ keepDirectory }) {
   try {
+    rmSync(nodePath3.join(runDirectory(), "odw-config.json"), { force: true });
+    if (!keepDirectory) rmdirSync(runDirectory());
+  } catch {
+  }
+}
+async function launchOdw(options, workflowArgs, format) {
+  let outcome;
+  let launched = false;
+  try {
+    options.odwConfigPath = writeDerivedOdwConfig(clampPerCallTimeout(options.perCallTimeoutSeconds));
+    launched = true;
     outcome = options.telemetry ? await runOdwWithTelemetry(options, workflowArgs) : runOdwQuiet(options, workflowArgs);
   } finally {
-    try {
-      rmSync(options.odwConfigPath, { force: true });
-    } catch {
-    }
+    removeRunFiles({ keepDirectory: launched && (!outcome || Boolean(outcome.stillRunning)) });
   }
   if (outcome.status !== void 0) return outcome.status;
   const output = outcome.output;
