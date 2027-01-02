@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, onTestFinished, test } from 'bun:test'
 import { NODE_BIN } from './helpers/node-runtime.mjs'
 import assert from 'node:assert/strict'
@@ -296,7 +296,7 @@ symlinkSync(process.env.DAKAR_USAGE_LOG, process.env.DAKAR_USAGE_LOG)`,
   const completed = spawnCli(['--repo-root', targetRepo, '--base', base, '--state-root', join(tempRoot, 'state'),
     '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs')])
   const usageLogPath = readFileSync(logPathCapture, 'utf8')
-  onTestFinished(() => rmSync(usageLogPath, { force: true }))
+  onTestFinished(() => rmSync(dirname(usageLogPath), { recursive: true, force: true }))
   assert.equal(completed.status, 0, completed.stderr || 'unreadable usage logs must not block review recording')
   assert.equal(JSON.parse(completed.stdout).metrics.reportedUsage, undefined, 'unreadable logs must leave usage unannotated')
   assert.match(completed.stderr, /"readOutcome":"failed","parseOutcome":"not_attempted","cleanupOutcome":"not_attempted","invalidLines":0/u,
@@ -336,7 +336,7 @@ appendFileSync(process.env.DAKAR_USAGE_LOG, JSON.stringify({ usage: { input: 5 }
     '--odw-bin', fakeOdw, '--runs-root', join(tempRoot, 'runs')],
   { NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --require=${preload}` })
   const usageLogPath = readFileSync(logPathCapture, 'utf8')
-  onTestFinished(() => rmSync(usageLogPath, { force: true }))
+  onTestFinished(() => rmSync(dirname(usageLogPath), { recursive: true, force: true }))
   assert.equal(completed.status, 0, completed.stderr || 'usage cleanup failure must remain advisory')
   const output = JSON.parse(completed.stdout)
   assert.deepEqual(output.metrics.reportedTokens, { input: 5, output: 0, cacheRead: 0, cacheWrite: 0 },

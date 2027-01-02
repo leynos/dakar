@@ -1022,7 +1022,7 @@ async function recoverOdwResultAfterLogTimeout(options, workflowArgs, runId) {
     return { output: await waitForOdwResult(options, workflowArgs, runId, 5000) }
   } catch (error) {
     process.stderr.write(`${prettyJson(resultFailureEnvelope('odw-logs', runId, error))}\n`)
-    return { status: 1 }
+    return { status: 1, stillRunning: true }
   }
 }
 
@@ -1090,7 +1090,7 @@ async function runOdwWithTelemetry(options, workflowArgs) {
     return { output: await waitForOdwResult(options, workflowArgs, runId, Math.max(0, resultDeadline - Date.now())) }
   } catch (error) {
     process.stderr.write(`${prettyJson(resultFailureEnvelope('odw-result', runId, error))}\n`)
-    return { status: 1 }
+    return { status: 1, stillRunning: true }
   }
 }
 
@@ -1356,6 +1356,23 @@ function outputFormat(options) {
 }
 
 /**
+ * Remove the derived config, then the run directory if it is empty.
+ *
+ * A usage log that could not be read or removed keeps its directory.
+ *
+ * @param {{ keepDirectory: boolean }} options - keep the directory for a run that may still be active.
+ * @returns {void}
+ */
+function removeRunFiles({ keepDirectory }) {
+  try {
+    rmSync(nodePath.join(runDirectory(), 'odw-config.json'), { force: true })
+    if (!keepDirectory) rmdirSync(runDirectory())
+  } catch {
+    // Leftover temporary files are harmless.
+  }
+}
+
+/**
  * Launch ODW after preflight and emit its final workflow result.
  *
  * @param {object} options - Parsed CLI options, mutated only with the run-local config path.
@@ -1366,25 +1383,17 @@ function outputFormat(options) {
 async function launchOdw(options, workflowArgs, format) {
   // Derive a run-local ODW config that bounds the pi Flex calls with the per-call
   // timeout, then remove it after the run like the usage-log file.
-  options.odwConfigPath = writeDerivedOdwConfig(clampPerCallTimeout(options.perCallTimeoutSeconds))
   let outcome
+  let launched = false
   try {
+    options.odwConfigPath = writeDerivedOdwConfig(clampPerCallTimeout(options.perCallTimeoutSeconds))
+    launched = true
     outcome = options.telemetry
       ? await runOdwWithTelemetry(options, workflowArgs)
       : runOdwQuiet(options, workflowArgs)
   } finally {
-    try {
-      rmSync(options.odwConfigPath, { force: true })
-    } catch {
-      // A leftover temp file is harmless.
-    }
-    try {
-      // Only an empty directory goes: a usage log that could not be read or
-      // removed stays where it is.
-      rmdirSync(runDirectory())
-    } catch {
-      // A leftover temp directory is harmless.
-    }
+    // A run whose result never arrived may still be appending usage lines.
+    removeRunFiles({ keepDirectory: launched && (!outcome || Boolean(outcome.stillRunning)) })
   }
   if (outcome.status !== undefined) return outcome.status
   // Reported usage is attached and folded into recordInput before recording by

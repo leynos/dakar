@@ -7860,7 +7860,7 @@ async function recoverOdwResultAfterLogTimeout(options, workflowArgs, runId) {
   } catch (error2) {
     process.stderr.write(`${prettyJson(resultFailureEnvelope("odw-logs", runId, error2))}
 `);
-    return { status: 1 };
+    return { status: 1, stillRunning: true };
   }
 }
 function reportOdwLaunchFailure(result) {
@@ -7913,7 +7913,7 @@ async function runOdwWithTelemetry(options, workflowArgs) {
   } catch (error2) {
     process.stderr.write(`${prettyJson(resultFailureEnvelope("odw-result", runId, error2))}
 `);
-    return { status: 1 };
+    return { status: 1, stillRunning: true };
   }
 }
 function usage() {
@@ -8089,20 +8089,22 @@ function outputFormat(options) {
   if (!["json", "markdown"].includes(format)) throw new Error("--format must be json or markdown");
   return format;
 }
-async function launchOdw(options, workflowArgs, format) {
-  options.odwConfigPath = writeDerivedOdwConfig(clampPerCallTimeout(options.perCallTimeoutSeconds));
-  let outcome;
+function removeRunFiles({ keepDirectory }) {
   try {
+    rmSync(nodePath3.join(runDirectory(), "odw-config.json"), { force: true });
+    if (!keepDirectory) rmdirSync(runDirectory());
+  } catch {
+  }
+}
+async function launchOdw(options, workflowArgs, format) {
+  let outcome;
+  let launched = false;
+  try {
+    options.odwConfigPath = writeDerivedOdwConfig(clampPerCallTimeout(options.perCallTimeoutSeconds));
+    launched = true;
     outcome = options.telemetry ? await runOdwWithTelemetry(options, workflowArgs) : runOdwQuiet(options, workflowArgs);
   } finally {
-    try {
-      rmSync(options.odwConfigPath, { force: true });
-    } catch {
-    }
-    try {
-      rmdirSync(runDirectory());
-    } catch {
-    }
+    removeRunFiles({ keepDirectory: launched && (!outcome || Boolean(outcome.stillRunning)) });
   }
   if (outcome.status !== void 0) return outcome.status;
   const output = outcome.output;
