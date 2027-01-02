@@ -106,6 +106,7 @@ test('a directory that cannot be removed does not fail the run', () => {
   writePreparedEchoOdw(fakeOdw)
   const completed = spawnCli(args, { TMPDIR: tempRoot, NODE_OPTIONS: `--require=${failingPreload(tempRoot, 'rmdirSync')}` })
   assert.equal(completed.status, 0, completed.stderr)
+  assert.equal(existsSync(JSON.parse(completed.stdout).stateFile), true, 'the review is still recorded')
   assert.equal(runDirectories(tempRoot).length, 1, 'the empty directory is left behind')
 })
 
