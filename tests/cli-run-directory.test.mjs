@@ -4,7 +4,7 @@
  * @module
  */
 
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { onTestFinished, test } from 'bun:test'
 import assert from 'node:assert/strict'
@@ -61,6 +61,8 @@ if (mode === 'result') {
   const directory = dirname(readFileSync(capture, 'utf8'))
   assert.equal(existsSync(directory), true, 'a run that may still be active keeps its directory')
   assert.deepEqual(readdirSync(directory), [], 'the derived config is still removed')
+  appendFileSync(join(directory, 'usage.jsonl'), '{}\n')
+  assert.equal(readFileSync(join(directory, 'usage.jsonl'), 'utf8'), '{}\n', 'a late usage line is kept')
 })
 
 test('a failed config write leaves no run directory', () => {
@@ -82,4 +84,35 @@ syncBuiltinESMExports()
   const completed = spawnCli(args, { TMPDIR: tempRoot, NODE_OPTIONS: `--require=${preload}` })
   assert.notEqual(completed.status, 0, 'a failed config write must fail the CLI')
   assert.deepEqual(runDirectories(tempRoot), [], 'the partial config and its directory are removed')
+})
+
+/** Write a preload that makes one `node:fs` call fail for the run directory. */
+function failingPreload(tempRoot, method) {
+  const preload = join(tempRoot, `${method}-failure.cjs`)
+  writeFileSync(preload, `const fs = require('node:fs')
+const { syncBuiltinESMExports } = require('node:module')
+const original = fs.${method}
+fs.${method} = function (path, ...rest) {
+  if (String(path).includes('dakar-run-')) throw new Error('fixture ${method} denied')
+  return original(path, ...rest)
+}
+syncBuiltinESMExports()
+`)
+  return preload
+}
+
+test('a directory that cannot be removed does not fail the run', () => {
+  const { tempRoot, fakeOdw, args } = setUpRun()
+  writePreparedEchoOdw(fakeOdw)
+  const completed = spawnCli(args, { TMPDIR: tempRoot, NODE_OPTIONS: `--require=${failingPreload(tempRoot, 'rmdirSync')}` })
+  assert.equal(completed.status, 0, completed.stderr)
+  assert.equal(runDirectories(tempRoot).length, 1, 'the empty directory is left behind')
+})
+
+test('a run directory that cannot be created fails the run', () => {
+  const { tempRoot, fakeOdw, args } = setUpRun()
+  writePreparedEchoOdw(fakeOdw)
+  const completed = spawnCli(args, { TMPDIR: tempRoot, NODE_OPTIONS: `--require=${failingPreload(tempRoot, 'mkdtempSync')}` })
+  assert.notEqual(completed.status, 0, 'the CLI must not fall back to a shared path')
+  assert.match(completed.stderr, /fixture mkdtempSync denied/u)
 })

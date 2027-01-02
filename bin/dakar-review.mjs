@@ -172,6 +172,8 @@ let runDirectoryPath
 /**
  * Create, on first use, the private temporary directory for this run's files.
  *
+ * A failure to create it fails the run; there is no shared-path fallback.
+ *
  * @returns {string} absolute path to a directory only this user can read.
  */
 function runDirectory() {
