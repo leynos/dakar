@@ -10,7 +10,7 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process'
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import nodePath from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -129,8 +129,8 @@ const piAgentDir = nodePath.join(packageRoot, 'adapters', 'pi')
  *
  * The packaged config leaves each adapter call unbounded, so a run-local copy
  * carries the `--per-call-timeout` value (or the documented default) on every
- * pi Flex adapters only. The file lives under the OS temp directory and is
- * removed after the run, exactly like the usage-log file.
+ * pi Flex adapters only. The file lives in the run's private temporary
+ * directory and is removed after the run, exactly like the usage-log file.
  *
  * @param {number} [perCallTimeoutSeconds] - per-model-call timeout in seconds.
  * @returns {string} absolute path to the derived config temp file.
@@ -138,7 +138,7 @@ const piAgentDir = nodePath.join(packageRoot, 'adapters', 'pi')
 function writeDerivedOdwConfig(perCallTimeoutSeconds = DEFAULT_PER_CALL_TIMEOUT_SECONDS) {
   const baseConfig = JSON.parse(readFileSync(odwConfigPath, 'utf8'))
   const derived = deriveOdwConfig(baseConfig, perCallTimeoutSeconds)
-  const path = nodePath.join(tmpdir(), `dakar-odw-config-${process.pid}-${Date.now()}.json`)
+  const path = nodePath.join(runDirectory(), 'odw-config.json')
   writeFileSync(path, prettyJson(derived))
   return path
 }
@@ -157,7 +157,7 @@ function writeDerivedOdwConfig(perCallTimeoutSeconds = DEFAULT_PER_CALL_TIMEOUT_
  * @param {string} [usageLogPath] - file the pi extension appends usage lines to.
  * @returns {NodeJS.ProcessEnv} the parent environment plus the pi variables.
  */
-function odwEnv(usageLogPath = usageLogFile) {
+function odwEnv(usageLogPath = usageLogFile()) {
   return Object.fromEntries([
     ...Object.entries(process.env),
     ['PI_CODING_AGENT_DIR', piAgentDir],
@@ -167,7 +167,22 @@ function odwEnv(usageLogPath = usageLogFile) {
   ].filter(([, value]) => value !== undefined))
 }
 
-const usageLogFile = nodePath.join(tmpdir(), `dakar-usage-${process.pid}-${Date.now()}.jsonl`)
+let runDirectoryPath
+
+/**
+ * Create, on first use, the private temporary directory for this run's files.
+ *
+ * @returns {string} absolute path to a directory only this user can read.
+ */
+function runDirectory() {
+  runDirectoryPath ??= mkdtempSync(nodePath.join(tmpdir(), 'dakar-run-'))
+  return runDirectoryPath
+}
+
+/** @returns {string} the usage-log path inside the run directory. */
+function usageLogFile() {
+  return nodePath.join(runDirectory(), 'usage.jsonl')
+}
 
 /**
  * Read and consume the pi extension's JSON-lines usage log.
@@ -299,7 +314,7 @@ function annotateReportedUsage(output, lines, totals) {
  * @returns {{ output: object, ok: boolean }} annotated output or a validation failure.
  */
 function attachReportedUsage(output) {
-  const result = consumeReportedUsageLog(usageLogFile, REPORTED_USAGE_BOUNDARY)
+  const result = consumeReportedUsageLog(usageLogFile(), REPORTED_USAGE_BOUNDARY)
   reportUsageLogOutcome(result, REPORTED_USAGE_BOUNDARY.report)
   const { lines } = result
   if (lines.length === 0) return { output, ok: true }
@@ -1362,6 +1377,13 @@ async function launchOdw(options, workflowArgs, format) {
       rmSync(options.odwConfigPath, { force: true })
     } catch {
       // A leftover temp file is harmless.
+    }
+    try {
+      // Only an empty directory goes: a usage log that could not be read or
+      // removed stays where it is.
+      rmdirSync(runDirectory())
+    } catch {
+      // A leftover temp directory is harmless.
     }
   }
   if (outcome.status !== undefined) return outcome.status
